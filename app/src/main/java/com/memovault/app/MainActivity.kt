@@ -201,6 +201,8 @@ private fun MemoVaultApp(
     var showSortMenu by remember { mutableStateOf(false) }
     var internalQuery by remember { mutableStateOf("") }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var showPasteConflictDialog by remember { mutableStateOf(false) }
+    val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
     val savedThemes = remember { mutableStateListOf<String>().apply { addAll(themePrefs.getString("_saved_theme_list", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
     val externalAccessPrefs = remember { context.getSharedPreferences("external_access", android.content.Context.MODE_PRIVATE) }
@@ -306,13 +308,16 @@ private fun MemoVaultApp(
         if (clipboardFiles.isEmpty()) return
         var success = 0
         val completed = mutableListOf<File>()
+        pasteConflictNames.clear()
         clipboardFiles.toList().forEach { src ->
             val dst = File(currentFolder, src.name)
             val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
             val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
             if (dirtyCut) {
                 statusMessage = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
-            } else if (!dst.exists() && (if (clipboardIsCut) {
+            } else if (dst.exists()) {
+                pasteConflictNames.add(src.name)
+            } else if ((if (clipboardIsCut) {
                 runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false)
             } else copyRecursivelySafe(src, dst))) {
                 success++
@@ -329,6 +334,7 @@ private fun MemoVaultApp(
         }
         if (clipboardIsCut) { clipboardFiles.removeAll(completed.toSet()); if (clipboardFiles.isEmpty()) clipboardIsCut = false }
         statusMessage = if (success > 0) "Đã dán $success mục${if (clipboardIsCut) "; còn ${clipboardFiles.size} mục chưa dán" else ""}" else "Không thể dán: tên trùng hoặc thao tác thất bại"
+        if (pasteConflictNames.isNotEmpty()) showPasteConflictDialog = true
         selectedFiles.clear(); refreshKey++
     }
 
@@ -651,6 +657,10 @@ private fun MemoVaultApp(
                 }
             }
         }
+    }
+
+    if (showPasteConflictDialog) {
+        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên file bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, confirmButton = { Button(onClick = { showPasteConflictDialog = false }) { Text("Đã hiểu") } })
     }
 
     if (showBulkDeleteConfirm) {

@@ -81,12 +81,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val notesRoot = File(filesDir, "MemoVault/Notes").apply { mkdirs() }
         setContent {
-            MaterialTheme {
+            var darkTheme by remember { mutableStateOf(false) }
+            MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MemoVaultApp(notesRoot)
+                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it })
                 }
             }
         }

@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Alignment as ComposeAlignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +39,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -550,6 +556,7 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text("Lưu thành bản sao…") }, onClick = { moveAfterExport = false; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             if (!active.isExternal) DropdownMenuItem(text = { Text("Chuyển file ra ngoài…") }, onClick = { moveAfterExport = true; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             DropdownMenuItem(text = { Text("Đổi encoding") }, onClick = { showEncodingMenu = true; showStatusMenu = false })
+                            DropdownMenuItem(text = { Text(if (showLineNumbers) "Ẩn số dòng" else "Hiện số dòng") }, onClick = { showLineNumbers = !showLineNumbers; showStatusMenu = false })
                         }
                         DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
                             listOf("UTF-8", "UTF-8 BOM", "UTF-16LE", "UTF-16BE").forEach { label ->
@@ -600,12 +607,62 @@ private fun MemoVaultApp(
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                val lineStarts = remember(doc.textState.value) {
+                    val starts = ArrayList<Int>()
+                    starts.add(0)
+                    doc.textState.value.forEachIndexed { index, char -> if (char == '\\n') starts.add(index + 1) }
+                    starts.toIntArray()
+                }
+                val readerListState = rememberLazyListState()
                 Surface(modifier = Modifier.fillMaxSize().imePadding(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
                             Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer(scaleX = photoZoom, scaleY = photoZoom), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment(photoAlignX, photoAlignY))
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = photoDarken)))
                         }
+                        if (!isEditing) {
+                            androidx.compose.runtime.LaunchedEffect(pendingFindPosition, lineStarts, doc) {
+                                val position = pendingFindPosition
+                                if (position != null) {
+                                    val found = lineStarts.binarySearch(position)
+                                    val lineIndex = if (found >= 0) found else (-found - 2).coerceAtLeast(0)
+                                    readerListState.scrollToItem(lineIndex)
+                                    pendingFindPosition = null
+                                }
+                            }
+                            LazyColumn(state = readerListState, modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)) {
+                                items(lineStarts.size) { lineIndex ->
+                                    val start = lineStarts[lineIndex]
+                                    var end = if (lineIndex + 1 < lineStarts.size) lineStarts[lineIndex + 1] - 1 else doc.textState.value.length
+                                    if (end > start && doc.textState.value[end - 1] == '\\r') end--
+                                    val lineText = doc.textState.value.substring(start.coerceAtMost(end), end)
+                                    val annotatedLine = remember(lineText, activeSearchQuery, findCaseSensitive) {
+                                        androidx.compose.ui.text.buildAnnotatedString {
+                                            append(lineText)
+                                            if (activeSearchQuery.isNotBlank()) {
+                                                val options = if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+                                                Regex(Regex.escape(activeSearchQuery), options).findAll(lineText).forEach { match ->
+                                                    addStyle(SpanStyle(color = Color.Red, textDecoration = TextDecoration.Underline), match.range.first, match.range.last + 1)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.Top) {
+                                        if (showLineNumbers) Text((lineIndex + 1).toString(), modifier = Modifier.width(42.dp).padding(end = 8.dp), color = editorColors.second.copy(alpha = 0.48f), fontSize = (fontSize - 2).coerceAtLeast(8).sp, fontFamily = FontFamily.Monospace, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                                        Text(annotatedLine, color = editorColors.second, fontSize = fontSize.sp, fontFamily = when (fontFamily) { "Serif" -> FontFamily.Serif; "Monospace" -> FontFamily.Monospace; else -> FontFamily.SansSerif })
+                                    }
+                                }
+                            }
+                            BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(8.dp).padding(vertical = 8.dp)) {
+                                val total = lineStarts.size.coerceAtLeast(1)
+                                val visible = readerListState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                                val fraction = (visible.toFloat() / total).coerceIn(0.04f, 1f)
+                                val thumbHeight = (maxHeight * fraction).coerceAtLeast(28.dp).coerceAtMost(maxHeight)
+                                val maxIndex = (total - visible).coerceAtLeast(1)
+                                val scrollFraction = (readerListState.firstVisibleItemIndex.toFloat() / maxIndex).coerceIn(0f, 1f)
+                                Box(Modifier.align(Alignment.TopCenter).offset(y = (maxHeight - thumbHeight) * scrollFraction).width(3.dp).height(thumbHeight).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)))
+                            }
+                        } else {
                         var editorValue by remember(doc) { mutableStateOf(TextFieldValue(doc.textState.value)) }
                         androidx.compose.runtime.LaunchedEffect(doc.textState.value) {
                             if (editorValue.text != doc.textState.value) editorValue = editorValue.copy(text = doc.textState.value, selection = TextRange(doc.textState.value.length))
@@ -651,7 +708,8 @@ private fun MemoVaultApp(
                                 else -> FontFamily.SansSerif
                             }
                         )
-                    )
+                        }
+                    }
                 }
                 }
             } else if (showExternal) {

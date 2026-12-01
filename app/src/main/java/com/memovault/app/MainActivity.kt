@@ -254,7 +254,7 @@ private fun MemoVaultApp(
                 }
                 val avg = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
                 val hex = String.format("#%06X", 0xFFFFFF and avg)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex"
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|0.0|0.0|0.38"
                 themePrefs.edit().putString(doc.file.absolutePath, doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
@@ -395,6 +395,18 @@ private fun MemoVaultApp(
     Scaffold(
         topBar = {
             Column {
+                TopAppBar(
+                    title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
+                    actions = {
+                        if (selectedDocument == null) {
+                            IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị") }
+                            IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
+                            IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị") }
+                            IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
+                            IconButton(onClick = { createMode = CreateMode.FILE }) { Icon(Icons.Default.Add, contentDescription = "Tạo tệp") }
+                        }
+                    }
+                )
                 if (tabs.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
@@ -481,23 +493,6 @@ private fun MemoVaultApp(
                         Text(if (activeDoc.isExternal) "CHỈ ĐỌC" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-                } else {
-                    TopAppBar(
-                        title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
-                        actions = {
-                            IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị") }
-                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
-                            IconButton(onClick = { gridMode = !gridMode }) {
-                                Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị")
-                            }
-                            IconButton(onClick = { createMode = CreateMode.FOLDER }) {
-                                Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục")
-                            }
-                            IconButton(onClick = { createMode = CreateMode.FILE }) {
-                                Icon(Icons.Default.Add, contentDescription = "Tạo tệp")
-                            }
-                        }
-                    )
                 }
             }
         },

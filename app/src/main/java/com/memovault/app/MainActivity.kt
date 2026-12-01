@@ -183,6 +183,10 @@ private fun MemoVaultApp(
     var fileAction by remember { mutableStateOf<FileAction?>(null) }
     var actionInput by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var showFindDialog by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var replaceQuery by remember { mutableStateOf("") }
+    var findCaseSensitive by remember { mutableStateOf(false) }
     var fontSize by remember { mutableStateOf(18) }
     var fontFamily by remember { mutableStateOf("Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -387,6 +391,7 @@ private fun MemoVaultApp(
                                 activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
                         IconButton(enabled = activeDoc.redoStack.isNotEmpty() && isEditing, onClick = {
                             if (activeDoc.redoStack.isNotEmpty()) {
                                 activeDoc.undoStack.add(activeDoc.textState.value)
@@ -719,6 +724,34 @@ private fun MemoVaultApp(
             }) { Text(if (mode == FileAction.DELETE) "Xóa" else "Xác nhận") } },
             dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
     }
+    if (showFindDialog && selectedDocument != null) {
+        val doc = selectedDocument!!
+        val matchCount = remember(doc.textState.value, findQuery, findCaseSensitive) {
+            if (findQuery.isBlank()) 0 else Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)).findAll(doc.textState.value).count()
+        }
+        AlertDialog(onDismissRequest = { showFindDialog = false }, title = { Text("Tìm và thay thế") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true, label = { Text("Từ hoặc cụm từ cần tìm") })
+                OutlinedTextField(value = replaceQuery, onValueChange = { replaceQuery = it }, singleLine = true, label = { Text("Thay bằng") })
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
+                Text("Tìm thấy $matchCount kết quả", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            }
+        }, confirmButton = {
+            Button(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && !doc.isExternal, onClick = {
+                val regex = Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
+                val updated = regex.replace(doc.textState.value, replaceQuery)
+                if (updated != doc.textState.value) {
+                    doc.undoStack.add(doc.textState.value)
+                    if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
+                    doc.redoStack.clear()
+                    doc.textState.value = updated
+                    doc.savedState.value = updated == doc.savedText.value
+                }
+                showFindDialog = false
+            }) { Text("Thay tất cả") }
+        }, dismissButton = { TextButton(onClick = { showFindDialog = false }) { Text("Đóng") } })
+    }
+
     if (showSettings) {
         AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
             text = { Column {

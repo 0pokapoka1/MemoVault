@@ -29,7 +29,7 @@ This is still an evolving implementation, not a finished 1.0 release.
 - Save As exports a readable copy through Android's document picker while preserving the selected encoding and BOM; Move Out exports first, then removes the private source only after the export succeeds. The external browser still focuses on TXT files within the tree the user grants; broad filesystem access and provider-specific write support are constrained by Android's Storage Access Framework.
 - Drag-and-drop file ordering, bulk operations on external-provider files, and richer saved-theme management remain future work.
 - The editor still holds the complete document in memory. Chunked/virtualized reading and editing, synchronized line-number gutter, keyboard/cursor insets, and 90 Hz performance work remain unimplemented and require device testing.
-- Image themes now expose crop alignment and darkening controls, but a full drag-to-crop/zoom preview workflow remains future work.
+- Image themes now expose a live crop preview, horizontal/vertical alignment, zoom and adjustable darkening. Text contrast is selected using the estimated brightness after the dark overlay; a full touch-drag crop editor remains future work.
 - The app needs broader automated tests and device-level interaction testing before a release build.
 
 ## Build

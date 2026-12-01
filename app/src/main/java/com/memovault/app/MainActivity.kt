@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
 private data class OpenDocument(
     val file: File,
     val title: String,
-    val originalText: String,
+    val savedText: androidx.compose.runtime.MutableState<String>,
     val textState: androidx.compose.runtime.MutableState<String>,
     val savedState: androidx.compose.runtime.MutableState<Boolean>
 )
@@ -106,7 +106,7 @@ private fun MemoVaultApp(root: File) {
             OpenDocument(
                 file = file,
                 title = file.name,
-                originalText = content,
+                savedText = mutableStateOf(content),
                 textState = mutableStateOf(content),
                 savedState = mutableStateOf(true)
             ).also { tabs.add(it) }
@@ -166,6 +166,7 @@ private fun MemoVaultApp(root: File) {
                             val doc = selectedDocument!!
                             runCatching {
                                 doc.file.writeText(doc.textState.value, Charsets.UTF_8)
+                                doc.savedText.value = doc.textState.value
                                 doc.savedState.value = true
                             }
                         }) {
@@ -238,7 +239,7 @@ private fun MemoVaultApp(root: File) {
                     value = doc.textState.value,
                     onValueChange = {
                         doc.textState.value = it
-                        doc.savedState.value = it == doc.originalText
+                        doc.savedState.value = it == doc.savedText.value
                     },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -246,10 +247,11 @@ private fun MemoVaultApp(root: File) {
                     )
                 )
             } else {
-                val _ = refreshKey
-                val entries = currentFolder.listFiles()?.sortedWith(
-                    compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() }
-                ).orEmpty()
+                val entries = remember(currentFolder, refreshKey) {
+                    currentFolder.listFiles()?.sortedWith(
+                        compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() }
+                    ).orEmpty()
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -330,6 +332,7 @@ private fun MemoVaultApp(root: File) {
                     selectedDocument?.let { doc ->
                         runCatching {
                             doc.file.writeText(doc.textState.value, Charsets.UTF_8)
+                            doc.savedText.value = doc.textState.value
                             doc.savedState.value = true
                         }
                     }

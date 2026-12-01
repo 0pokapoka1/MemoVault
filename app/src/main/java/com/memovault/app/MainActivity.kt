@@ -172,18 +172,7 @@ private fun MemoVaultApp(root: File) {
                     }
                 },
                 actions = {
-                    if (selectedDocument != null) {
-                        IconButton(onClick = {
-                            val doc = selectedDocument!!
-                            runCatching {
-                                doc.file.writeText(doc.textState.value, Charsets.UTF_8)
-                                doc.savedText.value = doc.textState.value
-                                doc.savedState.value = true
-                            }
-                        }) {
-                            Icon(Icons.Default.Save, contentDescription = "Lưu")
-                        }
-                    } else {
+                    if (selectedDocument == null) {
                         IconButton(onClick = { gridMode = !gridMode }) {
                             Icon(
                                 if (gridMode) Icons.Default.List else Icons.Default.GridView,
@@ -274,6 +263,13 @@ private fun MemoVaultApp(root: File) {
                         color = if (doc.savedState.value) MaterialTheme.colorScheme.secondary
                         else MaterialTheme.colorScheme.error
                     )
+                    IconButton(onClick = {
+                        runCatching {
+                            doc.file.writeText(doc.textState.value, Charsets.UTF_8)
+                            doc.savedText.value = doc.textState.value
+                            doc.savedState.value = true
+                        }
+                    }) { Icon(Icons.Default.Save, contentDescription = "Lưu") }
                 }
                 BasicTextField(
                     value = doc.textState.value,

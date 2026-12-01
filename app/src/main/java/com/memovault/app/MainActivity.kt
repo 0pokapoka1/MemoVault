@@ -25,6 +25,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment as ComposeAlignment
 import androidx.compose.foundation.background
@@ -234,6 +235,7 @@ private fun MemoVaultApp(
     var externalAction by remember { mutableStateOf<DocumentFile?>(null) }
     var externalActionDialog by remember { mutableStateOf(false) }
     var saveAsDocument by remember { mutableStateOf<OpenDocument?>(null) }
+    var moveAfterExport by remember { mutableStateOf(false) }
     val saveAsLauncher = rememberLauncherForActivityResult(CreateDocument("text/plain")) { uri: Uri? ->
         val doc = saveAsDocument
         if (uri != null && doc != null) {
@@ -243,10 +245,18 @@ private fun MemoVaultApp(
                     output.write(doc.textState.value.toByteArray(doc.encoding.charset))
                     output.flush()
                 } ?: error("Không thể mở tệp đích")
-                statusMessage = "Đã xuất bản sao của ${doc.title}"
-            }.onFailure { statusMessage = "Save As thất bại: ${it.message ?: "lỗi ghi tệp"}" }
+                if (moveAfterExport && doc.file.delete()) {
+                    tabs.remove(doc)
+                    if (selectedDocument == doc) selectedDocument = null
+                    themePrefs.edit().remove(doc.file.absolutePath).apply()
+                    statusMessage = "Đã chuyển ${doc.title} ra ngoài và xóa bản trong MemoVault"
+                } else if (moveAfterExport) {
+                    statusMessage = "Đã xuất file nhưng không xóa được bản trong MemoVault"
+                } else statusMessage = "Đã xuất bản sao của ${doc.title}"
+            }.onFailure { statusMessage = "Xuất file thất bại: ${it.message ?: "lỗi ghi tệp"}" }
         }
         saveAsDocument = null
+        moveAfterExport = false
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val doc = selectedDocument
@@ -525,7 +535,8 @@ private fun MemoVaultApp(
                     Box {
                         IconButton(onClick = { showStatusMenu = true }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Tùy chọn nâng cao", modifier = Modifier.size(18.dp)) }
                         DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {
-                            DropdownMenuItem(text = { Text("Lưu thành…") }, onClick = { saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
+                            DropdownMenuItem(text = { Text("Lưu thành bản sao…") }, onClick = { moveAfterExport = false; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
+                            DropdownMenuItem(text = { Text("Chuyển file ra ngoài…") }, onClick = { moveAfterExport = true; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             DropdownMenuItem(text = { Text("Đổi encoding") }, onClick = { showEncodingMenu = true; showStatusMenu = false })
                         }
                         DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
@@ -575,7 +586,7 @@ private fun MemoVaultApp(
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
-                Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
+                Surface(modifier = Modifier.fillMaxSize().imePadding(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
                             Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment(photoAlignX, photoAlignY))

@@ -1,6 +1,11 @@
 package com.memovault.app
 
 import android.os.Bundle
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.documentfile.provider.DocumentFile
 import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -127,7 +132,8 @@ private data class OpenDocument(
     val savedState: androidx.compose.runtime.MutableState<Boolean>,
     val editorTheme: androidx.compose.runtime.MutableState<String>,
     val undoStack: MutableList<String> = mutableStateListOf(),
-    val redoStack: MutableList<String> = mutableStateListOf()
+    val redoStack: MutableList<String> = mutableStateListOf(),
+    val isExternal: Boolean = false
 )
 
 private enum class CreateMode { FILE, FOLDER }
@@ -164,6 +170,22 @@ private fun MemoVaultApp(
     var sortMode by remember { mutableStateOf(SortMode.NAME) }
     var sortDescending by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var externalRoot by remember { mutableStateOf<DocumentFile?>(null) }
+    var externalFolder by remember { mutableStateOf<DocumentFile?>(null) }
+    var showExternal by remember { mutableStateOf(false) }
+    var externalQuery by remember { mutableStateOf("") }
+    var externalAction by remember { mutableStateOf<DocumentFile?>(null) }
+    var externalActionDialog by remember { mutableStateOf(false) }
+    val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            externalRoot = DocumentFile.fromTreeUri(context, uri)
+            externalFolder = externalRoot
+            showExternal = true
+            refreshKey++
+        }
+    }
 
     fun openFile(file: File) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
@@ -178,6 +200,17 @@ private fun MemoVaultApp(
                 editorTheme = mutableStateOf(themePrefs.getString(file.absolutePath, "Default") ?: "Default")
             ).also { tabs.add(it) }
         }
+    }
+
+    fun openExternalDocument(item: DocumentFile) {
+        runCatching {
+            val text = context.contentResolver.openInputStream(item.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val temp = File(context.cacheDir, "external_read_${item.name?.hashCode() ?: System.nanoTime()}.txt")
+            temp.writeText(text, Charsets.UTF_8)
+            val existing = tabs.firstOrNull { it.isExternal && it.title == item.name }
+            selectedDocument = existing ?: OpenDocument(temp, item.name ?: "Tệp TXT", mutableStateOf(text), mutableStateOf(text), mutableStateOf(true), mutableStateOf("Default"), isExternal = true).also { tabs.add(it) }
+            isEditing = false
+        }.onFailure { statusMessage = "Không thể đọc tệp này" }
     }
 
     fun closeTab(doc: OpenDocument) {
@@ -295,7 +328,7 @@ private fun MemoVaultApp(
                                 activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
-                        IconButton(onClick = { isEditing = !isEditing }) {
+                        if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }) {
                             Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa")
                         }
                         IconButton(onClick = { showSettings = true }) {
@@ -307,7 +340,7 @@ private fun MemoVaultApp(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
-                        IconButton(enabled = isEditing && !activeDoc.savedState.value, onClick = {
+                        IconButton(enabled = !activeDoc.isExternal && isEditing && !activeDoc.savedState.value, onClick = {
                             runCatching {
                                 activeDoc.file.writeText(activeDoc.textState.value, Charsets.UTF_8)
                                 activeDoc.savedText.value = activeDoc.textState.value
@@ -325,7 +358,7 @@ private fun MemoVaultApp(
                         }
                         Column(Modifier.padding(start = 5.dp)) {
                             Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(if (isEditing) "Đang chỉnh sửa" else "Chế độ đọc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (activeDoc.isExternal) "File ngoài · Chỉ đọc" else if (isEditing) "Đang chỉnh sửa" else "Chế độ đọc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
@@ -333,7 +366,8 @@ private fun MemoVaultApp(
                     TopAppBar(
                         title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
                         actions = {
-                            IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
+                            IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị") }
+                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
                             IconButton(onClick = { gridMode = !gridMode }) {
                                 Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị")
                             }
@@ -383,6 +417,35 @@ private fun MemoVaultApp(
                             }
                         )
                     )
+                }
+            } else if (showExternal) {
+                val folder = externalFolder
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (folder != null && folder.uri != externalRoot?.uri) externalFolder = folder.parentFile ?: externalRoot else showExternal = false }) { Text("‹  Quay lại") }
+                    Text("Bộ nhớ thiết bị", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục khác") }
+                }
+                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), singleLine = true, label = { Text("Tìm TXT trong thư mục được cấp quyền") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                val externalItems = remember(folder, refreshKey, externalQuery) {
+                    fun collect(dir: DocumentFile, out: MutableList<DocumentFile>) {
+                        dir.listFiles().forEach { child ->
+                            if (child.isDirectory) { if (externalQuery.isBlank()) out.add(child) else collect(child, out) }
+                            else if (child.name?.endsWith(".txt", true) == true && (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))) out.add(child)
+                        }
+                    }
+                    val found = mutableListOf<DocumentFile>()
+                    if (folder != null) collect(folder, found)
+                    found.sortedBy { it.name?.lowercase().orEmpty() }
+                }
+                Column(Modifier.fillMaxSize()) {
+                    externalItems.forEach { item ->
+                        Row(Modifier.fillMaxWidth().clickable { if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (item.isDirectory) Icons.Default.Folder else Icons.Default.Description, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 12.dp))
+                            IconButton(onClick = { externalAction = item; externalActionDialog = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
+                        }
+                    }
+                    if (externalItems.isEmpty()) Text("Không tìm thấy file TXT hoặc thư mục.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 val entries = remember(currentFolder, refreshKey, sortMode, sortDescending) {
@@ -472,6 +535,26 @@ private fun MemoVaultApp(
                 }
             }
         }
+    }
+
+    if (externalActionDialog && externalAction != null) {
+        val item = externalAction!!
+        AlertDialog(onDismissRequest = { externalActionDialog = false; externalAction = null }, title = { Text(item.name ?: "Tệp") }, text = { Text("Bạn có thể chuyển TXT vào MemoVault hoặc xóa file trong phạm vi đã cấp quyền.") }, confirmButton = {
+            Column {
+                TextButton(onClick = {
+                    val target = File(root, item.name ?: "Imported.txt")
+                    val copied = runCatching {
+                        if (target.exists()) false else {
+                            context.contentResolver.openInputStream(item.uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được")
+                            true
+                        }
+                    }.getOrDefault(false)
+                    if (copied) { item.delete(); statusMessage = "Đã chuyển vào MemoVault"; refreshKey++ } else statusMessage = "Chuyển thất bại hoặc tên file đã tồn tại"
+                    externalActionDialog = false; externalAction = null
+                }) { Text("Di chuyển vào MemoVault") }
+                TextButton(onClick = { if (item.delete()) statusMessage = "Đã xóa file" else statusMessage = "Không thể xóa file"; refreshKey++; externalActionDialog = false; externalAction = null }) { Text("Xóa file") }
+            }
+        }, dismissButton = { TextButton(onClick = { externalActionDialog = false; externalAction = null }) { Text("Đóng") } })
     }
 
     if (createMode != null) {

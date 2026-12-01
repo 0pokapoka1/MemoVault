@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -526,7 +527,7 @@ private fun MemoVaultApp(
                     if (folder != null) collect(folder, found)
                     found.sortedBy { it.name?.lowercase().orEmpty() }
                 }
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     externalItems.forEach { item ->
                         Row(Modifier.fillMaxWidth().clickable { if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (item.isDirectory) Icons.Default.Folder else Icons.Default.Description, null, tint = MaterialTheme.colorScheme.primary)
@@ -565,6 +566,7 @@ private fun MemoVaultApp(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Bỏ chọn") }
                         IconButton(onClick = { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
                         IconButton(onClick = { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }) { Icon(Icons.Default.ContentCut, "Cắt") }
                         IconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Delete, "Xóa") }

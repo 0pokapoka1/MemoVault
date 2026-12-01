@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment as ComposeAlignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -510,7 +511,6 @@ private fun MemoVaultApp(
                         DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {
                             DropdownMenuItem(text = { Text("Lưu thành…") }, onClick = { saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             DropdownMenuItem(text = { Text("Đổi encoding") }, onClick = { showEncodingMenu = true; showStatusMenu = false })
-                            DropdownMenuItem(text = { Text(if (showLineNumbers) "Ẩn số dòng" else "Hiện số dòng") }, onClick = { showLineNumbers = !showLineNumbers; showStatusMenu = false })
                         }
                         DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
                             listOf("UTF-8", "UTF-8 BOM", "UTF-16LE", "UTF-16BE").forEach { label ->
@@ -536,6 +536,9 @@ private fun MemoVaultApp(
                 val photoParts = doc.editorTheme.value.split("|")
                 val photoPath = if (themeId == "Photo") photoParts.getOrNull(1) else null
                 val photoHex = if (themeId == "Photo") photoParts.getOrNull(2) else null
+                val photoAlignX = photoParts.getOrNull(3)?.toFloatOrNull() ?: 0f
+                val photoAlignY = photoParts.getOrNull(4)?.toFloatOrNull() ?: 0f
+                val photoDarken = (photoParts.getOrNull(5)?.toFloatOrNull() ?: 0.38f).coerceIn(0f, 0.85f)
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
                 val editorColors = when (themeId) {
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
@@ -559,9 +562,8 @@ private fun MemoVaultApp(
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
-                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.55f)
-                            val light = 0.2126f * editorColors.first.red + 0.7152f * editorColors.first.green + 0.0722f * editorColors.first.blue
-                            Box(Modifier.fillMaxSize().background((if (light > 0.45f) Color.White else Color.Black).copy(alpha = 0.60f)))
+                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment(photoAlignX, photoAlignY))
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = photoDarken)))
                         }
                         var editorValue by remember(doc) { mutableStateOf(TextFieldValue(doc.textState.value)) }
                         androidx.compose.runtime.LaunchedEffect(doc.textState.value) {
@@ -665,7 +667,7 @@ private fun MemoVaultApp(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp), singleLine = true, label = { Text("Tìm file và thư mục") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 14.dp, vertical = 2.dp), singleLine = true, label = { Text("Tìm file và thư mục") }, leadingIcon = { Icon(Icons.Default.Search, null) })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -843,6 +845,16 @@ private fun MemoVaultApp(
                 OutlinedTextField(value = replaceQuery, onValueChange = { replaceQuery = it }, singleLine = true, label = { Text("Thay bằng") })
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
                 Text("Tìm thấy $matchCount kết quả", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = matchCount > 0, onClick = {
+                        val matches = Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)).findAll(doc.textState.value).toList()
+                        if (matches.isNotEmpty()) { findResultIndex = (findResultIndex - 1 + matches.size) % matches.size; activeSearchQuery = findQuery; pendingFindPosition = matches[findResultIndex].range.first }
+                    }) { Text("‹ Trước") }
+                    TextButton(enabled = matchCount > 0, onClick = {
+                        val matches = Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)).findAll(doc.textState.value).toList()
+                        if (matches.isNotEmpty()) { findResultIndex = (findResultIndex + 1) % matches.size; activeSearchQuery = findQuery; pendingFindPosition = matches[findResultIndex].range.first }
+                    }) { Text("Tiếp ›") }
+                }
             }
         }, confirmButton = {
             Button(enabled = findQuery.isNotBlank() && matchCount > 0, onClick = {
@@ -913,6 +925,19 @@ private fun MemoVaultApp(
                     }
                 }
                 TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
+                    val photoParts = activeDoc.editorTheme.value.split("|")
+                    var cropX by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(3)?.toFloatOrNull() ?: 0f) }
+                    var cropY by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
+                    var darken by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(5)?.toFloatOrNull() ?: 0.38f) }
+                    Text("Vị trí vùng ảnh")
+                    Text("Ngang")
+                    Slider(value = cropX, onValueChange = { cropX = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = -1f..1f)
+                    Text("Dọc")
+                    Slider(value = cropY, onValueChange = { cropY = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = -1f..1f)
+                    Text("Mức tối: ${(darken * 100).toInt()}%")
+                    Slider(value = darken, onValueChange = { darken = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = 0.15f..0.75f)
+                }
                 TextButton(onClick = {
                     activeDoc?.let { doc ->
                         val entry = "Theme ${savedThemes.size + 1}|${doc.editorTheme.value}"

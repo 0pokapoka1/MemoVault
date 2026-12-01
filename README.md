@@ -1,51 +1,57 @@
 # MemoVault
 
-MemoVault is an Android-native TXT file manager and editor focused on long documents, multi-tab editing, and explicit manual saving.
+MemoVault is an Android-native TXT manager and editor built with Kotlin and Jetpack Compose. It is designed for touch-first use, private local storage, multi-tab reading/editing, and explicit manual saving.
 
-## Project status
+## Implemented foundation
 
-This repository contains the first implementation foundation. It is not yet the complete MemoVault 1.0 specification. Features will be added in milestones and marked complete only after implementation and verification.
+- Portrait-first Android application and launcher icon.
+- Private MemoVault storage with nested folders.
+- Create TXT files and folders; browse in grid or list view.
+- Sort by name, modified time, or size; choose 2, 3, or 4 grid columns.
+- Long-press multi-selection with visible selection state.
+- Rename, move, copy, cut, paste, and delete for app-managed files/folders.
+- Clipboard supports repeated paste for copy and consumes cut items only after successful moves.
+- Guards against overwriting, moving folders into themselves, and deleting unsaved open documents.
+- Multiple open tabs; default read-only mode with explicit Edit and manual Save.
+- Undo/Redo, font family and size controls.
+- Per-file color presets and image-derived themes; image is copied into app storage, sampled for its dominant color, and softened behind the text.
+- Saved theme presets can be reused.
+- Scoped Android Storage Access Framework folder access; browse and search TXT files within the granted tree, read external files in read-only mode, move them into MemoVault, or delete them where provider permissions allow.
+- GitHub Actions builds a debug APK on pushes to main.
 
-### Current foundation
-- Kotlin + Android Native + Jetpack Compose
-- Portrait-first application shell
-- App-private storage at `filesDir/MemoVault/Notes`
-- Initial file and folder creation
-- List/grid browsing foundation
-- Multiple in-memory editor tabs
-- Explicit Save button and unsaved-change warning
-- GitHub Actions debug APK build
+## Current limitations / next engineering milestones
 
-### Planned milestones
-1. Reliable storage layer, external document picker, rename and file operations.
-2. Per-tab editor state, robust Undo/Redo, search and replace.
-3. Whole-library content search with result navigation.
-4. Dense 2/3/4-column grid, list mode, drag-and-drop ordering and folder moves.
-5. Large-file-aware reader/editor, encoding and newline preservation.
-6. Accessibility, UI polish, tests, signed release configuration and release automation.
+This is still an evolving implementation, not a finished 1.0 release.
+
+- The current editor uses a regular Compose text field backed by an in-memory String. It is not yet suitable for arbitrarily large TXT files; a chunked/virtualized editor is still required.
+- Encoding/BOM and LF/CRLF preservation need a dedicated storage layer; the current editor uses UTF-8 text reads/writes.
+- In-file Find/Replace navigation and whole-library content search are not yet complete.
+- The external browser currently focuses on finding, reading, importing/moving, and deleting TXT files. It is not a general-purpose external file manager.
+- Drag-and-drop file ordering, bulk operations on external-provider files, and richer saved-theme management remain future work.
+- The app needs broader automated tests and device-level interaction testing before a release build.
 
 ## Build
 
-The GitHub Actions workflow uses JDK 17 and Gradle 8.10.2 to build the debug APK:
+GitHub Actions uses JDK 17 and Gradle 8.10.2:
 
-```bash
+\`\`\`bash
 gradle :app:assembleDebug
-```
+\`\`\`
 
-The output is:
+The debug APK is generated at:
 
-```
+\`\`\`
 app/build/outputs/apk/debug/app-debug.apk
-```
+\`\`\`
 
 ## Storage and privacy
 
-The initial app storage is private to MemoVault. External file access will be added through Android's Storage Access Framework. The app does not require an account or network access for its core note workflow.
+The app stores its own documents and imported theme images in app-private storage. External files are accessed through Android's Storage Access Framework and only within locations explicitly granted by the user. MemoVault does not require an account or network access for its core workflow.
 
-## Product decisions
+## Product rules
 
-- TXT-focused; UTF-8 baseline with explicit encoding handling to follow.
-- Manual save only. No autosave drafts and no version-history backups.
-- No restoration of tabs after the app process is closed.
-- While the process remains alive, open tabs must retain independent editing state.
-- Touch-first interface; no physical-keyboard shortcut dependency.
+- Saving is explicit; there is no autosave.
+- No old-version backup/history system.
+- Tabs are not restored after the app is fully closed.
+- Unsaved buffers must be protected during file operations.
+- External TXT files are read-only until moved into MemoVault.

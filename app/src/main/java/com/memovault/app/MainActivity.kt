@@ -521,7 +521,7 @@ private fun MemoVaultApp(
             val active = selectedDocument
             if (active != null) {
                 Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${active.encoding.charset.name()} · ${if (active.textState.value.contains("\r\n")) "CRLF" else "LF"}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text("${active.encoding.charset.name()}${if (active.encoding.bom.isNotEmpty()) " BOM" else ""} · ${if (active.textState.value.contains("\r\n")) "CRLF" else "LF"}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     Box {
                         IconButton(onClick = { showStatusMenu = true }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Tùy chọn nâng cao", modifier = Modifier.size(18.dp)) }
                         DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {

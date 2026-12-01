@@ -138,6 +138,7 @@ private data class OpenDocument(
     val editorTheme: androidx.compose.runtime.MutableState<String>,
     val undoStack: MutableList<String> = mutableStateListOf(),
     val redoStack: MutableList<String> = mutableStateListOf(),
+    val encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false
 )
 
@@ -243,25 +244,29 @@ private fun MemoVaultApp(
     fun openFile(file: File) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
         selectedDocument = existing ?: run {
-            val content = runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
+            val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }
+            val content = decoded.first
             OpenDocument(
                 file = file,
                 title = file.name,
                 savedText = mutableStateOf(content),
                 textState = mutableStateOf(content),
                 savedState = mutableStateOf(true),
-                editorTheme = mutableStateOf(themePrefs.getString(file.absolutePath, "Default") ?: "Default")
+                editorTheme = mutableStateOf(themePrefs.getString(file.absolutePath, "Default") ?: "Default"),
+                encoding = decoded.second
             ).also { tabs.add(it) }
         }
     }
 
     fun openExternalDocument(item: DocumentFile) {
         runCatching {
-            val text = context.contentResolver.openInputStream(item.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: byteArrayOf()
+            val decoded = decodeTextBytes(bytes)
+            val text = decoded.first
             val temp = File(context.cacheDir, "external_read_${item.name?.hashCode() ?: System.nanoTime()}.txt")
             temp.writeText(text, Charsets.UTF_8)
             val existing = tabs.firstOrNull { it.isExternal && it.title == item.name }
-            selectedDocument = existing ?: OpenDocument(temp, item.name ?: "Tệp TXT", mutableStateOf(text), mutableStateOf(text), mutableStateOf(true), mutableStateOf("Default"), isExternal = true).also { tabs.add(it) }
+            selectedDocument = existing ?: OpenDocument(temp, item.name ?: "Tệp TXT", mutableStateOf(text), mutableStateOf(text), mutableStateOf(true), mutableStateOf("Default"), encoding = decoded.second, isExternal = true).also { tabs.add(it) }
             isEditing = false
         }.onFailure { statusMessage = "Không thể đọc tệp này" }
     }
@@ -419,7 +424,7 @@ private fun MemoVaultApp(
                         )
                         IconButton(enabled = !activeDoc.isExternal && !activeDoc.savedState.value, onClick = {
                             runCatching {
-                                activeDoc.file.writeText(activeDoc.textState.value, Charsets.UTF_8)
+                                saveTextSafely(activeDoc.file, activeDoc.textState.value, activeDoc.encoding)
                                 activeDoc.savedText.value = activeDoc.textState.value
                                 activeDoc.savedState.value = true
                             }.onFailure { statusMessage = "Lưu tệp thất bại" }
@@ -843,7 +848,7 @@ private fun MemoVaultApp(
                     val doc = closingDoc
                     val saved = doc?.let {
                         runCatching {
-                            it.file.writeText(it.textState.value, Charsets.UTF_8)
+                            saveTextSafely(it.file, it.textState.value, it.encoding)
                             it.savedText.value = it.textState.value
                             it.savedState.value = true
                         }.isSuccess

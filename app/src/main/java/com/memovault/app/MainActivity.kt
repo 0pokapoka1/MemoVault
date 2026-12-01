@@ -8,11 +8,24 @@ import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.ui.platform.LocalContext
 import androidx.documentfile.provider.DocumentFile
 import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TextRange
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -138,7 +151,7 @@ private data class OpenDocument(
     val editorTheme: androidx.compose.runtime.MutableState<String>,
     val undoStack: MutableList<String> = mutableStateListOf(),
     val redoStack: MutableList<String> = mutableStateListOf(),
-    val encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
+    var encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false
 )
 
@@ -185,6 +198,10 @@ private fun MemoVaultApp(
     var actionInput by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var showFindDialog by remember { mutableStateOf(false) }
+    var showStatusMenu by remember { mutableStateOf(false) }
+    var showEncodingMenu by remember { mutableStateOf(false) }
+    var showLineNumbers by remember { mutableStateOf(false) }
+    var findResultIndex by remember { mutableStateOf(0) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
     var findCaseSensitive by remember { mutableStateOf(false) }
@@ -212,6 +229,21 @@ private fun MemoVaultApp(
     var externalQuery by remember { mutableStateOf("") }
     var externalAction by remember { mutableStateOf<DocumentFile?>(null) }
     var externalActionDialog by remember { mutableStateOf(false) }
+    var saveAsDocument by remember { mutableStateOf<OpenDocument?>(null) }
+    val saveAsLauncher = rememberLauncherForActivityResult(CreateDocument("text/plain")) { uri: Uri? ->
+        val doc = saveAsDocument
+        if (uri != null && doc != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+                    output.write(doc.encoding.bom)
+                    output.write(doc.textState.value.toByteArray(doc.encoding.charset))
+                    output.flush()
+                } ?: error("Không thể mở tệp đích")
+                statusMessage = "Đã lưu bản sao: ${doc.title}"
+            }.onFailure { statusMessage = "Save As thất bại: ${it.message ?: "lỗi ghi tệp"}" }
+        }
+        saveAsDocument = null
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val doc = selectedDocument
         if (uri != null && doc != null && !doc.isExternal) {
@@ -361,6 +393,10 @@ private fun MemoVaultApp(
         newName = ""
     }
 
+    BackHandler(enabled = selectedDocument != null || showExternal) {
+        if (selectedDocument != null) closeTab(selectedDocument!!) else showExternal = false
+    }
+
     Scaffold(
         topBar = {
             Column {
@@ -382,8 +418,10 @@ private fun MemoVaultApp(
                                 ) {
                                     Text(
                                         text = tab.title + if (!tab.savedState.value) " •" else "",
-                                        modifier = Modifier.clickable { selectedDocument = tab }.padding(vertical = 8.dp),
-                                        style = MaterialTheme.typography.labelLarge
+                                        modifier = Modifier.widthIn(max = 132.dp).clickable { selectedDocument = tab }.padding(vertical = 8.dp),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(30.dp)) {
                                         Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(15.dp))
@@ -444,10 +482,8 @@ private fun MemoVaultApp(
                         IconButton(onClick = { selectedDocument = null }, modifier = Modifier.size(34.dp)) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Về danh sách tệp")
                         }
-                        Column(Modifier.padding(start = 5.dp)) {
-                            Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value))
-                            Text(if (activeDoc.isExternal) "File ngoài · Chỉ đọc" else if (isEditing) "Đang chỉnh sửa" else "Chế độ đọc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text(activeDoc.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (activeDoc.isExternal) "CHỈ ĐỌC" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 } else {
@@ -467,6 +503,34 @@ private fun MemoVaultApp(
                             }
                         }
                     )
+                }
+            }
+        },
+        bottomBar = {
+            val active = selectedDocument
+            if (active != null) {
+                Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${active.encoding.charset.name()} · ${if (active.textState.value.contains("\\r\\n")) "CRLF" else "LF"}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Box {
+                        IconButton(onClick = { showStatusMenu = true }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Tùy chọn nâng cao", modifier = Modifier.size(18.dp)) }
+                        DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {
+                            DropdownMenuItem(text = { Text("Lưu thành…") }, onClick = { saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
+                            DropdownMenuItem(text = { Text("Đổi encoding") }, onClick = { showEncodingMenu = true; showStatusMenu = false })
+                            DropdownMenuItem(text = { Text(if (showLineNumbers) "Ẩn số dòng" else "Hiện số dòng") }, onClick = { showLineNumbers = !showLineNumbers; showStatusMenu = false })
+                        }
+                        DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
+                            listOf("UTF-8", "UTF-8 BOM", "UTF-16LE", "UTF-16BE").forEach { label ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    val charset = when (label) { "UTF-16LE" -> java.nio.charset.Charset.forName("UTF-16LE"); "UTF-16BE" -> java.nio.charset.Charset.forName("UTF-16BE"); else -> Charsets.UTF_8 }
+                                    val bom = when (label) { "UTF-8 BOM" -> byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()); "UTF-16LE" -> byteArrayOf(0xFF.toByte(), 0xFE.toByte()); "UTF-16BE" -> byteArrayOf(0xFE.toByte(), 0xFF.toByte()); else -> byteArrayOf() }
+                                    active.encoding = TextEncoding(charset, bom)
+                                    active.savedState.value = active.textState.value != active.savedText.value
+                                    statusMessage = "Encoding khi lưu: $label"
+                                    showEncodingMenu = false
+                                })
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -758,177 +822,3 @@ private fun MemoVaultApp(
         }
         AlertDialog(onDismissRequest = { showFindDialog = false }, title = { Text("Tìm và thay thế") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true, label = { Text("Từ hoặc cụm từ cần tìm") })
-                OutlinedTextField(value = replaceQuery, onValueChange = { replaceQuery = it }, singleLine = true, label = { Text("Thay bằng") })
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
-                Text("Tìm thấy $matchCount kết quả", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-            }
-        }, confirmButton = {
-            Button(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && !doc.isExternal, onClick = {
-                val regex = Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
-                val updated = regex.replace(doc.textState.value, replaceQuery)
-                if (updated != doc.textState.value) {
-                    doc.undoStack.add(doc.textState.value)
-                    if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
-                    doc.redoStack.clear()
-                    doc.textState.value = updated
-                    doc.savedState.value = updated == doc.savedText.value
-                }
-                showFindDialog = false
-            }) { Text("Thay tất cả") }
-        }, dismissButton = { TextButton(onClick = { showFindDialog = false }) { Text("Đóng") } })
-    }
-
-    if (showSettings) {
-        AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
-            text = { Column {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = onThemeChange) }
-                Text("Số cột lưới")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(2, 3, 4).forEachIndexed { i, count -> SegmentedButton(selected = gridColumns == count, onClick = { gridColumns = count }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(count.toString()) } }
-                }
-                Text("Cỡ chữ: $fontSize sp")
-                Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt() }, valueRange = 12f..32f, steps = 19)
-                Text("Phông chữ")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f ->
-                        SegmentedButton(selected = fontFamily == f, onClick = { fontFamily = f },
-                            shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(if (f == "Monospace") "Code" else f) }
-                    }
-                }
-                Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
-                val activeDoc = selectedDocument
-                listOf(
-                    listOf("Default" to "Mặc định", "Paper" to "Giấy", "Mint" to "Bạc hà"),
-                    listOf("Lavender" to "Lavender", "Ocean" to "Ocean", "Rose" to "Rose"),
-                    listOf("Sage" to "Sage", "Mocha" to "Mocha", "Midnight" to "Midnight"),
-                    listOf("Emerald" to "Emerald", "Night" to "Đêm")
-                ).forEach { group ->
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        group.forEachIndexed { index, option ->
-                            SegmentedButton(
-                                selected = activeDoc?.editorTheme?.value == option.first,
-                                onClick = {
-                                    activeDoc?.let { document ->
-                                        document.editorTheme.value = option.first
-                                        themePrefs.edit().putString(document.file.absolutePath, option.first).apply()
-                                    }
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(index, group.size)
-                            ) { Text(option.second) }
-                        }
-                    }
-                }
-                TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
-                TextButton(onClick = {
-                    activeDoc?.let { doc ->
-                        val entry = "Theme ${savedThemes.size + 1}|${doc.editorTheme.value}"
-                        savedThemes.add(entry)
-                        themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
-                    }
-                }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Text("Lưu theme để dùng lại") }
-                if (savedThemes.isNotEmpty()) {
-                    Text("Theme của tôi", style = MaterialTheme.typography.titleSmall)
-                    savedThemes.forEach { entry ->
-                        val parts = entry.split("|", limit = 2)
-                        TextButton(onClick = {
-                            activeDoc?.let { doc ->
-                                val value = parts.getOrNull(1) ?: "Default"
-                                doc.editorTheme.value = value
-                                themePrefs.edit().putString(doc.file.absolutePath, value).apply()
-                            }
-                        }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Text(parts.firstOrNull() ?: "Theme đã lưu") }
-                    }
-                }
-                Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
-                    style = MaterialTheme.typography.bodySmall)
-            } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })
-    }
-    if (showUnsavedDialog) {
-        val closingDoc = documentToClose
-        AlertDialog(
-            onDismissRequest = {
-                showUnsavedDialog = false
-                documentToClose = null
-            },
-            title = { Text("Có thay đổi chưa lưu") },
-            text = { Text("Bạn muốn lưu nội dung trước khi đóng tab này không?") },
-            confirmButton = {
-                Button(onClick = {
-                    val doc = closingDoc
-                    val saved = doc?.let {
-                        runCatching {
-                            saveTextSafely(it.file, it.textState.value, it.encoding)
-                            it.savedText.value = it.textState.value
-                            it.savedState.value = true
-                        }.isSuccess
-                    } ?: false
-                    if (saved && doc != null) {
-                        val index = tabs.indexOf(doc)
-                        tabs.remove(doc)
-                        if (selectedDocument == doc) {
-                            selectedDocument = if (tabs.isEmpty()) null
-                            else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
-                        }
-                        showUnsavedDialog = false
-                        documentToClose = null
-                    }
-                }) { Text("Lưu và đóng") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        val doc = closingDoc
-                        if (doc != null) {
-                            val index = tabs.indexOf(doc)
-                            tabs.remove(doc)
-                            if (selectedDocument == doc) {
-                                selectedDocument = if (tabs.isEmpty()) null
-                                else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
-                            }
-                        }
-                        showUnsavedDialog = false
-                        documentToClose = null
-                    }) { Text("Bỏ thay đổi") }
-                    TextButton(onClick = {
-                        showUnsavedDialog = false
-                        documentToClose = null
-                    }) { Text("Ở lại") }
-                }
-            }
-        )
-    }
-}
-
-@Composable
-@OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Box {
-        if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
-        Column(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 6.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Icon(
-                if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
-                contentDescription = null,
-                modifier = Modifier.size(30.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                file.name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-                minLines = 2
-            )
-        }
-        IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd).size(34.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
-        }
-    }
-}

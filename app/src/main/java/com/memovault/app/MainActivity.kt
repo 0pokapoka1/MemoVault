@@ -292,9 +292,20 @@ private fun MemoVaultApp(
         var success = 0
         clipboardFiles.toList().forEach { src ->
             val dst = File(currentFolder, src.name)
-            if (!dst.exists() && (if (clipboardIsCut) {
+            val openDoc = tabs.firstOrNull { it.file.absolutePath == src.absolutePath }
+            val dirtyCut = clipboardIsCut && openDoc != null && !openDoc.savedState.value
+            if (dirtyCut) {
+                statusMessage = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
+            } else if (!dst.exists() && (if (clipboardIsCut) {
                 runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false)
-            } else copyRecursivelySafe(src, dst))) success++
+            } else copyRecursivelySafe(src, dst))) {
+                success++
+                if (clipboardIsCut && openDoc != null) {
+                    val oldKey = src.absolutePath
+                    openDoc.file = dst; openDoc.title = dst.name
+                    themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(dst.absolutePath, it).apply() }
+                }
+            }
         }
         if (success == clipboardFiles.size) { clipboardFiles.clear(); clipboardIsCut = false }
         statusMessage = if (success > 0) "Đã dán $success/${clipboardFiles.size.coerceAtLeast(success)} mục" else "Không thể dán: tên trùng hoặc thao tác thất bại"
@@ -615,7 +626,12 @@ private fun MemoVaultApp(
     }
 
     if (showBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = { selectedFiles.toList().forEach { it.deleteRecursively() }; selectedFiles.clear(); showBulkDeleteConfirm = false; refreshKey++ }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
+        AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = {
+            val dirty = selectedFiles.firstOrNull { file -> tabs.any { it.file.absolutePath == file.absolutePath && !it.savedState.value } }
+            if (dirty != null) statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
+            else { selectedFiles.toList().forEach { file -> file.deleteRecursively(); themePrefs.edit().remove(file.absolutePath).apply(); tabs.firstOrNull { it.file.absolutePath == file.absolutePath }?.let { tabs.remove(it); if (selectedDocument == it) selectedDocument = null } }; selectedFiles.clear(); refreshKey++ }
+            showBulkDeleteConfirm = false
+        }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
 
     if (externalActionDialog && externalAction != null) {
@@ -673,7 +689,7 @@ private fun MemoVaultApp(
                 val ok = runCatching { when(mode) {
                     FileAction.RENAME -> { val entered = actionInput.trim(); val name = if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered; val dst = File(src.parentFile, name); actionInput.isNotBlank() && !dst.exists() && src.renameTo(dst) }
                     FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val insideRoot = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val notInsideSelf = !src.isDirectory || (dir != src.canonicalFile && !dir.path.startsWith(src.canonicalPath + File.separator)); val dst = File(dir, src.name); insideRoot && notInsideSelf && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
-                    FileAction.DELETE -> src.deleteRecursively()
+                    FileAction.DELETE -> tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { if (!it.savedState.value) false else src.deleteRecursively() } ?: src.deleteRecursively()
                 } }.getOrDefault(false)
                 if (ok) {
                     if (mode == FileAction.DELETE) {

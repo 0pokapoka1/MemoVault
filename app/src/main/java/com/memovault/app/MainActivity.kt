@@ -81,7 +81,9 @@ private data class OpenDocument(
     val title: String,
     val savedText: androidx.compose.runtime.MutableState<String>,
     val textState: androidx.compose.runtime.MutableState<String>,
-    val savedState: androidx.compose.runtime.MutableState<Boolean>
+    val savedState: androidx.compose.runtime.MutableState<Boolean>,
+    val undoStack: MutableList<String> = mutableStateListOf(),
+    val redoStack: MutableList<String> = mutableStateListOf()
 )
 
 private enum class CreateMode { FILE, FOLDER }
@@ -245,12 +247,26 @@ private fun MemoVaultApp(root: File) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TextButton(onClick = { /* Undo history is implemented in the editor milestone. */ }) {
-                        Text("Undo")
-                    }
-                    TextButton(onClick = { /* Redo history is implemented in the editor milestone. */ }) {
-                        Text("Redo")
-                    }
+                    IconButton(
+                        enabled = doc.undoStack.isNotEmpty(),
+                        onClick = {
+                            if (doc.undoStack.isNotEmpty()) {
+                                doc.redoStack.add(doc.textState.value)
+                                doc.textState.value = doc.undoStack.removeAt(doc.undoStack.lastIndex)
+                                doc.savedState.value = doc.textState.value == doc.savedText.value
+                            }
+                        }
+                    ) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
+                    IconButton(
+                        enabled = doc.redoStack.isNotEmpty(),
+                        onClick = {
+                            if (doc.redoStack.isNotEmpty()) {
+                                doc.undoStack.add(doc.textState.value)
+                                doc.textState.value = doc.redoStack.removeAt(doc.redoStack.lastIndex)
+                                doc.savedState.value = doc.textState.value == doc.savedText.value
+                            }
+                        }
+                    ) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (doc.savedState.value) "Đã lưu" else "Chưa lưu",
@@ -262,8 +278,13 @@ private fun MemoVaultApp(root: File) {
                 BasicTextField(
                     value = doc.textState.value,
                     onValueChange = {
-                        doc.textState.value = it
-                        doc.savedState.value = it == doc.savedText.value
+                        if (it != doc.textState.value) {
+                            doc.undoStack.add(doc.textState.value)
+                            if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
+                            doc.redoStack.clear()
+                            doc.textState.value = it
+                            doc.savedState.value = it == doc.savedText.value
+                        }
                     },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(

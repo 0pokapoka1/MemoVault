@@ -691,17 +691,22 @@ private fun MemoVaultApp(
                 val ok = runCatching { when(mode) {
                     FileAction.RENAME -> { val entered = actionInput.trim(); val name = if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered; val dst = File(src.parentFile, name); actionInput.isNotBlank() && !dst.exists() && src.renameTo(dst) }
                     FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val insideRoot = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val notInsideSelf = !src.isDirectory || (dir != src.canonicalFile && !dir.path.startsWith(src.canonicalPath + File.separator)); val dst = File(dir, src.name); insideRoot && notInsideSelf && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
-                    FileAction.DELETE -> tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { if (!it.savedState.value) false else src.deleteRecursively() } ?: src.deleteRecursively()
+                    FileAction.DELETE -> { val affected = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }; if (affected.any { !it.savedState.value }) false else src.deleteRecursively() }
                 } }.getOrDefault(false)
                 if (ok) {
                     if (mode == FileAction.DELETE) {
-                        tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { tabs.remove(it); if (selectedDocument == it) selectedDocument = null }
+                        tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }.forEach { doc -> tabs.remove(doc); if (selectedDocument == doc) selectedDocument = null; themePrefs.edit().remove(doc.file.absolutePath).apply() }
                         themePrefs.edit().remove(src.absolutePath).apply()
                     } else {
-                        val oldKey = src.absolutePath
+                        val oldRoot = src.absolutePath
                         val renamed = if (mode == FileAction.RENAME) { val entered = actionInput.trim(); File(src.parentFile, if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered) } else File(File(root, actionInput.trim()).canonicalFile, src.name)
-                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(renamed.absolutePath, it).apply() }
-                        tabs.firstOrNull { it.file.absolutePath == oldKey }?.let { doc -> doc.file = renamed; doc.title = renamed.name }
+                        tabs.filter { doc -> doc.file.absolutePath == oldRoot || (src.isDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
+                            val oldKey = doc.file.absolutePath
+                            val relative = doc.file.relativeTo(src).path
+                            val newFile = if (relative == ".") renamed else File(renamed, relative)
+                            themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
+                            doc.file = newFile; doc.title = newFile.name
+                        }
                     }
                     refreshKey++
                 }

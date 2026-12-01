@@ -168,6 +168,7 @@ private fun MemoVaultApp(
     var fontFamily by remember { mutableStateOf("Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isEditing by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(selectedDocument) { isEditing = false }
     val selectedFiles = remember { mutableStateListOf<File>() }
     val clipboardFiles = remember { mutableStateListOf<File>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
@@ -464,6 +465,7 @@ private fun MemoVaultApp(
                             }
                         )
                     )
+                }
                 }
             } else if (showExternal) {
                 val folder = externalFolder

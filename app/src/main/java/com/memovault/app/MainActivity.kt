@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +43,15 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Switch
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
@@ -122,6 +132,7 @@ private data class OpenDocument(
 
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME, MOVE, DELETE }
+private enum class SortMode { NAME, MODIFIED, SIZE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,6 +157,13 @@ private fun MemoVaultApp(
     var fontSize by remember { mutableStateOf(18) }
     var fontFamily by remember { mutableStateOf("Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var isEditing by remember { mutableStateOf(false) }
+    val selectedFiles = remember { mutableStateListOf<File>() }
+    val clipboardFiles = remember { mutableStateListOf<File>() }
+    var clipboardIsCut by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(SortMode.NAME) }
+    var sortDescending by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
     fun openFile(file: File) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
@@ -173,6 +191,31 @@ private fun MemoVaultApp(
         if (selectedDocument == doc) {
             selectedDocument = if (tabs.isEmpty()) null else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
         }
+    }
+
+    fun copyRecursivelySafe(source: File, target: File): Boolean {
+        if (target.exists()) return false
+        return runCatching {
+            if (source.isDirectory) {
+                target.mkdirs() && source.listFiles().orEmpty().all { child -> copyRecursivelySafe(child, File(target, child.name)) }
+            } else {
+                source.copyTo(target, overwrite = false); true
+            }
+        }.getOrDefault(false)
+    }
+
+    fun pasteClipboard() {
+        if (clipboardFiles.isEmpty()) return
+        var success = 0
+        clipboardFiles.toList().forEach { src ->
+            val dst = File(currentFolder, src.name)
+            if (!dst.exists() && (if (clipboardIsCut) {
+                runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false)
+            } else copyRecursivelySafe(src, dst))) success++
+        }
+        if (success == clipboardFiles.size) { clipboardFiles.clear(); clipboardIsCut = false }
+        statusMessage = if (success > 0) "Đã dán $success/${clipboardFiles.size.coerceAtLeast(success)} mục" else "Không thể dán: tên trùng hoặc thao tác thất bại"
+        selectedFiles.clear(); refreshKey++
     }
 
     fun createItem() {
@@ -238,22 +281,25 @@ private fun MemoVaultApp(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        IconButton(enabled = activeDoc.undoStack.isNotEmpty(), onClick = {
+                        IconButton(enabled = activeDoc.undoStack.isNotEmpty() && isEditing, onClick = {
                             if (activeDoc.undoStack.isNotEmpty()) {
                                 activeDoc.redoStack.add(activeDoc.textState.value)
                                 activeDoc.textState.value = activeDoc.undoStack.removeAt(activeDoc.undoStack.lastIndex)
                                 activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
-                        IconButton(enabled = activeDoc.redoStack.isNotEmpty(), onClick = {
+                        IconButton(enabled = activeDoc.redoStack.isNotEmpty() && isEditing, onClick = {
                             if (activeDoc.redoStack.isNotEmpty()) {
                                 activeDoc.undoStack.add(activeDoc.textState.value)
                                 activeDoc.textState.value = activeDoc.redoStack.removeAt(activeDoc.redoStack.lastIndex)
                                 activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
+                        IconButton(onClick = { isEditing = !isEditing }) {
+                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa")
+                        }
                         IconButton(onClick = { showSettings = true }) {
-                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh trình soạn thảo")
+                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện")
                         }
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -261,7 +307,7 @@ private fun MemoVaultApp(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
-                        IconButton(onClick = {
+                        IconButton(enabled = isEditing && !activeDoc.savedState.value, onClick = {
                             runCatching {
                                 activeDoc.file.writeText(activeDoc.textState.value, Charsets.UTF_8)
                                 activeDoc.savedText.value = activeDoc.textState.value
@@ -279,7 +325,7 @@ private fun MemoVaultApp(
                         }
                         Column(Modifier.padding(start = 5.dp)) {
                             Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Tệp văn bản TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (isEditing) "Đang chỉnh sửa" else "Chế độ đọc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
@@ -316,6 +362,7 @@ private fun MemoVaultApp(
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     BasicTextField(
                         value = doc.textState.value,
+                        readOnly = !isEditing,
                         onValueChange = {
                             if (it != doc.textState.value) {
                                 doc.undoStack.add(doc.textState.value)
@@ -338,10 +385,14 @@ private fun MemoVaultApp(
                     )
                 }
             } else {
-                val entries = remember(currentFolder, refreshKey) {
-                    currentFolder.listFiles()?.sortedWith(
-                        compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() }
-                    ).orEmpty()
+                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending) {
+                    val base = currentFolder.listFiles()?.toList().orEmpty()
+                    val sorted = when (sortMode) {
+                        SortMode.NAME -> base.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
+                        SortMode.MODIFIED -> base.sortedByDescending { it.lastModified() }
+                        SortMode.SIZE -> base.sortedByDescending { it.length() }
+                    }
+                    if (sortDescending) sorted.reversed() else sorted
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -358,6 +409,30 @@ private fun MemoVaultApp(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (selectedFiles.isNotEmpty()) {
+                        Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        IconButton(onClick = { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
+                        IconButton(onClick = { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }) { Icon(Icons.Default.ContentCut, "Cắt") }
+                        IconButton(onClick = { selectedFiles.forEach { it.deleteRecursively() }; selectedFiles.clear(); refreshKey++ }) { Icon(Icons.Default.Delete, "Xóa") }
+                        if (selectedFiles.size == 1) IconButton(onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear() }) { Icon(Icons.Default.Edit, "Đổi tên") }
+                    } else {
+                        Text("${entries.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Box {
+                        IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
+                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                            DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
+                            DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
+                        }
+                    }
+                    IconButton(enabled = clipboardFiles.isNotEmpty(), onClick = ::pasteClipboard) { Icon(Icons.Default.ContentPaste, "Dán") }
+                }
+                if (clipboardFiles.isNotEmpty()) {
+                    Text("Clipboard: ${clipboardFiles.size} mục · ${if (clipboardIsCut) "Đã cắt" else "Đã sao chép"}", modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
                 if (gridMode) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(gridColumns),
@@ -366,20 +441,23 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, onClick = {
-                                if (file.isDirectory) currentFolder = file else openFile(file)
-                            }, onMore = { actionFile = file })
+                            FileTile(file = file, selected = file in selectedFiles, onClick = {
+                                if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
+                                else if (file.isDirectory) currentFolder = file else openFile(file)
+                            }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }, onMore = { actionFile = file })
                         }
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         entries.forEach { file ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    if (file.isDirectory) currentFolder = file else openFile(file)
-                                }.padding(horizontal = 18.dp, vertical = 14.dp),
+                                modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
+                                    if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
+                                    else if (file.isDirectory) currentFolder = file else openFile(file)
+                                }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }).padding(horizontal = 18.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary)
                                 Icon(
                                     if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
                                     contentDescription = null,
@@ -545,15 +623,17 @@ private fun MemoVaultApp(
 }
 
 @Composable
-private fun FileTile(file: File, onClick: () -> Unit, onMore: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun FileTile(file: File, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Box {
+        if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
         Column(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 6.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {

@@ -292,18 +292,20 @@ private fun MemoVaultApp(
         var success = 0
         clipboardFiles.toList().forEach { src ->
             val dst = File(currentFolder, src.name)
-            val openDoc = tabs.firstOrNull { it.file.absolutePath == src.absolutePath }
-            val dirtyCut = clipboardIsCut && openDoc != null && !openDoc.savedState.value
+            val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
+            val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
             if (dirtyCut) {
                 statusMessage = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
             } else if (!dst.exists() && (if (clipboardIsCut) {
                 runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false)
             } else copyRecursivelySafe(src, dst))) {
                 success++
-                if (clipboardIsCut && openDoc != null) {
-                    val oldKey = src.absolutePath
-                    openDoc.file = dst; openDoc.title = dst.name
-                    themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(dst.absolutePath, it).apply() }
+                if (clipboardIsCut) affectedDocs.forEach { doc ->
+                    val oldKey = doc.file.absolutePath
+                    val relative = doc.file.relativeTo(src).path
+                    val newFile = if (relative == ".") dst else File(dst, relative)
+                    doc.file = newFile; doc.title = newFile.name
+                    themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
                 }
             }
         }
@@ -401,7 +403,7 @@ private fun MemoVaultApp(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
-                        IconButton(enabled = !activeDoc.isExternal && isEditing && !activeDoc.savedState.value, onClick = {
+                        IconButton(enabled = !activeDoc.isExternal && !activeDoc.savedState.value, onClick = {
                             runCatching {
                                 activeDoc.file.writeText(activeDoc.textState.value, Charsets.UTF_8)
                                 activeDoc.savedText.value = activeDoc.textState.value
@@ -627,9 +629,9 @@ private fun MemoVaultApp(
 
     if (showBulkDeleteConfirm) {
         AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = {
-            val dirty = selectedFiles.firstOrNull { file -> tabs.any { it.file.absolutePath == file.absolutePath && !it.savedState.value } }
+            val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
             if (dirty != null) statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
-            else { selectedFiles.toList().forEach { file -> file.deleteRecursively(); themePrefs.edit().remove(file.absolutePath).apply(); tabs.firstOrNull { it.file.absolutePath == file.absolutePath }?.let { tabs.remove(it); if (selectedDocument == it) selectedDocument = null } }; selectedFiles.clear(); refreshKey++ }
+            else { selectedFiles.toList().forEach { file -> file.deleteRecursively(); tabs.filter { doc -> doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator)) }.forEach { doc -> tabs.remove(doc); if (selectedDocument == doc) selectedDocument = null; themePrefs.edit().remove(doc.file.absolutePath).apply() }; themePrefs.edit().remove(file.absolutePath).apply() }; selectedFiles.clear(); refreshKey++ }
             showBulkDeleteConfirm = false
         }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
     }

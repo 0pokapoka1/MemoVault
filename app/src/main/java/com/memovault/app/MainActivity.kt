@@ -1,0 +1,379 @@
+package com.memovault.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val notesRoot = File(filesDir, "MemoVault/Notes").apply { mkdirs() }
+        setContent {
+            MaterialTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    MemoVaultApp(notesRoot)
+                }
+            }
+        }
+    }
+}
+
+private data class OpenDocument(
+    val file: File,
+    val title: String,
+    val originalText: String,
+    val textState: androidx.compose.runtime.MutableState<String>,
+    val savedState: androidx.compose.runtime.MutableState<Boolean>
+)
+
+private enum class CreateMode { FILE, FOLDER }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MemoVaultApp(root: File) {
+    var currentFolder by remember { mutableStateOf(root) }
+    var selectedDocument by remember { mutableStateOf<OpenDocument?>(null) }
+    var gridMode by remember { mutableStateOf(true) }
+    var gridColumns by remember { mutableStateOf(3) }
+    var createMode by remember { mutableStateOf<CreateMode?>(null) }
+    var newName by remember { mutableStateOf("") }
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+    var pendingClose by remember { mutableStateOf(false) }
+    val tabs = remember { mutableStateListOf<OpenDocument>() }
+    var refreshKey by remember { mutableStateOf(0) }
+
+    fun openFile(file: File) {
+        val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
+        selectedDocument = existing ?: run {
+            val content = runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
+            OpenDocument(
+                file = file,
+                title = file.name,
+                originalText = content,
+                textState = mutableStateOf(content),
+                savedState = mutableStateOf(true)
+            ).also { tabs.add(it) }
+        }
+    }
+
+    fun createItem() {
+        val name = newName.trim()
+        if (name.isBlank()) return
+        val safeName = when (createMode) {
+            CreateMode.FILE -> if (name.endsWith(".txt", true)) name else "$name.txt"
+            CreateMode.FOLDER -> name
+            null -> return
+        }
+        val target = File(currentFolder, safeName)
+        if (!target.exists()) {
+            if (createMode == CreateMode.FILE) {
+                target.parentFile?.mkdirs()
+                target.createNewFile()
+                openFile(target)
+            } else {
+                target.mkdirs()
+            }
+            refreshKey++
+        }
+        createMode = null
+        newName = ""
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        if (selectedDocument == null) "MemoVault" else selectedDocument!!.title,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                navigationIcon = {
+                    if (selectedDocument != null) {
+                        IconButton(onClick = {
+                            val doc = selectedDocument!!
+                            if (!doc.savedState.value) {
+                                pendingClose = false
+                                showUnsavedDialog = true
+                            } else {
+                                selectedDocument = null
+                            }
+                        }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Quay lại")
+                        }
+                    }
+                },
+                actions = {
+                    if (selectedDocument != null) {
+                        IconButton(onClick = {
+                            val doc = selectedDocument!!
+                            runCatching {
+                                doc.file.writeText(doc.textState.value, Charsets.UTF_8)
+                                doc.savedState.value = true
+                            }
+                        }) {
+                            Icon(Icons.Default.Save, contentDescription = "Lưu")
+                        }
+                    } else {
+                        IconButton(onClick = { gridMode = !gridMode }) {
+                            Icon(
+                                if (gridMode) Icons.Default.List else Icons.Default.GridView,
+                                contentDescription = "Đổi kiểu hiển thị"
+                            )
+                        }
+                        IconButton(onClick = { createMode = CreateMode.FOLDER }) {
+                            Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục")
+                        }
+                        IconButton(onClick = { createMode = CreateMode.FILE }) {
+                            Icon(Icons.Default.Add, contentDescription = "Tạo tệp")
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (tabs.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    tabs.forEach { tab ->
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (selectedDocument == tab)
+                                MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.clickable { selectedDocument = tab }
+                        ) {
+                            Text(
+                                text = tab.title + if (!tab.savedState.value) " •" else "",
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
+            }
+
+            val doc = selectedDocument
+            if (doc != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { /* Undo history is implemented in the editor milestone. */ }) {
+                        Text("Undo")
+                    }
+                    TextButton(onClick = { /* Redo history is implemented in the editor milestone. */ }) {
+                        Text("Redo")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (doc.savedState.value) "Đã lưu" else "Chưa lưu",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (doc.savedState.value) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.error
+                    )
+                }
+                BasicTextField(
+                    value = doc.textState.value,
+                    onValueChange = {
+                        doc.textState.value = it
+                        doc.savedState.value = it == doc.originalText
+                    },
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                )
+            } else {
+                val _ = refreshKey
+                val entries = currentFolder.listFiles()?.sortedWith(
+                    compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() }
+                ).orEmpty()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (currentFolder != root) {
+                        TextButton(onClick = { currentFolder = currentFolder.parentFile ?: root }) {
+                            Text("‹  Lên thư mục")
+                        }
+                    }
+                    Text(
+                        currentFolder.relativeTo(root).path.let { if (it == ".") "Notes" else "Notes/$it" },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                if (gridMode) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(gridColumns),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(entries, key = { it.absolutePath }) { file ->
+                            FileTile(file = file, onClick = {
+                                if (file.isDirectory) currentFolder = file else openFile(file)
+                            })
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        entries.forEach { file ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (file.isDirectory) currentFolder = file else openFile(file)
+                                }.padding(horizontal = 18.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Text(file.name, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.MoreVert, contentDescription = "Thao tác")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (createMode != null) {
+        AlertDialog(
+            onDismissRequest = { createMode = null; newName = "" },
+            title = { Text(if (createMode == CreateMode.FILE) "Tạo tệp TXT" else "Tạo thư mục") },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    singleLine = true,
+                    label = { Text("Tên") }
+                )
+            },
+            confirmButton = { Button(onClick = ::createItem) { Text("Tạo") } },
+            dismissButton = { TextButton(onClick = { createMode = null; newName = "" }) { Text("Hủy") } }
+        )
+    }
+
+    if (showUnsavedDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedDialog = false },
+            title = { Text("Có thay đổi chưa lưu") },
+            text = { Text("Bạn muốn lưu nội dung trước khi quay lại không?") },
+            confirmButton = {
+                Button(onClick = {
+                    selectedDocument?.let { doc ->
+                        runCatching {
+                            doc.file.writeText(doc.textState.value, Charsets.UTF_8)
+                            doc.savedState.value = true
+                        }
+                    }
+                    showUnsavedDialog = false
+                    selectedDocument = null
+                }) { Text("Lưu") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showUnsavedDialog = false
+                        selectedDocument = null
+                    }) { Text("Bỏ thay đổi") }
+                    TextButton(onClick = { showUnsavedDialog = false }) { Text("Ở lại") }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FileTile(file: File, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(
+                if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
+                contentDescription = null,
+                modifier = Modifier.size(30.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                file.name,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                minLines = 2
+            )
+        }
+    }
+}

@@ -43,11 +43,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -556,7 +556,7 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text("Lưu thành bản sao…") }, onClick = { moveAfterExport = false; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             if (!active.isExternal) DropdownMenuItem(text = { Text("Chuyển file ra ngoài…") }, onClick = { moveAfterExport = true; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             DropdownMenuItem(text = { Text("Đổi encoding") }, onClick = { showEncodingMenu = true; showStatusMenu = false })
-                            DropdownMenuItem(text = { Text(if (showLineNumbers) "Ẩn số dòng" else "Hiện số dòng") }, onClick = { showLineNumbers = !showLineNumbers; showStatusMenu = false })
+                            DropdownMenuItem(text = { Text(if (showLineNumbers) "Ẩn số dòng khi đọc" else "Hiện số dòng khi đọc") }, onClick = { showLineNumbers = !showLineNumbers; showStatusMenu = false })
                         }
                         DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
                             listOf("UTF-8", "UTF-8 BOM", "UTF-16LE", "UTF-16BE").forEach { label ->

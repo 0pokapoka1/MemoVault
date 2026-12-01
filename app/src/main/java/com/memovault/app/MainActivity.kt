@@ -35,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -113,6 +116,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,6 +127,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -616,6 +622,7 @@ private fun MemoVaultApp(
                     starts.toIntArray()
                 }
                 val readerListState = rememberLazyListState()
+                val readerScrollScope = rememberCoroutineScope()
                 Surface(modifier = Modifier.fillMaxSize().imePadding(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
@@ -657,8 +664,22 @@ private fun MemoVaultApp(
                                 }
                             }
                             }
-                            BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(8.dp).padding(vertical = 8.dp)) {
-                                val total = lineStarts.size.coerceAtLeast(1)
+                            val totalLines = lineStarts.size.coerceAtLeast(1)
+                            BoxWithConstraints(
+                                Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(12.dp)
+                                    .pointerInput(totalLines) {
+                                        detectVerticalDragGestures { change, dragAmount ->
+                                            change.consume()
+                                            val visibleNow = readerListState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                                            val maxIndexNow = (totalLines - visibleNow).coerceAtLeast(1)
+                                            val delta = (dragAmount / size.height * maxIndexNow).roundToInt()
+                                            val target = (readerListState.firstVisibleItemIndex + delta).coerceIn(0, totalLines - 1)
+                                            readerScrollScope.launch { readerListState.scrollToItem(target) }
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                val total = totalLines
                                 val visible = readerListState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
                                 val fraction = (visible.toFloat() / total).coerceIn(0.04f, 1f)
                                 val thumbHeight = (maxHeight * fraction).coerceAtLeast(28.dp).coerceAtMost(maxHeight)

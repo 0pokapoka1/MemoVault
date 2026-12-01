@@ -408,7 +408,6 @@ private fun MemoVaultApp(
                                 activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
                         IconButton(enabled = activeDoc.redoStack.isNotEmpty() && isEditing, onClick = {
                             if (activeDoc.redoStack.isNotEmpty()) {
                                 activeDoc.undoStack.add(activeDoc.textState.value)
@@ -419,6 +418,7 @@ private fun MemoVaultApp(
                         if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }) {
                             Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value))
                         }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
                         }

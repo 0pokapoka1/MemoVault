@@ -277,7 +277,9 @@ private fun MemoVaultApp(
         if (target.exists()) return false
         return runCatching {
             if (source.isDirectory) {
-                target.mkdirs() && source.listFiles().orEmpty().all { child -> copyRecursivelySafe(child, File(target, child.name)) }
+                val copied = target.mkdirs() && source.listFiles().orEmpty().all { child -> copyRecursivelySafe(child, File(target, child.name)) }
+                if (!copied) target.deleteRecursively()
+                copied
             } else {
                 source.copyTo(target, overwrite = false); true
             }
@@ -519,7 +521,7 @@ private fun MemoVaultApp(
                     if (externalItems.isEmpty()) Text("Không tìm thấy file TXT hoặc thư mục.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending) {
+                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery) {
                     val base = currentFolder.listFiles()?.toList().orEmpty()
                     val sorted = when (sortMode) {
                         SortMode.NAME -> base.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
@@ -553,6 +555,7 @@ private fun MemoVaultApp(
                         if (selectedFiles.size == 1) IconButton(onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear() }) { Icon(Icons.Default.Edit, "Đổi tên") }
                     } else {
                         Text("${entries.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(onClick = { selectedFiles.clear(); selectedFiles.addAll(entries) }, enabled = entries.isNotEmpty()) { Icon(Icons.Default.CheckCircle, "Chọn tất cả") }
                     }
                     Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
@@ -565,6 +568,7 @@ private fun MemoVaultApp(
                     }
                     IconButton(enabled = clipboardFiles.isNotEmpty(), onClick = ::pasteClipboard) { Icon(Icons.Default.ContentPaste, "Dán") }
                 }
+                if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 if (clipboardFiles.isNotEmpty()) {
                     Text("Clipboard: ${clipboardFiles.size} mục · ${if (clipboardIsCut) "Đã cắt" else "Đã sao chép"}", modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
@@ -667,7 +671,7 @@ private fun MemoVaultApp(
                 val src = actionFile!!
                 val ok = runCatching { when(mode) {
                     FileAction.RENAME -> { val entered = actionInput.trim(); val name = if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered; val dst = File(src.parentFile, name); actionInput.isNotBlank() && !dst.exists() && src.renameTo(dst) }
-                    FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val safe = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val dst = File(dir, src.name); safe && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
+                    FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val insideRoot = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val notInsideSelf = !src.isDirectory || (dir != src.canonicalFile && !dir.path.startsWith(src.canonicalPath + File.separator)); val dst = File(dir, src.name); insideRoot && notInsideSelf && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
                     FileAction.DELETE -> src.deleteRecursively()
                 } }.getOrDefault(false)
                 if (ok) {

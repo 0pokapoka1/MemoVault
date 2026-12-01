@@ -1,6 +1,7 @@
 package com.memovault.app
 
 import android.os.Bundle
+import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -39,7 +40,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.ListItem
@@ -48,6 +49,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.darkColorScheme
@@ -84,12 +86,23 @@ class MainActivity : ComponentActivity() {
         val notesRoot = File(filesDir, "MemoVault/Notes").apply { mkdirs() }
         setContent {
             var darkTheme by remember { mutableStateOf(false) }
-            MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
+            val themePrefs = remember { getSharedPreferences("document_themes", MODE_PRIVATE) }
+            val lightColors = lightColorScheme(
+                primary = Color(0xFF6255A5), secondary = Color(0xFF287F78),
+                background = Color(0xFFF7F6FB), surface = Color(0xFFFFFEFF),
+                surfaceVariant = Color(0xFFECE9F5), primaryContainer = Color(0xFFE5E0FA)
+            )
+            val darkColors = darkColorScheme(
+                primary = Color(0xFFC6BDF7), secondary = Color(0xFF8DD5C9),
+                background = Color(0xFF15141B), surface = Color(0xFF201F28),
+                surfaceVariant = Color(0xFF302E3A), primaryContainer = Color(0xFF39334F)
+            )
+            MaterialTheme(colorScheme = if (darkTheme) darkColors else lightColors) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it })
+                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it }, themePrefs)
                 }
             }
         }
@@ -102,6 +115,7 @@ private data class OpenDocument(
     val savedText: androidx.compose.runtime.MutableState<String>,
     val textState: androidx.compose.runtime.MutableState<String>,
     val savedState: androidx.compose.runtime.MutableState<Boolean>,
+    val editorTheme: androidx.compose.runtime.MutableState<String>,
     val undoStack: MutableList<String> = mutableStateListOf(),
     val redoStack: MutableList<String> = mutableStateListOf()
 )
@@ -111,7 +125,10 @@ private enum class FileAction { RENAME, MOVE, DELETE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MemoVaultApp(root: File, darkTheme: Boolean, onThemeChange: (Boolean) -> Unit) {
+private fun MemoVaultApp(
+    root: File, darkTheme: Boolean, onThemeChange: (Boolean) -> Unit,
+    themePrefs: SharedPreferences
+) {
     var currentFolder by remember { mutableStateOf(root) }
     var selectedDocument by remember { mutableStateOf<OpenDocument?>(null) }
     var gridMode by remember { mutableStateOf(true) }
@@ -139,7 +156,8 @@ private fun MemoVaultApp(root: File, darkTheme: Boolean, onThemeChange: (Boolean
                 title = file.name,
                 savedText = mutableStateOf(content),
                 textState = mutableStateOf(content),
-                savedState = mutableStateOf(true)
+                savedState = mutableStateOf(true),
+                editorTheme = mutableStateOf(themePrefs.getString(file.absolutePath, "Default") ?: "Default")
             ).also { tabs.add(it) }
         }
     }
@@ -186,145 +204,139 @@ private fun MemoVaultApp(root: File, darkTheme: Boolean, onThemeChange: (Boolean
                 if (tabs.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         tabs.forEach { tab ->
                             Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = if (selectedDocument == tab)
-                                    MaterialTheme.colorScheme.primaryContainer
+                                shape = RoundedCornerShape(13.dp),
+                                color = if (selectedDocument == tab) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                                    modifier = Modifier.padding(start = 11.dp, end = 3.dp)
                                 ) {
                                     Text(
                                         text = tab.title + if (!tab.savedState.value) " •" else "",
-                                        modifier = Modifier.clickable { selectedDocument = tab }
-                                            .padding(vertical = 9.dp),
+                                        modifier = Modifier.clickable { selectedDocument = tab }.padding(vertical = 8.dp),
                                         style = MaterialTheme.typography.labelLarge
                                     )
-                                    IconButton(
-                                        onClick = { closeTab(tab) },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = "Đóng tab",
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(30.dp)) {
+                                        Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(15.dp))
                                     }
                                 }
                             }
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                 }
-
-
-            TopAppBar(
-                title = {
-                    Text(
-                        if (selectedDocument == null) "MemoVault" else selectedDocument!!.title,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    if (selectedDocument != null) {
+                val activeDoc = selectedDocument
+                if (activeDoc != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        IconButton(enabled = activeDoc.undoStack.isNotEmpty(), onClick = {
+                            if (activeDoc.undoStack.isNotEmpty()) {
+                                activeDoc.redoStack.add(activeDoc.textState.value)
+                                activeDoc.textState.value = activeDoc.undoStack.removeAt(activeDoc.undoStack.lastIndex)
+                                activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
+                            }
+                        }) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
+                        IconButton(enabled = activeDoc.redoStack.isNotEmpty(), onClick = {
+                            if (activeDoc.redoStack.isNotEmpty()) {
+                                activeDoc.undoStack.add(activeDoc.textState.value)
+                                activeDoc.textState.value = activeDoc.redoStack.removeAt(activeDoc.redoStack.lastIndex)
+                                activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
+                            }
+                        }) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh trình soạn thảo")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        )
                         IconButton(onClick = {
-                            // Return to the file browser without closing the tab or discarding its buffer.
-                            selectedDocument = null
-                        }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Quay lại")
+                            runCatching {
+                                activeDoc.file.writeText(activeDoc.textState.value, Charsets.UTF_8)
+                                activeDoc.savedText.value = activeDoc.textState.value
+                                activeDoc.savedState.value = true
+                            }.onFailure { statusMessage = "Lưu tệp thất bại" }
+                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu") }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { selectedDocument = null }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Về danh sách tệp")
+                        }
+                        Column(Modifier.padding(start = 5.dp)) {
+                            Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Tệp văn bản TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                },
-                actions = {
-                    if (selectedDocument == null) {
-                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
-                        IconButton(onClick = { gridMode = !gridMode }) {
-                            Icon(
-                                if (gridMode) Icons.Default.List else Icons.Default.GridView,
-                                contentDescription = "Đổi kiểu hiển thị"
-                            )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                } else {
+                    TopAppBar(
+                        title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
+                        actions = {
+                            IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
+                            IconButton(onClick = { gridMode = !gridMode }) {
+                                Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị")
+                            }
+                            IconButton(onClick = { createMode = CreateMode.FOLDER }) {
+                                Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục")
+                            }
+                            IconButton(onClick = { createMode = CreateMode.FILE }) {
+                                Icon(Icons.Default.Add, contentDescription = "Tạo tệp")
+                            }
                         }
-                        IconButton(onClick = { createMode = CreateMode.FOLDER }) {
-                            Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục")
-                        }
-                        IconButton(onClick = { createMode = CreateMode.FILE }) {
-                            Icon(Icons.Default.Add, contentDescription = "Tạo tệp")
-                        }
-                    }
+                    )
                 }
-            )
             }
-
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             val doc = selectedDocument
             if (doc != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    IconButton(
-                        enabled = doc.undoStack.isNotEmpty(),
-                        onClick = {
-                            if (doc.undoStack.isNotEmpty()) {
-                                doc.redoStack.add(doc.textState.value)
-                                doc.textState.value = doc.undoStack.removeAt(doc.undoStack.lastIndex)
-                                doc.savedState.value = doc.textState.value == doc.savedText.value
-                            }
-                        }
-                    ) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
-                    IconButton(
-                        enabled = doc.redoStack.isNotEmpty(),
-                        onClick = {
-                            if (doc.redoStack.isNotEmpty()) {
-                                doc.undoStack.add(doc.textState.value)
-                                doc.textState.value = doc.redoStack.removeAt(doc.redoStack.lastIndex)
-                                doc.savedState.value = doc.textState.value == doc.savedText.value
-                            }
-                        }
-                    ) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
-                    Spacer(Modifier.width(12.dp))
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.TextFields, contentDescription = "Phông chữ và cỡ chữ") }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Code, contentDescription = "Kiểu văn bản / code") }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        if (doc.savedState.value) "Đã lưu" else "Chưa lưu",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (doc.savedState.value) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.error
-                    )
-                    IconButton(onClick = {
-                        runCatching {
-                            doc.file.writeText(doc.textState.value, Charsets.UTF_8)
-                            doc.savedText.value = doc.textState.value
-                            doc.savedState.value = true
-                        }
-                    }) { Icon(Icons.Default.Save, contentDescription = "Lưu") }
+                val editorColors = when (doc.editorTheme.value) {
+                    "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
+                    "Mint" -> Color(0xFFECF8F2) to Color(0xFF24463B)
+                    "Lavender" -> Color(0xFFF2EEFC) to Color(0xFF39314F)
+                    "Night" -> Color(0xFF1D2029) to Color(0xFFE6E8F0)
+                    else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
-                BasicTextField(
-                    value = doc.textState.value,
-                    onValueChange = {
-                        if (it != doc.textState.value) {
-                            doc.undoStack.add(doc.textState.value)
-                            if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
-                            doc.redoStack.clear()
-                            doc.textState.value = it
-                            doc.savedState.value = it == doc.savedText.value
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = fontSize.sp,
-                        fontFamily = when (fontFamily) { "Serif" -> FontFamily.Serif; "Monospace" -> FontFamily.Monospace; else -> FontFamily.SansSerif }
+                Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
+                    BasicTextField(
+                        value = doc.textState.value,
+                        onValueChange = {
+                            if (it != doc.textState.value) {
+                                doc.undoStack.add(doc.textState.value)
+                                if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
+                                doc.redoStack.clear()
+                                doc.textState.value = it
+                                doc.savedState.value = it == doc.savedText.value
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = editorColors.second,
+                            fontSize = fontSize.sp,
+                            fontFamily = when (fontFamily) {
+                                "Serif" -> FontFamily.Serif
+                                "Monospace" -> FontFamily.Monospace
+                                else -> FontFamily.SansSerif
+                            }
+                        )
                     )
-                )
+                }
             } else {
                 val entries = remember(currentFolder, refreshKey) {
                     currentFolder.listFiles()?.sortedWith(
@@ -445,8 +457,35 @@ private fun MemoVaultApp(root: File, darkTheme: Boolean, onThemeChange: (Boolean
                 Text("Cỡ chữ: $fontSize sp")
                 Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt() }, valueRange = 12f..32f, steps = 19)
                 Text("Phông chữ")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f -> SegmentedButton(selected = fontFamily == f, onClick = { fontFamily = f }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(if (f == "Monospace") "Code" else f) } } }
-                Text("Code dùng phông đơn cách. Tùy chỉnh chỉ thay đổi cách hiển thị.", style = MaterialTheme.typography.bodySmall)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f ->
+                        SegmentedButton(selected = fontFamily == f, onClick = { fontFamily = f },
+                            shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(if (f == "Monospace") "Code" else f) }
+                    }
+                }
+                Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
+                val activeDoc = selectedDocument
+                listOf(
+                    listOf("Default" to "Mặc định", "Paper" to "Giấy", "Mint" to "Bạc hà"),
+                    listOf("Lavender" to "Tím nhạt", "Night" to "Đêm")
+                ).forEach { group ->
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        group.forEachIndexed { index, option ->
+                            SegmentedButton(
+                                selected = activeDoc?.editorTheme?.value == option.first,
+                                onClick = {
+                                    activeDoc?.let { document ->
+                                        document.editorTheme.value = option.first
+                                        themePrefs.edit().putString(document.file.absolutePath, option.first).apply()
+                                    }
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index, group.size)
+                            ) { Text(option.second) }
+                        }
+                    }
+                }
+                Text("Màu nền được lưu riêng theo từng tệp. Phông chữ và cỡ chữ áp dụng cho trình soạn thảo.",
+                    style = MaterialTheme.typography.bodySmall)
             } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })
     }
     if (showUnsavedDialog) {

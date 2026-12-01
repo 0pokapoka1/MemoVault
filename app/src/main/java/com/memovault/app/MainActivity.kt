@@ -517,7 +517,17 @@ private fun MemoVaultApp(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { selectedDocument = null }, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = {
+                            if (!activeDoc.savedState.value) {
+                                documentToClose = activeDoc
+                                exitToHomeAfterClose = true
+                                showUnsavedDialog = true
+                            } else {
+                                tabs.remove(activeDoc)
+                                selectedDocument = null
+                                activeSearchQuery = ""
+                            }
+                        }, modifier = Modifier.size(34.dp)) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Về danh sách tệp")
                         }
                         Text(activeDoc.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -545,8 +555,8 @@ private fun MemoVaultApp(
                                     val charset = when (label) { "UTF-16LE" -> java.nio.charset.Charset.forName("UTF-16LE"); "UTF-16BE" -> java.nio.charset.Charset.forName("UTF-16BE"); else -> Charsets.UTF_8 }
                                     val bom = when (label) { "UTF-8 BOM" -> byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()); "UTF-16LE" -> byteArrayOf(0xFF.toByte(), 0xFE.toByte()); "UTF-16BE" -> byteArrayOf(0xFE.toByte(), 0xFF.toByte()); else -> byteArrayOf() }
                                     active.encoding = TextEncoding(charset, bom)
-                                    active.savedState.value = true
-                                    statusMessage = "Encoding khi lưu: $label"
+                                    active.savedState.value = false
+                                    statusMessage = "Đã chọn $label; nhấn Lưu để ghi lại theo encoding mới"
                                     showEncodingMenu = false
                                 })
                             }

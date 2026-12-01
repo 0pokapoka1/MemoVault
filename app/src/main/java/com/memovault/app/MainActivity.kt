@@ -593,8 +593,9 @@ private fun MemoVaultApp(
                     "Emerald" -> Color(0xFFE9F4EF) to Color(0xFF1D4638)
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background
-                        val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
-                        c to if (lum > 0.45f) Color(0xFF171923) else Color(0xFFF7F8FC)
+                        val sourceLum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+                        val renderedLum = sourceLum * (1f - photoDarken)
+                        c to if (renderedLum > 0.45f) Color(0xFF171923) else Color(0xFFF7F8FC)
                     }
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
@@ -884,7 +885,7 @@ private fun MemoVaultApp(
                 OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true, label = { Text("Từ hoặc cụm từ cần tìm") })
                 OutlinedTextField(value = replaceQuery, onValueChange = { replaceQuery = it }, singleLine = true, label = { Text("Thay bằng") })
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
-                Text("Tìm thấy $matchCount kết quả", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text("Kết quả ${if (matchCount == 0) 0 else findResultIndex + 1}/$matchCount", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(enabled = matchCount > 0, onClick = {
                         val matches = Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)).findAll(doc.textState.value).toList()

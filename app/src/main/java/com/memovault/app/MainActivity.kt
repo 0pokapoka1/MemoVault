@@ -611,7 +611,7 @@ private fun MemoVaultApp(
                     val displayText = if (isEditing) "" else doc.textState.value
                     val starts = ArrayList<Int>()
                     starts.add(0)
-                    displayText.forEachIndexed { index, char -> if (char == '\\n') starts.add(index + 1) }
+                    displayText.forEachIndexed { index, char -> if (char == '\n') starts.add(index + 1) }
                     starts.toIntArray()
                 }
                 val readerListState = rememberLazyListState()
@@ -635,7 +635,7 @@ private fun MemoVaultApp(
                                 items(lineStarts.size) { lineIndex ->
                                     val start = lineStarts[lineIndex]
                                     var end = if (lineIndex + 1 < lineStarts.size) lineStarts[lineIndex + 1] - 1 else doc.textState.value.length
-                                    if (end > start && doc.textState.value[end - 1] == '\\r') end--
+                                    if (end > start && doc.textState.value[end - 1] == '\r') end--
                                     val lineText = doc.textState.value.substring(start.coerceAtMost(end), end)
                                     val annotatedLine = remember(lineText, activeSearchQuery, findCaseSensitive) {
                                         androidx.compose.ui.text.buildAnnotatedString {
@@ -711,7 +711,6 @@ private fun MemoVaultApp(
                         )
                         }
                     }
-                }
                 }
             } else if (showExternal) {
                 val folder = externalFolder

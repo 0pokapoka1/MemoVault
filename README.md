@@ -25,7 +25,7 @@ This is still an evolving implementation, not a finished 1.0 release.
 
 - The current editor uses a regular Compose text field backed by an in-memory String. It is not yet suitable for arbitrarily large TXT files; a chunked/virtualized editor is still required.
 - Encoding/BOM and LF/CRLF preservation need a dedicated storage layer; the current editor uses UTF-8 text reads/writes.
-- In-file Find/Replace navigation and whole-library content search are not yet complete.
+- In-file search/count and Replace All are implemented; previous/next result navigation and whole-library content search are not yet complete.
 - The external browser currently focuses on finding, reading, importing/moving, and deleting TXT files. It is not a general-purpose external file manager.
 - Drag-and-drop file ordering, bulk operations on external-provider files, and richer saved-theme management remain future work.
 - The app needs broader automated tests and device-level interaction testing before a release build.

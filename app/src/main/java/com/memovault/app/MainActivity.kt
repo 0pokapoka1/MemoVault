@@ -292,6 +292,11 @@ private fun MemoVaultApp(
         }.getOrDefault(false)
     }
 
+    fun copyThemePrefsRecursively(source: File, target: File) {
+        if (source.isDirectory) source.listFiles().orEmpty().forEach { child -> copyThemePrefsRecursively(child, File(target, child.name)) }
+        else themePrefs.getString(source.absolutePath, null)?.let { themePrefs.edit().putString(target.absolutePath, it).apply() }
+    }
+
     fun pasteClipboard() {
         if (clipboardFiles.isEmpty()) return
         var success = 0
@@ -307,6 +312,7 @@ private fun MemoVaultApp(
             } else copyRecursivelySafe(src, dst))) {
                 success++
                 completed.add(src)
+                if (!clipboardIsCut) copyThemePrefsRecursively(src, dst)
                 if (clipboardIsCut) affectedDocs.forEach { doc ->
                     val oldKey = doc.file.absolutePath
                     val relative = doc.file.relativeTo(src).path
@@ -572,8 +578,14 @@ private fun MemoVaultApp(
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                         IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Bỏ chọn") }
-                        IconButton(onClick = { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
-                        IconButton(onClick = { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }) { Icon(Icons.Default.ContentCut, "Cắt") }
+                        IconButton(onClick = {
+                            val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
+                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }
+                        }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
+                        IconButton(onClick = {
+                            val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
+                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }
+                        }) { Icon(Icons.Default.ContentCut, "Cắt") }
                         IconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Delete, "Xóa") }
                         if (selectedFiles.size == 1) IconButton(onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear() }) { Icon(Icons.Default.Edit, "Đổi tên") }
                     } else {

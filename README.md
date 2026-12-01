@@ -25,9 +25,11 @@ This is still an evolving implementation, not a finished 1.0 release.
 
 - The current editor uses a regular Compose text field backed by an in-memory String. It is not yet suitable for arbitrarily large TXT files; a chunked/virtualized editor is still required.
 - BOM-aware UTF-8 and UTF-16 decoding plus atomic writes are implemented. BOM-less UTF-16 detection and comprehensive LF/CRLF preservation still need validation.
-- In-file search/count and Replace All are implemented; previous/next result navigation and whole-library content search are not yet complete.
-- The external browser currently focuses on finding, reading, importing/moving, and deleting TXT files. It is not a general-purpose external file manager.
+- In-file search now supports first/previous/next result navigation, selection of the matching range, and red underlined match styling. Replace All remains available; whole-library content search is still a separate milestone.
+- Save As exports a readable copy through Android's document picker while preserving the selected encoding and BOM. The external browser still focuses on TXT files within the tree the user grants; broad filesystem access and provider-specific write support are constrained by Android's Storage Access Framework.
 - Drag-and-drop file ordering, bulk operations on external-provider files, and richer saved-theme management remain future work.
+- The editor still holds the complete document in memory. Chunked/virtualized reading and editing, synchronized line-number gutter, keyboard/cursor insets, and 90 Hz performance work remain unimplemented and require device testing.
+- Image themes now expose crop alignment and darkening controls, but a full drag-to-crop/zoom preview workflow remains future work.
 - The app needs broader automated tests and device-level interaction testing before a release build.
 
 ## Build

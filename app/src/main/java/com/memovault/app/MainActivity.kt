@@ -196,6 +196,7 @@ private fun MemoVaultApp(
     var internalQuery by remember { mutableStateOf("") }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val savedThemes = remember { mutableStateListOf<String>().apply { addAll(themePrefs.getString("_saved_theme_list", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
     val externalAccessPrefs = remember { context.getSharedPreferences("external_access", android.content.Context.MODE_PRIVATE) }
     var externalRoot by remember { mutableStateOf(externalAccessPrefs.getString("tree_uri", null)?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }) }
     var externalFolder by remember { mutableStateOf<DocumentFile?>(null) }
@@ -454,7 +455,7 @@ private fun MemoVaultApp(
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background
                         val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
-                        c to if (lum > 0.52f) Color(0xFF171923) else Color(0xFFF7F8FC)
+                        c to if (lum > 0.45f) Color(0xFF171923) else Color(0xFFF7F8FC)
                     }
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
@@ -462,9 +463,9 @@ private fun MemoVaultApp(
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
-                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.20f)
+                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.55f)
                             val light = 0.2126f * editorColors.first.red + 0.7152f * editorColors.first.green + 0.0722f * editorColors.first.blue
-                            Box(Modifier.fillMaxSize().background((if (light > 0.52f) Color.White else Color.Black).copy(alpha = 0.72f)))
+                            Box(Modifier.fillMaxSize().background((if (light > 0.45f) Color.White else Color.Black).copy(alpha = 0.60f)))
                         }
                         BasicTextField(
                         value = doc.textState.value,
@@ -732,6 +733,26 @@ private fun MemoVaultApp(
                     }
                 }
                 TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                TextButton(onClick = {
+                    activeDoc?.let { doc ->
+                        val entry = "Theme ${savedThemes.size + 1}|${doc.editorTheme.value}"
+                        savedThemes.add(entry)
+                        themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
+                    }
+                }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Text("Lưu theme để dùng lại") }
+                if (savedThemes.isNotEmpty()) {
+                    Text("Theme của tôi", style = MaterialTheme.typography.titleSmall)
+                    savedThemes.forEach { entry ->
+                        val parts = entry.split("|", limit = 2)
+                        TextButton(onClick = {
+                            activeDoc?.let { doc ->
+                                val value = parts.getOrNull(1) ?: "Default"
+                                doc.editorTheme.value = value
+                                themePrefs.edit().putString(doc.file.absolutePath, value).apply()
+                            }
+                        }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Text(parts.firstOrNull() ?: "Theme đã lưu") }
+                    }
+                }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
                     style = MaterialTheme.typography.bodySmall)
             } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })

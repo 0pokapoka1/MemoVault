@@ -144,7 +144,7 @@ private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME, MOVE, DELETE }
 private enum class SortMode { NAME, MODIFIED, SIZE }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun MemoVaultApp(
     root: File, darkTheme: Boolean, onThemeChange: (Boolean) -> Unit,

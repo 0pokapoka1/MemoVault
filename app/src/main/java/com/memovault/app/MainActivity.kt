@@ -191,6 +191,7 @@ private fun MemoVaultApp(
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
     var newName by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
+    var exitToHomeAfterClose by remember { mutableStateOf(false) }
     var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
     val tabs = remember { mutableStateListOf<OpenDocument>() }
     var refreshKey by remember { mutableStateOf(0) }
@@ -309,6 +310,7 @@ private fun MemoVaultApp(
     }
 
     fun closeTab(doc: OpenDocument) {
+        exitToHomeAfterClose = false
         if (!doc.savedState.value) {
             documentToClose = doc
             showUnsavedDialog = true
@@ -397,7 +399,18 @@ private fun MemoVaultApp(
     }
 
     BackHandler(enabled = selectedDocument != null || showExternal) {
-        if (selectedDocument != null) closeTab(selectedDocument!!) else showExternal = false
+        val active = selectedDocument
+        if (active != null) {
+            if (!active.savedState.value) {
+                documentToClose = active
+                exitToHomeAfterClose = true
+                showUnsavedDialog = true
+            } else {
+                tabs.remove(active)
+                selectedDocument = null
+                activeSearchQuery = ""
+            }
+        } else showExternal = false
     }
 
     Scaffold(
@@ -415,7 +428,7 @@ private fun MemoVaultApp(
                         }
                     }
                 )
-                if (tabs.isNotEmpty()) {
+                if (tabs.isNotEmpty() && selectedDocument != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -971,6 +984,7 @@ private fun MemoVaultApp(
             onDismissRequest = {
                 showUnsavedDialog = false
                 documentToClose = null
+                exitToHomeAfterClose = false
             },
             title = { Text("Có thay đổi chưa lưu") },
             text = { Text("Bạn muốn lưu nội dung trước khi đóng tab này không?") },
@@ -988,11 +1002,12 @@ private fun MemoVaultApp(
                         val index = tabs.indexOf(doc)
                         tabs.remove(doc)
                         if (selectedDocument == doc) {
-                            selectedDocument = if (tabs.isEmpty()) null
+                            selectedDocument = if (exitToHomeAfterClose || tabs.isEmpty()) null
                             else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
                         }
                         showUnsavedDialog = false
                         documentToClose = null
+                        exitToHomeAfterClose = false
                     }
                 }) { Text("Lưu và đóng") }
             },
@@ -1004,12 +1019,13 @@ private fun MemoVaultApp(
                             val index = tabs.indexOf(doc)
                             tabs.remove(doc)
                             if (selectedDocument == doc) {
-                                selectedDocument = if (tabs.isEmpty()) null
+                                selectedDocument = if (exitToHomeAfterClose || tabs.isEmpty()) null
                                 else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
                             }
                         }
                         showUnsavedDialog = false
                         documentToClose = null
+                        exitToHomeAfterClose = false
                     }) { Text("Bỏ thay đổi") }
                     TextButton(onClick = {
                         showUnsavedDialog = false

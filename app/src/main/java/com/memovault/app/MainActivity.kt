@@ -58,6 +58,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -631,6 +632,7 @@ private fun MemoVaultApp(
                                     pendingFindPosition = null
                                 }
                             }
+                            SelectionContainer {
                             LazyColumn(state = readerListState, modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)) {
                                 items(lineStarts.size) { lineIndex ->
                                     val start = lineStarts[lineIndex]
@@ -653,6 +655,7 @@ private fun MemoVaultApp(
                                         Text(annotatedLine, color = editorColors.second, fontSize = fontSize.sp, fontFamily = when (fontFamily) { "Serif" -> FontFamily.Serif; "Monospace" -> FontFamily.Monospace; else -> FontFamily.SansSerif })
                                     }
                                 }
+                            }
                             }
                             BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(8.dp).padding(vertical = 8.dp)) {
                                 val total = lineStarts.size.coerceAtLeast(1)

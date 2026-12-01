@@ -1,6 +1,10 @@
 package com.memovault.app
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -177,6 +181,26 @@ private fun MemoVaultApp(
     var externalQuery by remember { mutableStateOf("") }
     var externalAction by remember { mutableStateOf<DocumentFile?>(null) }
     var externalActionDialog by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val doc = selectedDocument
+        if (uri != null && doc != null && !doc.isExternal) {
+            runCatching {
+                val dir = File(context.filesDir, "themes").apply { mkdirs() }
+                val photo = File(dir, "theme_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input -> photo.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh")
+                val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
+                var red = 0L; var green = 0L; var blue = 0L; var count = 0L
+                val stepX = (bitmap.width / 32).coerceAtLeast(1); val stepY = (bitmap.height / 32).coerceAtLeast(1)
+                for (y in 0 until bitmap.height step stepY) for (x in 0 until bitmap.width step stepX) {
+                    val px = bitmap.getPixel(x, y); red += android.graphics.Color.red(px); green += android.graphics.Color.green(px); blue += android.graphics.Color.blue(px); count++
+                }
+                val avg = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
+                val hex = String.format("#%06X", 0xFFFFFF and avg)
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex"
+                themePrefs.edit().putString(doc.file.absolutePath, doc.editorTheme.value).apply()
+            }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
+        }
+    }
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -386,15 +410,38 @@ private fun MemoVaultApp(
         Column(Modifier.fillMaxSize().padding(padding)) {
             val doc = selectedDocument
             if (doc != null) {
-                val editorColors = when (doc.editorTheme.value) {
+                val themeId = doc.editorTheme.value.substringBefore("|")
+                val photoParts = doc.editorTheme.value.split("|")
+                val photoPath = if (themeId == "Photo") photoParts.getOrNull(1) else null
+                val photoHex = if (themeId == "Photo") photoParts.getOrNull(2) else null
+                val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
+                val editorColors = when (themeId) {
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
                     "Mint" -> Color(0xFFECF8F2) to Color(0xFF24463B)
                     "Lavender" -> Color(0xFFF2EEFC) to Color(0xFF39314F)
                     "Night" -> Color(0xFF1D2029) to Color(0xFFE6E8F0)
+                    "Ocean" -> Color(0xFFEAF4FA) to Color(0xFF18394F)
+                    "Rose" -> Color(0xFFFFF0F2) to Color(0xFF56313D)
+                    "Sage" -> Color(0xFFEEF4EC) to Color(0xFF2F4433)
+                    "Mocha" -> Color(0xFFF4EDE4) to Color(0xFF49372C)
+                    "Midnight" -> Color(0xFF171F32) to Color(0xFFE8EDF8)
+                    "Emerald" -> Color(0xFFE9F4EF) to Color(0xFF1D4638)
+                    "Photo" -> {
+                        val c = photoColor ?: MaterialTheme.colorScheme.background
+                        val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+                        c to if (lum > 0.52f) Color(0xFF171923) else Color(0xFFF7F8FC)
+                    }
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
+                val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
-                    BasicTextField(
+                    Box(Modifier.fillMaxSize()) {
+                        if (photoBitmap != null) {
+                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.20f)
+                            val light = 0.2126f * editorColors.first.red + 0.7152f * editorColors.first.green + 0.0722f * editorColors.first.blue
+                            Box(Modifier.fillMaxSize().background((if (light > 0.52f) Color.White else Color.Black).copy(alpha = 0.72f)))
+                        }
+                        BasicTextField(
                         value = doc.textState.value,
                         readOnly = !isEditing,
                         onValueChange = {
@@ -628,7 +675,9 @@ private fun MemoVaultApp(
                 val activeDoc = selectedDocument
                 listOf(
                     listOf("Default" to "Mặc định", "Paper" to "Giấy", "Mint" to "Bạc hà"),
-                    listOf("Lavender" to "Tím nhạt", "Night" to "Đêm")
+                    listOf("Lavender" to "Lavender", "Ocean" to "Ocean", "Rose" to "Rose"),
+                    listOf("Sage" to "Sage", "Mocha" to "Mocha", "Midnight" to "Midnight"),
+                    listOf("Emerald" to "Emerald", "Night" to "Đêm")
                 ).forEach { group ->
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         group.forEachIndexed { index, option ->
@@ -645,7 +694,8 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                Text("Màu nền được lưu riêng theo từng tệp. Phông chữ và cỡ chữ áp dụng cho trình soạn thảo.",
+                TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
                     style = MaterialTheme.typography.bodySmall)
             } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })
     }

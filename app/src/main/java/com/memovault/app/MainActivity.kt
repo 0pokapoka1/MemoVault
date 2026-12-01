@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class OpenDocument(
-    val file: File,
+    var file: File,
     val title: String,
     val savedText: androidx.compose.runtime.MutableState<String>,
     val textState: androidx.compose.runtime.MutableState<String>,
@@ -180,6 +180,47 @@ private fun MemoVaultApp(root: File) {
 
     Scaffold(
         topBar = {
+            Column {
+                if (tabs.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        tabs.forEach { tab ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (selectedDocument == tab)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                                ) {
+                                    Text(
+                                        text = tab.title + if (!tab.savedState.value) " •" else "",
+                                        modifier = Modifier.clickable { selectedDocument = tab }
+                                            .padding(vertical = 9.dp),
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    IconButton(
+                                        onClick = { closeTab(tab) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Đóng tab",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+
             TopAppBar(
                 title = {
                     Text(
@@ -215,48 +256,11 @@ private fun MemoVaultApp(root: File) {
                     }
                 }
             )
+            }
+
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (tabs.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    tabs.forEach { tab ->
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (selectedDocument == tab)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(start = 12.dp, end = 4.dp)
-                            ) {
-                                Text(
-                                    text = tab.title + if (!tab.savedState.value) " •" else "",
-                                    modifier = Modifier.clickable { selectedDocument = tab }
-                                        .padding(vertical = 9.dp),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                                IconButton(
-                                    onClick = { closeTab(tab) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Đóng tab",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             val doc = selectedDocument
             if (doc != null) {
                 Row(

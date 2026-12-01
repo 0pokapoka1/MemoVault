@@ -108,7 +108,7 @@ private enum class FileAction { RENAME, MOVE, DELETE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MemoVaultApp(root: File) {
+private fun MemoVaultApp(root: File, darkTheme: Boolean, onThemeChange: (Boolean) -> Unit) {
     var currentFolder by remember { mutableStateOf(root) }
     var selectedDocument by remember { mutableStateOf<OpenDocument?>(null) }
     var gridMode by remember { mutableStateOf(true) }
@@ -123,7 +123,6 @@ private fun MemoVaultApp(root: File) {
     var fileAction by remember { mutableStateOf<FileAction?>(null) }
     var actionInput by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
-    var darkTheme by remember { mutableStateOf(false) }
     var fontSize by remember { mutableStateOf(18) }
     var fontFamily by remember { mutableStateOf("Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -428,7 +427,7 @@ private fun MemoVaultApp(root: File) {
     if (showSettings) {
         AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
             text = { Column {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = { darkTheme = it }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = onThemeChange) }
                 Text("Cỡ chữ: $fontSize sp")
                 Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt() }, valueRange = 12f..32f, steps = 19)
                 Text("Phông chữ")

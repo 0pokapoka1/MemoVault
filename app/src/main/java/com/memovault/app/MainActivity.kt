@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
 
 private data class OpenDocument(
     var file: File,
-    val title: String,
+    var title: String,
     val savedText: androidx.compose.runtime.MutableState<String>,
     val textState: androidx.compose.runtime.MutableState<String>,
     val savedState: androidx.compose.runtime.MutableState<Boolean>,
@@ -419,7 +419,18 @@ private fun MemoVaultApp(root: File, darkTheme: Boolean, onThemeChange: (Boolean
                     FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val safe = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val dst = File(dir, src.name); safe && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
                     FileAction.DELETE -> src.deleteRecursively()
                 } }.getOrDefault(false)
-                if (ok) { if (mode == FileAction.DELETE) tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { tabs.remove(it); if (selectedDocument == it) selectedDocument = null }; refreshKey++ }
+                if (ok) {
+                    if (mode == FileAction.DELETE) {
+                        tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { tabs.remove(it); if (selectedDocument == it) selectedDocument = null }
+                    } else {
+                        tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { doc ->
+                            doc.file = if (mode == FileAction.RENAME) File(src.parentFile, actionInput.trim())
+                                else File(File(root, actionInput.trim()).canonicalFile, src.name)
+                            doc.title = doc.file.name
+                        }
+                    }
+                    refreshKey++
+                }
                 else statusMessage = "Không thể thực hiện thao tác"
                 actionFile = null; fileAction = null; actionInput = ""
             }) { Text(if (mode == FileAction.DELETE) "Xóa" else "Xác nhận") } },

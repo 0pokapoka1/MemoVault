@@ -395,10 +395,10 @@ private fun MemoVaultApp(
                             }
                         }) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
                         if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }) {
-                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa")
+                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value))
                         }
                         IconButton(onClick = { showSettings = true }) {
-                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện")
+                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
                         }
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -412,7 +412,7 @@ private fun MemoVaultApp(
                                 activeDoc.savedText.value = activeDoc.textState.value
                                 activeDoc.savedState.value = true
                             }.onFailure { statusMessage = "Lưu tệp thất bại" }
-                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu") }
+                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(

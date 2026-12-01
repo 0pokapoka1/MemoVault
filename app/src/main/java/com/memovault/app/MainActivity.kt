@@ -144,6 +144,24 @@ private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME, MOVE, DELETE }
 private enum class SortMode { NAME, MODIFIED, SIZE }
 
+private fun themeAccent(theme: String): Color {
+    val parts = theme.split("|")
+    if (parts.firstOrNull() == "Photo") {
+        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
+    }
+    return when (parts.firstOrNull()) {
+        "Paper" -> Color(0xFFB58A46)
+        "Mint", "Emerald" -> Color(0xFF34856A)
+        "Lavender" -> Color(0xFF8067B7)
+        "Night", "Midnight" -> Color(0xFF7186B8)
+        "Ocean" -> Color(0xFF267DAB)
+        "Rose" -> Color(0xFFC76D85)
+        "Sage" -> Color(0xFF6D8B68)
+        "Mocha" -> Color(0xFF9A6F4E)
+        else -> Color(0xFF6255A5)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun MemoVaultApp(
@@ -315,7 +333,7 @@ private fun MemoVaultApp(
                         tabs.forEach { tab ->
                             Surface(
                                 shape = RoundedCornerShape(13.dp),
-                                color = if (selectedDocument == tab) MaterialTheme.colorScheme.primaryContainer
+                                color = if (selectedDocument == tab) themeAccent(tab.editorTheme.value).copy(alpha = 0.18f)
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Row(
@@ -386,7 +404,7 @@ private fun MemoVaultApp(
                             Icon(Icons.Default.ArrowBack, contentDescription = "Về danh sách tệp")
                         }
                         Column(Modifier.padding(start = 5.dp)) {
-                            Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(activeDoc.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value))
                             Text(if (activeDoc.isExternal) "File ngoài · Chỉ đọc" else if (isEditing) "Đang chỉnh sửa" else "Chế độ đọc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

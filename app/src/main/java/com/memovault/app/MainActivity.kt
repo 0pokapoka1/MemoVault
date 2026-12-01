@@ -32,6 +32,23 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -87,6 +104,7 @@ private data class OpenDocument(
 )
 
 private enum class CreateMode { FILE, FOLDER }
+private enum class FileAction { RENAME, MOVE, DELETE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +119,14 @@ private fun MemoVaultApp(root: File) {
     var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
     val tabs = remember { mutableStateListOf<OpenDocument>() }
     var refreshKey by remember { mutableStateOf(0) }
+    var actionFile by remember { mutableStateOf<File?>(null) }
+    var fileAction by remember { mutableStateOf<FileAction?>(null) }
+    var actionInput by remember { mutableStateOf("") }
+    var showSettings by remember { mutableStateOf(false) }
+    var darkTheme by remember { mutableStateOf(false) }
+    var fontSize by remember { mutableStateOf(18) }
+    var fontFamily by remember { mutableStateOf("Sans") }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
 
     fun openFile(file: File) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
@@ -173,6 +199,7 @@ private fun MemoVaultApp(root: File) {
                 },
                 actions = {
                     if (selectedDocument == null) {
+                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
                         IconButton(onClick = { gridMode = !gridMode }) {
                             Icon(
                                 if (gridMode) Icons.Default.List else Icons.Default.GridView,
@@ -256,6 +283,9 @@ private fun MemoVaultApp(root: File) {
                             }
                         }
                     ) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
+                    Spacer(Modifier.width(12.dp))
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.TextFields, contentDescription = "Phông chữ và cỡ chữ") }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Code, contentDescription = "Kiểu văn bản / code") }
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (doc.savedState.value) "Đã lưu" else "Chưa lưu",
@@ -283,8 +313,10 @@ private fun MemoVaultApp(root: File) {
                         }
                     },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onBackground
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = fontSize.sp,
+                        fontFamily = when (fontFamily) { "Serif" -> FontFamily.Serif; "Monospace" -> FontFamily.Monospace; else -> FontFamily.SansSerif }
                     )
                 )
             } else {
@@ -318,7 +350,7 @@ private fun MemoVaultApp(root: File) {
                         items(entries, key = { it.absolutePath }) { file ->
                             FileTile(file = file, onClick = {
                                 if (file.isDirectory) currentFolder = file else openFile(file)
-                            })
+                            }, onMore = { actionFile = file })
                         }
                     }
                 } else {
@@ -337,7 +369,7 @@ private fun MemoVaultApp(root: File) {
                                 )
                                 Spacer(Modifier.width(14.dp))
                                 Text(file.name, modifier = Modifier.weight(1f))
-                                Icon(Icons.Default.MoreVert, contentDescription = "Thao tác")
+                                IconButton(onClick = { actionFile = file }) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
                             }
                         }
                     }
@@ -363,6 +395,43 @@ private fun MemoVaultApp(root: File) {
         )
     }
 
+    if (actionFile != null && fileAction == null) {
+        AlertDialog(onDismissRequest = { actionFile = null }, title = { Text(actionFile!!.name) },
+            text = { Column {
+                TextButton(onClick = { actionInput = actionFile!!.name; fileAction = FileAction.RENAME }) { Icon(Icons.Default.Edit, null); Text("  Đổi tên") }
+                TextButton(onClick = { actionInput = ""; fileAction = FileAction.MOVE }) { Icon(Icons.Default.FolderOpen, null); Text("  Di chuyển") }
+                TextButton(onClick = { fileAction = FileAction.DELETE }) { Icon(Icons.Default.Delete, null); Text("  Xóa") }
+            } }, confirmButton = { TextButton(onClick = { actionFile = null }) { Text("Đóng") } })
+    }
+    if (fileAction != null) {
+        val mode = fileAction!!
+        AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
+            title = { Text(when(mode) { FileAction.RENAME -> "Đổi tên"; FileAction.MOVE -> "Di chuyển"; FileAction.DELETE -> "Xóa mục?" }) },
+            text = { if (mode == FileAction.DELETE) Text("Mục này sẽ bị xóa khỏi MemoVault.") else OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text(if (mode == FileAction.RENAME) "Tên mới" else "Đường dẫn đích trong Notes") }) },
+            confirmButton = { Button(onClick = {
+                val src = actionFile!!
+                val ok = runCatching { when(mode) {
+                    FileAction.RENAME -> { val dst = File(src.parentFile, actionInput.trim()); actionInput.isNotBlank() && !dst.exists() && src.renameTo(dst) }
+                    FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val safe = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val dst = File(dir, src.name); safe && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
+                    FileAction.DELETE -> src.deleteRecursively()
+                } }.getOrDefault(false)
+                if (ok) { if (mode == FileAction.DELETE) tabs.firstOrNull { it.file.absolutePath == src.absolutePath }?.let { tabs.remove(it); if (selectedDocument == it) selectedDocument = null }; refreshKey++ }
+                else statusMessage = "Không thể thực hiện thao tác"
+                actionFile = null; fileAction = null; actionInput = ""
+            }) { Text(if (mode == FileAction.DELETE) "Xóa" else "Xác nhận") } },
+            dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
+    }
+    if (showSettings) {
+        AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
+            text = { Column {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = { darkTheme = it }) }
+                Text("Cỡ chữ: $fontSize sp")
+                Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt() }, valueRange = 12f..32f, steps = 19)
+                Text("Phông chữ")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) { listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f -> SegmentedButton(selected = fontFamily == f, onClick = { fontFamily = f }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(if (f == "Monospace") "Code" else f) } } }
+                Text("Code dùng phông đơn cách. Tùy chỉnh chỉ thay đổi cách hiển thị.", style = MaterialTheme.typography.bodySmall)
+            } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })
+    }
     if (showUnsavedDialog) {
         val closingDoc = documentToClose
         AlertDialog(
@@ -420,14 +489,15 @@ private fun MemoVaultApp(root: File) {
 }
 
 @Composable
-private fun FileTile(file: File, onClick: () -> Unit) {
+private fun FileTile(file: File, onClick: () -> Unit, onMore: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
+        Box {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -443,6 +513,8 @@ private fun FileTile(file: File, onClick: () -> Unit) {
                 maxLines = 2,
                 minLines = 2
             )
+        }
+        IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd).size(34.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
         }
     }
 }

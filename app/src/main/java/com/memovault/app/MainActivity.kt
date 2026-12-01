@@ -536,7 +536,7 @@ private fun MemoVaultApp(
                         IconButton(onClick = { showStatusMenu = true }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Tùy chọn nâng cao", modifier = Modifier.size(18.dp)) }
                         DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {
                             DropdownMenuItem(text = { Text("Lưu thành bản sao…") }, onClick = { moveAfterExport = false; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
-                            DropdownMenuItem(text = { Text("Chuyển file ra ngoài…") }, onClick = { moveAfterExport = true; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
+                            if (!active.isExternal) DropdownMenuItem(text = { Text("Chuyển file ra ngoài…") }, onClick = { moveAfterExport = true; saveAsDocument = active; saveAsLauncher.launch(active.title); showStatusMenu = false })
                             DropdownMenuItem(text = { Text("Đổi encoding") }, onClick = { showEncodingMenu = true; showStatusMenu = false })
                         }
                         DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {

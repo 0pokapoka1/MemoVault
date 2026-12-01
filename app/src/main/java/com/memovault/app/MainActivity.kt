@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
@@ -95,7 +96,7 @@ private fun MemoVaultApp(root: File) {
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
     var newName by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
-    var pendingClose by remember { mutableStateOf(false) }
+    var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
     val tabs = remember { mutableStateListOf<OpenDocument>() }
     var refreshKey by remember { mutableStateOf(0) }
 
@@ -110,6 +111,19 @@ private fun MemoVaultApp(root: File) {
                 textState = mutableStateOf(content),
                 savedState = mutableStateOf(true)
             ).also { tabs.add(it) }
+        }
+    }
+
+    fun closeTab(doc: OpenDocument) {
+        if (!doc.savedState.value) {
+            documentToClose = doc
+            showUnsavedDialog = true
+            return
+        }
+        val index = tabs.indexOf(doc)
+        tabs.remove(doc)
+        if (selectedDocument == doc) {
+            selectedDocument = if (tabs.isEmpty()) null else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
         }
     }
 
@@ -148,13 +162,8 @@ private fun MemoVaultApp(root: File) {
                 navigationIcon = {
                     if (selectedDocument != null) {
                         IconButton(onClick = {
-                            val doc = selectedDocument!!
-                            if (!doc.savedState.value) {
-                                pendingClose = false
-                                showUnsavedDialog = true
-                            } else {
-                                selectedDocument = null
-                            }
+                            // Return to the file browser without closing the tab or discarding its buffer.
+                            selectedDocument = null
                         }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Quay lại")
                         }
@@ -202,14 +211,29 @@ private fun MemoVaultApp(root: File) {
                             shape = RoundedCornerShape(18.dp),
                             color = if (selectedDocument == tab)
                                 MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.clickable { selectedDocument = tab }
+                            else MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Text(
-                                text = tab.title + if (!tab.savedState.value) " •" else "",
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                            ) {
+                                Text(
+                                    text = tab.title + if (!tab.savedState.value) " •" else "",
+                                    modifier = Modifier.clickable { selectedDocument = tab }
+                                        .padding(vertical = 9.dp),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                IconButton(
+                                    onClick = { closeTab(tab) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Đóng tab",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -323,30 +347,55 @@ private fun MemoVaultApp(root: File) {
     }
 
     if (showUnsavedDialog) {
+        val closingDoc = documentToClose
         AlertDialog(
-            onDismissRequest = { showUnsavedDialog = false },
+            onDismissRequest = {
+                showUnsavedDialog = false
+                documentToClose = null
+            },
             title = { Text("Có thay đổi chưa lưu") },
-            text = { Text("Bạn muốn lưu nội dung trước khi quay lại không?") },
+            text = { Text("Bạn muốn lưu nội dung trước khi đóng tab này không?") },
             confirmButton = {
                 Button(onClick = {
-                    selectedDocument?.let { doc ->
+                    val doc = closingDoc
+                    val saved = doc?.let {
                         runCatching {
-                            doc.file.writeText(doc.textState.value, Charsets.UTF_8)
-                            doc.savedText.value = doc.textState.value
-                            doc.savedState.value = true
+                            it.file.writeText(it.textState.value, Charsets.UTF_8)
+                            it.savedText.value = it.textState.value
+                            it.savedState.value = true
+                        }.isSuccess
+                    } ?: false
+                    if (saved && doc != null) {
+                        val index = tabs.indexOf(doc)
+                        tabs.remove(doc)
+                        if (selectedDocument == doc) {
+                            selectedDocument = if (tabs.isEmpty()) null
+                            else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
                         }
+                        showUnsavedDialog = false
+                        documentToClose = null
                     }
-                    showUnsavedDialog = false
-                    selectedDocument = null
-                }) { Text("Lưu") }
+                }) { Text("Lưu và đóng") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
+                        val doc = closingDoc
+                        if (doc != null) {
+                            val index = tabs.indexOf(doc)
+                            tabs.remove(doc)
+                            if (selectedDocument == doc) {
+                                selectedDocument = if (tabs.isEmpty()) null
+                                else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
+                            }
+                        }
                         showUnsavedDialog = false
-                        selectedDocument = null
+                        documentToClose = null
                     }) { Text("Bỏ thay đổi") }
-                    TextButton(onClick = { showUnsavedDialog = false }) { Text("Ở lại") }
+                    TextButton(onClick = {
+                        showUnsavedDialog = false
+                        documentToClose = null
+                    }) { Text("Ở lại") }
                 }
             }
         )

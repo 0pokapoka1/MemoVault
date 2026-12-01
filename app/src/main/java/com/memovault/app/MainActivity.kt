@@ -607,10 +607,11 @@ private fun MemoVaultApp(
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
-                val lineStarts = remember(doc.textState.value) {
+                val lineStarts = remember(if (isEditing) "" else doc.textState.value) {
+                    val displayText = if (isEditing) "" else doc.textState.value
                     val starts = ArrayList<Int>()
                     starts.add(0)
-                    doc.textState.value.forEachIndexed { index, char -> if (char == '\\n') starts.add(index + 1) }
+                    displayText.forEachIndexed { index, char -> if (char == '\\n') starts.add(index + 1) }
                     starts.toIntArray()
                 }
                 val readerListState = rememberLazyListState()

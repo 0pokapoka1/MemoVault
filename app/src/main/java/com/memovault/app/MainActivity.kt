@@ -290,6 +290,7 @@ private fun MemoVaultApp(
     fun pasteClipboard() {
         if (clipboardFiles.isEmpty()) return
         var success = 0
+        val completed = mutableListOf<File>()
         clipboardFiles.toList().forEach { src ->
             val dst = File(currentFolder, src.name)
             val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
@@ -300,6 +301,7 @@ private fun MemoVaultApp(
                 runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false)
             } else copyRecursivelySafe(src, dst))) {
                 success++
+                completed.add(src)
                 if (clipboardIsCut) affectedDocs.forEach { doc ->
                     val oldKey = doc.file.absolutePath
                     val relative = doc.file.relativeTo(src).path
@@ -309,8 +311,8 @@ private fun MemoVaultApp(
                 }
             }
         }
-        if (success == clipboardFiles.size) { clipboardFiles.clear(); clipboardIsCut = false }
-        statusMessage = if (success > 0) "Đã dán $success/${clipboardFiles.size.coerceAtLeast(success)} mục" else "Không thể dán: tên trùng hoặc thao tác thất bại"
+        if (clipboardIsCut) { clipboardFiles.removeAll(completed.toSet()); if (clipboardFiles.isEmpty()) clipboardIsCut = false }
+        statusMessage = if (success > 0) "Đã dán $success mục${if (clipboardIsCut) "; còn ${clipboardFiles.size} mục chưa dán" else ""}" else "Không thể dán: tên trùng hoặc thao tác thất bại"
         selectedFiles.clear(); refreshKey++
     }
 

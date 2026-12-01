@@ -25,6 +25,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment as ComposeAlignment
@@ -273,7 +275,7 @@ private fun MemoVaultApp(
                 }
                 val avg = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
                 val hex = String.format("#%06X", 0xFFFFFF and avg)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|0.0|0.0|0.38"
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|0.0|0.0|0.48|1.0"
                 themePrefs.edit().putString(doc.file.absolutePath, doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
@@ -575,7 +577,8 @@ private fun MemoVaultApp(
                 val photoHex = if (themeId == "Photo") photoParts.getOrNull(2) else null
                 val photoAlignX = photoParts.getOrNull(3)?.toFloatOrNull() ?: 0f
                 val photoAlignY = photoParts.getOrNull(4)?.toFloatOrNull() ?: 0f
-                val photoDarken = (photoParts.getOrNull(5)?.toFloatOrNull() ?: 0.38f).coerceIn(0f, 0.85f)
+                val photoDarken = (photoParts.getOrNull(5)?.toFloatOrNull() ?: 0.48f).coerceIn(0f, 0.85f)
+                val photoZoom = (photoParts.getOrNull(6)?.toFloatOrNull() ?: 1f).coerceIn(1f, 3f)
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
                 val editorColors = when (themeId) {
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
@@ -599,7 +602,7 @@ private fun MemoVaultApp(
                 Surface(modifier = Modifier.fillMaxSize().imePadding(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
-                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment(photoAlignX, photoAlignY))
+                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer(scaleX = photoZoom, scaleY = photoZoom), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment(photoAlignX, photoAlignY))
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = photoDarken)))
                         }
                         var editorValue by remember(doc) { mutableStateOf(TextFieldValue(doc.textState.value)) }
@@ -966,14 +969,24 @@ private fun MemoVaultApp(
                     val photoParts = activeDoc.editorTheme.value.split("|")
                     var cropX by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(3)?.toFloatOrNull() ?: 0f) }
                     var cropY by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
-                    var darken by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(5)?.toFloatOrNull() ?: 0.38f) }
+                    var darken by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(5)?.toFloatOrNull() ?: 0.48f) }
+                    var zoom by remember(activeDoc) { mutableStateOf(photoParts.getOrNull(6)?.toFloatOrNull() ?: 1f) }
+                    val previewPath = photoParts.getOrNull(1)
+                    val previewBitmap = remember(previewPath) { previewPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                    Text("Xem trước vùng ảnh")
+                    Box(Modifier.fillMaxWidth().height(124.dp).clipToBounds()) {
+                        if (previewBitmap != null) Image(previewBitmap, contentDescription = "Xem trước theme", modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment(cropX, cropY))
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = darken)))
+                    }
                     Text("Vị trí vùng ảnh")
                     Text("Ngang")
-                    Slider(value = cropX, onValueChange = { cropX = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = -1f..1f)
+                    Slider(value = cropX, onValueChange = { cropX = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken|$zoom"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = -1f..1f)
                     Text("Dọc")
-                    Slider(value = cropY, onValueChange = { cropY = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = -1f..1f)
+                    Slider(value = cropY, onValueChange = { cropY = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken|$zoom"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = -1f..1f)
                     Text("Mức tối: ${(darken * 100).toInt()}%")
-                    Slider(value = darken, onValueChange = { darken = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = 0.15f..0.75f)
+                    Slider(value = darken, onValueChange = { darken = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken|$zoom"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = 0.25f..0.80f)
+                    Text("Thu phóng: ${"%.1f".format(zoom)}×")
+                    Slider(value = zoom, onValueChange = { zoom = it; activeDoc.editorTheme.value = photoParts.take(3).joinToString("|") + "|$cropX|$cropY|$darken|$zoom"; themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply() }, valueRange = 1f..3f)
                 }
                 TextButton(onClick = {
                     activeDoc?.let { doc ->

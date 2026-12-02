@@ -163,6 +163,7 @@ private data class OpenDocument(
     val isExternal: Boolean = false,
     val externalUri: Uri? = null,
     val externalCanWrite: Boolean = true,
+    val returnExternalFolder: DocumentFile? = null,
     var editorContent: Content? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
@@ -470,13 +471,13 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null) {
+    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
         val uriKey = item.uri.toString()
         if (pendingExternalOpen == uriKey) return
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
         if (alreadyOpen != null) {
             selectedDocument = alreadyOpen
-            isEditing = false
+            isEditing = editImmediately && alreadyOpen.externalCanWrite
             return
         }
         pendingExternalOpen = uriKey
@@ -500,10 +501,11 @@ private fun MemoVaultApp(
                     encoding = loaded.second.second,
                     isExternal = true,
                     externalUri = item.uri,
-                    externalCanWrite = canWrite
+                    externalCanWrite = canWrite,
+                    returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
                 if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
-                isEditing = false
+                isEditing = editImmediately && canWrite
             } catch (error: Throwable) {
                 statusMessage = error.message ?: "Không thể đọc tệp này"
             } finally {
@@ -532,7 +534,7 @@ private fun MemoVaultApp(
                 error("MemoVault chỉ hỗ trợ mở tệp văn bản TXT")
             }
             val writeGranted = incomingFlags and android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
-            openExternalDocument(item, writeGranted && item.canWrite())
+            openExternalDocument(item, writeGranted && item.canWrite(), editImmediately = true)
         }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
     }
 
@@ -575,7 +577,7 @@ private fun MemoVaultApp(
         tabs.remove(doc)
         if (selectedDocument == doc) {
             selectedDocument = if (tabs.isEmpty()) null else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
-            if (selectedDocument == null) showExternal = false
+            if (selectedDocument == null) showExternal = doc.isExternal
         }
     }
 
@@ -586,7 +588,8 @@ private fun MemoVaultApp(
             showUnsavedDialog = true
         } else {
             selectedDocument = null
-            showExternal = false
+            showExternal = doc.isExternal
+            if (doc.isExternal && doc.returnExternalFolder != null) externalFolder = doc.returnExternalFolder
         }
     }
 
@@ -706,8 +709,8 @@ private fun MemoVaultApp(
                                 )
                             }
                         },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF1EDF8)),
                         actions = {
-                            IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị") }
                             IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
                             IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị") }
                             IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
@@ -1637,7 +1640,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = file.isFile
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
         shape = RoundedCornerShape(13.dp),
         border = if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
         colors = CardDefaults.cardColors(
@@ -1647,7 +1650,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(start = 7.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 7.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
@@ -1658,7 +1661,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
                 modifier = Modifier.weight(1f).padding(start = 5.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             IconButton(onClick = onMore, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác", modifier = Modifier.size(17.dp)) }
@@ -1685,7 +1688,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, onClick: () -> U
             if (isMemo) Text("📝", fontSize = 17.sp)
             else Icon(Icons.Default.Folder, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 5.dp), style = MaterialTheme.typography.labelSmall,
-                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (isMemo) IconButton(onClick = onMore, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.MoreVert, "Thao tác", modifier = Modifier.size(17.dp)) }
         }
     }

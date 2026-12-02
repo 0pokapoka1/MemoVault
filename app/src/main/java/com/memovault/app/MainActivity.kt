@@ -673,7 +673,8 @@ private fun MemoVaultApp(
     }
 
     fun openFile(file: File) {
-        if (openInternalFilesInEdit) autoEditPath = file.absolutePath
+        autoEditPath = if (openInternalFilesInEdit) file.absolutePath else null
+        isEditing = openInternalFilesInEdit
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
         selectedDocument = existing ?: run {
             val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }

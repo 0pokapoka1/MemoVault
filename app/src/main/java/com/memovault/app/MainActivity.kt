@@ -346,6 +346,17 @@ private fun MemoVaultApp(
         }
     }
 
+    fun exitCurrentDocument() {
+        val doc = selectedDocument ?: return
+        if (!doc.savedState.value) {
+            documentToClose = doc
+            showUnsavedDialog = true
+        } else {
+            selectedDocument = null
+            showExternal = false
+        }
+    }
+
     fun copyRecursivelySafe(source: File, target: File): Boolean {
         if (target.exists()) return false
         return runCatching {
@@ -423,7 +434,7 @@ private fun MemoVaultApp(
 
     BackHandler(enabled = selectedDocument != null || showExternal) {
         val active = selectedDocument
-        if (active != null) closeTab(active) else {
+        if (active != null) exitCurrentDocument() else {
             showExternal = false
             externalFolder = externalRoot
             externalQuery = ""
@@ -532,7 +543,7 @@ private fun MemoVaultApp(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { closeTab(activeDoc) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
+                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
                         Text(activeDoc.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value))
                         Text(if (activeDoc.isExternal) "READ ONLY" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -642,7 +653,7 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
-                                    DropdownMenuItem(text = { Text("Lưu bản sao ở…") }, onClick = { pendingExport = doc.file; exportMoveAfterSave = false; showEncodingMenu = false; exportPicker.launch(doc.title) })
+                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu bản sao ở…") }, onClick = { pendingExport = doc.file; exportMoveAfterSave = false; showEncodingMenu = false; exportPicker.launch(doc.title) })
                                 }
                             }
                         }

@@ -248,6 +248,51 @@ private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> 
     val base = themeAccent(theme)
     return base.copy(alpha = 0.78f).compositeOver(Color.Black) to base.copy(alpha = 0.14f).compositeOver(Color.White)
 }
+private fun extractPhotoTilePalette(bitmap: android.graphics.Bitmap, zoom: Float, panX: Float, panY: Float): Triple<String, String, String> {
+    val targetAspect = 0.56f
+    val imageAspect = bitmap.width.toFloat() / bitmap.height.toFloat()
+    var cropWidth: Float
+    var cropHeight: Float
+    if (imageAspect > targetAspect) {
+        cropHeight = bitmap.height / zoom.coerceIn(1f, 2.5f)
+        cropWidth = cropHeight * targetAspect
+    } else {
+        cropWidth = bitmap.width / zoom.coerceIn(1f, 2.5f)
+        cropHeight = cropWidth / targetAspect
+    }
+    cropWidth = cropWidth.coerceAtMost(bitmap.width.toFloat())
+    cropHeight = cropHeight.coerceAtMost(bitmap.height.toFloat())
+    val centerX = (bitmap.width / 2f + panX.coerceIn(-1f, 1f) * (bitmap.width - cropWidth) * 0.35f).coerceIn(cropWidth / 2f, bitmap.width - cropWidth / 2f)
+    val centerY = (bitmap.height / 2f + panY.coerceIn(-1f, 1f) * (bitmap.height - cropHeight) * 0.35f).coerceIn(cropHeight / 2f, bitmap.height - cropHeight / 2f)
+    val left = (centerX - cropWidth / 2f).toInt().coerceAtLeast(0)
+    val top = (centerY - cropHeight / 2f).toInt().coerceAtLeast(0)
+    val right = (centerX + cropWidth / 2f).toInt().coerceAtMost(bitmap.width)
+    val bottom = (centerY + cropHeight / 2f).toInt().coerceAtMost(bitmap.height)
+    val stepX = ((right - left) / 32).coerceAtLeast(1)
+    val stepY = ((bottom - top) / 32).coerceAtLeast(1)
+    var red = 0L; var green = 0L; var blue = 0L; var count = 0L
+    for (y in top until bottom step stepY) for (x in left until right step stepX) {
+        val pixel = bitmap.getPixel(x, y)
+        red += android.graphics.Color.red(pixel)
+        green += android.graphics.Color.green(pixel)
+        blue += android.graphics.Color.blue(pixel)
+        count++
+    }
+    val base = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
+    val dark = android.graphics.Color.rgb(
+        (android.graphics.Color.red(base) * 0.66f).toInt(),
+        (android.graphics.Color.green(base) * 0.66f).toInt(),
+        (android.graphics.Color.blue(base) * 0.66f).toInt()
+    )
+    val pale = android.graphics.Color.rgb(
+        (255 - (255 - android.graphics.Color.red(base)) * 0.13f).toInt(),
+        (255 - (255 - android.graphics.Color.green(base)) * 0.13f).toInt(),
+        (255 - (255 - android.graphics.Color.blue(base)) * 0.13f).toInt()
+    )
+    fun hex(color: Int) = String.format("#%06X", 0xFFFFFF and color)
+    return Triple(hex(base), hex(dark), hex(pale))
+}
+
 private fun documentThemeKey(doc: OpenDocument): String =
     if (doc.isExternal && doc.externalUri != null) "external_theme:${doc.externalUri}" else doc.file.absolutePath
 private fun formatFileSize(bytes: Long): String {
@@ -374,26 +419,8 @@ private fun MemoVaultApp(
                 val photo = File(dir, "theme_${System.currentTimeMillis()}.jpg")
                 context.contentResolver.openInputStream(uri)?.use { input -> photo.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh")
                 val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
-                var red = 0L; var green = 0L; var blue = 0L; var count = 0L
-                val stepX = (bitmap.width / 32).coerceAtLeast(1); val stepY = (bitmap.height / 32).coerceAtLeast(1)
-                for (y in 0 until bitmap.height step stepY) for (x in 0 until bitmap.width step stepX) {
-                    val px = bitmap.getPixel(x, y); red += android.graphics.Color.red(px); green += android.graphics.Color.green(px); blue += android.graphics.Color.blue(px); count++
-                }
-                val avg = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
-                val hex = String.format("#%06X", 0xFFFFFF and avg)
-                val dark = android.graphics.Color.rgb(
-                    (android.graphics.Color.red(avg) * 0.66f).toInt(),
-                    (android.graphics.Color.green(avg) * 0.66f).toInt(),
-                    (android.graphics.Color.blue(avg) * 0.66f).toInt()
-                )
-                val pale = android.graphics.Color.rgb(
-                    (255 - (255 - android.graphics.Color.red(avg)) * 0.13f).toInt(),
-                    (255 - (255 - android.graphics.Color.green(avg)) * 0.13f).toInt(),
-                    (255 - (255 - android.graphics.Color.blue(avg)) * 0.13f).toInt()
-                )
-                val darkHex = String.format("#%06X", 0xFFFFFF and dark)
-                val paleHex = String.format("#%06X", 0xFFFFFF and pale)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|1.2|0|0|0.18|$darkHex|$paleHex"
+                val palette = extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.2|0|0|0.18|${palette.second}|${palette.third}"
                 themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
@@ -1361,7 +1388,9 @@ private fun MemoVaultApp(
                     Text("Làm dịu ảnh: ${(cropDim * 100).toInt()}%")
                     Slider(value = cropDim, onValueChange = { cropDim = it }, valueRange = 0f..0.45f)
                     TextButton(onClick = {
-                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim|${parts.getOrNull(7) ?: parts.getOrNull(2)}|${parts.getOrNull(8) ?: "#F0EDF9"}"
+                        val cropBitmap = parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it) }
+                        val palette = cropBitmap?.let { extractPhotoTilePalette(it, cropZoom, cropX, cropY) }
+                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#F0EDF9"}"
                         themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }
                 }

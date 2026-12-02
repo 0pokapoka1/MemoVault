@@ -1899,7 +1899,7 @@ private fun MemoVaultApp(
                             }
                         )
                     }
-                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("File gọi từ app khác ở Edit", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp))
                         Switch(
                             checked = openIncomingFilesInEdit,

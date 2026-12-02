@@ -303,14 +303,6 @@ private fun MemoVaultApp(
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
     }
-    val singleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                DocumentFile.fromSingleUri(context, uri)?.let { openExternalDocument(it) } ?: error("Không nhận diện được tệp")
-            }.onFailure { statusMessage = "Không thể mở tệp đã chọn" }
-        } else statusMessage = "Đã hủy chọn tệp"
-    }
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
@@ -350,6 +342,15 @@ private fun MemoVaultApp(
             selectedDocument = existing ?: OpenDocument(temp, item.name ?: "Tệp TXT", mutableStateOf(text), mutableStateOf(text), mutableStateOf(true), mutableStateOf("Default"), encoding = decoded.second, isExternal = true).also { tabs.add(it) }
             isEditing = false
         }.onFailure { statusMessage = "Không thể đọc tệp này" }
+    }
+
+    val singleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                DocumentFile.fromSingleUri(context, uri)?.let { openExternalDocument(it) } ?: error("Không nhận diện được tệp")
+            }.onFailure { statusMessage = "Không thể mở tệp đã chọn" }
+        } else statusMessage = "Đã hủy chọn tệp"
     }
 
     fun closeTab(doc: OpenDocument) {

@@ -434,6 +434,7 @@ private fun MemoVaultApp(
     }
     val selectedFiles = remember { mutableStateListOf<File>() }
     val clipboardFiles = remember { mutableStateListOf<File>() }
+    val clipboardExternalFiles = remember { mutableStateListOf<DocumentFile>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(runCatching { SortMode.valueOf(themePrefs.getString("setting_sort_mode", "NAME") ?: "NAME") }.getOrDefault(SortMode.NAME)) }
     var sortDescending by remember { mutableStateOf(themePrefs.getBoolean("setting_sort_descending", false)) }
@@ -452,7 +453,7 @@ private fun MemoVaultApp(
         "Green" -> Color(0xFF438653)
         "Red" -> Color(0xFFC44F58)
         "Pink" -> Color(0xFFC85D91)
-        "Yellow" -> Color(0xFFB58A24)
+        "Yellow" -> Color(0xFFD0B45D)
         "Navy" -> Color(0xFF405A85)
         "Graphite" -> Color(0xFF53616D)
         else -> Color(0xFF8067B7)
@@ -537,7 +538,7 @@ private fun MemoVaultApp(
         if (uri == null && source != null) statusMessage = "Đã hủy lưu thành"
         pendingSaveAs = null
     }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         val doc = selectedDocument
         if (uri != null && doc != null) {
             runCatching {
@@ -759,35 +760,70 @@ private fun MemoVaultApp(
     }
 
     fun pasteClipboard() {
-        if (clipboardFiles.isEmpty()) return
+        if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
         var success = 0
         val completed = mutableListOf<File>()
+        val completedExternal = mutableListOf<DocumentFile>()
         pasteConflictNames.clear()
-        clipboardFiles.toList().forEach { src ->
-            val dst = File(currentFolder, src.name)
-            val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
-            val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
-            if (dirtyCut) {
-                statusMessage = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
-            } else if (dst.exists()) {
-                pasteConflictNames.add(src.name)
-            } else if ((if (clipboardIsCut) {
-                runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false)
-            } else copyRecursivelySafe(src, dst))) {
-                success++
-                completed.add(src)
-                if (!clipboardIsCut) copyThemePrefsRecursively(src, dst)
-                if (clipboardIsCut) affectedDocs.forEach { doc ->
-                    val oldKey = doc.file.absolutePath
-                    val relative = doc.file.relativeTo(src).path
-                    val newFile = if (relative == ".") dst else File(dst, relative)
-                    doc.file = newFile; doc.title = newFile.name
-                    themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
+        if (showExternal && clipboardFiles.isNotEmpty()) {
+            val destination = externalFolder
+            if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
+            clipboardFiles.toList().forEach { src ->
+                if (!src.isFile || !src.extension.equals("txt", true)) statusMessage = "Bộ nhớ thiết bị chỉ nhận tệp TXT"
+                else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) statusMessage = "Hãy đóng tệp ${src.name} trước khi di chuyển"
+                else if (destination.findFile(src.name) != null) pasteConflictNames.add(src.name)
+                else {
+                    val copied = runCatching {
+                        val target = destination.createFile("text/plain", src.name) ?: error("Không tạo được tệp đích")
+                        context.contentResolver.openOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
+                        true
+                    }.getOrDefault(false)
+                    if (copied) { success++; if (clipboardIsCut) { if (src.delete()) completed.add(src) else statusMessage = "Đã dán nhưng chưa xóa được bản gốc ${src.name}" } }
                 }
             }
+            clipboardFiles.removeAll(completed.toSet())
+        } else if (!showExternal && clipboardExternalFiles.isNotEmpty()) {
+            clipboardExternalFiles.toList().forEach { src ->
+                val name = src.name ?: "Memo.txt"
+                val dst = File(currentFolder, name)
+                if (dst.exists()) pasteConflictNames.add(name)
+                else {
+                    val copied = runCatching {
+                        context.contentResolver.openInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
+                        true
+                    }.getOrDefault(false)
+                    if (copied) {
+                        success++
+                        themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString(dst.absolutePath, theme).apply() }
+                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else statusMessage = "Đã dán nhưng chưa xóa được bản gốc ${name}" }
+                    }
+                }
+            }
+            clipboardExternalFiles.removeAll(completedExternal.toSet())
+            completedExternal.forEach { themePrefs.edit().remove("external_theme:${it.uri}").apply() }
+        } else if (!showExternal && clipboardFiles.isNotEmpty()) {
+            clipboardFiles.toList().forEach { src ->
+                val dst = File(currentFolder, src.name)
+                val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
+                val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
+                if (dirtyCut) statusMessage = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
+                else if (dst.exists()) pasteConflictNames.add(src.name)
+                else if ((if (clipboardIsCut) runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false) else copyRecursivelySafe(src, dst))) {
+                    success++; completed.add(src)
+                    if (!clipboardIsCut) copyThemePrefsRecursively(src, dst)
+                    if (clipboardIsCut) affectedDocs.forEach { doc ->
+                        val oldKey = doc.file.absolutePath
+                        val relative = doc.file.relativeTo(src).path
+                        val newFile = if (relative == ".") dst else File(dst, relative)
+                        doc.file = newFile; doc.title = newFile.name
+                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
+                    }
+                }
+            }
+            if (clipboardIsCut) clipboardFiles.removeAll(completed.toSet())
         }
-        if (clipboardIsCut) { clipboardFiles.removeAll(completed.toSet()); if (clipboardFiles.isEmpty()) clipboardIsCut = false }
-        statusMessage = if (success > 0) "Đã dán $success mục${if (clipboardIsCut) "; còn ${clipboardFiles.size} mục chưa dán" else ""}" else "Không thể dán: tên trùng hoặc thao tác thất bại"
+        if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) clipboardIsCut = false
+        statusMessage = if (success > 0) "Đã dán $success mục" else if (pasteConflictNames.isNotEmpty()) "Có tệp trùng tên" else "Không thể dán: thao tác thất bại"
         if (pasteConflictNames.isNotEmpty()) showPasteConflictDialog = true
         selectedFiles.clear(); refreshKey++
     }
@@ -819,6 +855,7 @@ private fun MemoVaultApp(
     BackHandler(enabled = selectedDocument != null || showExternal || clipboardFiles.isNotEmpty()) {
         if (clipboardFiles.isNotEmpty()) {
             clipboardFiles.clear()
+            clipboardExternalFiles.clear()
             clipboardIsCut = false
             statusMessage = "Đã hủy thao tác sao chép/cắt"
         } else {
@@ -1248,6 +1285,7 @@ private fun MemoVaultApp(
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${externalItems.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(enabled = clipboardFiles.isNotEmpty(), onClick = ::pasteClipboard) { Icon(Icons.Default.ContentPaste, "Dán tệp từ Notes vào Bộ nhớ thiết bị") }
                     Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
                         DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
@@ -1392,7 +1430,7 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
                         }
                     }
-                    IconButton(enabled = clipboardFiles.isNotEmpty(), onClick = ::pasteClipboard) { Icon(Icons.Default.ContentPaste, "Dán") }
+                    
                 }
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 if (entries.isEmpty()) {
@@ -1409,11 +1447,12 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                if (clipboardFiles.isNotEmpty()) {
+                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        Text("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size + clipboardExternalFiles.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                         TextButton(onClick = {
                             clipboardFiles.clear()
+                            clipboardExternalFiles.clear()
                             clipboardIsCut = false
                             statusMessage = "Đã hủy thao tác sao chép/cắt"
                         }) { Text("Hủy") }
@@ -1501,7 +1540,7 @@ private fun MemoVaultApp(
 
     if (externalActionDialog && externalAction != null) {
         val item = externalAction!!
-        AlertDialog(onDismissRequest = { externalActionDialog = false; externalAction = null }, title = { Text(item.name ?: "Tệp") }, text = { Text("Bạn có thể chuyển TXT vào MemoVault hoặc xóa file trong phạm vi đã cấp quyền.") }, confirmButton = {
+        AlertDialog(onDismissRequest = { externalActionDialog = false; externalAction = null }, title = { Text(item.name ?: "Tệp") }, text = { Text("Sao chép hoặc cắt TXT để dán vào Notes; cũng có thể chuyển trực tiếp vào MemoVault hoặc xóa file trong phạm vi đã cấp quyền.") }, confirmButton = {
             Column {
                 TextButton(onClick = {
                     val target = File(currentFolder, item.name ?: "Imported.txt")
@@ -1524,6 +1563,8 @@ private fun MemoVaultApp(
                     } else statusMessage = "Chuyển thất bại hoặc tên file đã tồn tại"
                     externalActionDialog = false; externalAction = null
                 }) { Text("Di chuyển vào MemoVault") }
+                TextButton(onClick = { clipboardExternalFiles.clear(); clipboardFiles.clear(); clipboardExternalFiles.add(item); clipboardIsCut = false; statusMessage = "Đã sao chép ${item.name ?: "tệp"}"; externalActionDialog = false; externalAction = null }) { Text("Sao chép") }
+                TextButton(onClick = { clipboardExternalFiles.clear(); clipboardFiles.clear(); clipboardExternalFiles.add(item); clipboardIsCut = true; statusMessage = "Đã cắt ${item.name ?: "tệp"}"; externalActionDialog = false; externalAction = null }) { Text("Cắt") }
                 TextButton(onClick = { infoExternal = item; externalActionDialog = false; externalAction = null }) { Text("Thông tin") }
                 TextButton(onClick = {
                     val deleted = item.delete()
@@ -1765,7 +1806,7 @@ private fun MemoVaultApp(
                         })
                     }
                 }
-                TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                TextButton(onClick = { photoPicker.launch(ActivityResultContracts.PickVisualMedia.Request(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }

@@ -1470,10 +1470,10 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
+                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty() || selectedFiles.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size + clipboardExternalFiles.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        TextButton(onClick = {
+                        Text(buildString { if (selectedFiles.isNotEmpty()) append("${selectedFiles.size} mục đã chọn"); if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) { if (isNotEmpty()) append(" · "); append("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size + clipboardExternalFiles.size} mục") } }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) TextButton(onClick = {
                             clipboardFiles.clear()
                             clipboardExternalFiles.clear()
                             clipboardIsCut = false
@@ -1856,7 +1856,7 @@ private fun MemoVaultApp(
                         })
                     }
                 }
-                TextButton(onClick = { photoPicker.launch(ActivityResultContracts.PickVisualMedia.ImageOnly) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }

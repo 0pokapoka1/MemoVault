@@ -746,7 +746,8 @@ private fun MemoVaultApp(
                 uri, android.os.Process.myPid(), android.os.Process.myUid(),
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            openExternalDocument(item, (writeFlag || writePermission) && item.canWrite(), editImmediately = true)
+            val canWrite = writeFlag || writePermission || (uri.scheme == "file" && item.canWrite())
+            openExternalDocument(item, canWrite, editImmediately = true)
         }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
     }
 

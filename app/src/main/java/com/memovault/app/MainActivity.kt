@@ -672,21 +672,23 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         subscribeEvent(PublishSearchResultEvent::class.java) { _, _ ->
-                                            val count = runCatching { searcher.matchedPositionCount }.getOrDefault(0)
-                                            doc.searchResultCount.value = count
-                                            val replacement = doc.pendingReplaceText
-                                            if (replacement != null) {
-                                                doc.pendingReplaceText = null
-                                                if (count > 0) {
-                                                    searcher.replaceAll(replacement, Runnable {
-                                                        doc.savedState.value = false
-                                                        doc.editorRevision.value++
-                                                    })
+                                            post {
+                                                val count = runCatching { searcher.matchedPositionCount }.getOrDefault(0)
+                                                doc.searchResultCount.value = count
+                                                val replacement = doc.pendingReplaceText
+                                                if (replacement != null) {
+                                                    doc.pendingReplaceText = null
+                                                    if (count > 0) {
+                                                        searcher.replaceAll(replacement, Runnable {
+                                                            doc.savedState.value = false
+                                                            doc.editorRevision.value++
+                                                        })
+                                                    }
+                                                } else if (doc.pendingSearchJump && count > 0) {
+                                                    searcher.gotoNext()
+                                                    doc.pendingSearchJump = false
+                                                    searchResultIndex = 1
                                                 }
-                                            } else if (doc.pendingSearchJump && count > 0) {
-                                                searcher.gotoNext()
-                                                doc.pendingSearchJump = false
-                                                searchResultIndex = 1
                                             }
                                         }
                                         subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->

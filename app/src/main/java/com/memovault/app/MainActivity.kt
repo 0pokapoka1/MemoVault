@@ -1543,12 +1543,6 @@ private fun MemoVaultApp(
     if (showEditorSettings) {
         AlertDialog(onDismissRequest = { showEditorSettings = false }, title = { Text("Cài đặt trình soạn thảo") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = onThemeChange) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Hiển thị số dòng", Modifier.weight(1f)); Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }) }
-                Text("Số cột lưới")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(2, 3, 4).forEachIndexed { i, count -> SegmentedButton(selected = gridColumns == count, onClick = { gridColumns = count }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(count.toString()) } }
-                }
                 Text("Cỡ chữ: $fontSize sp")
                 Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt().coerceIn(10, 20) }, valueRange = 10f..20f, steps = 9)
                 Text("Phông chữ")

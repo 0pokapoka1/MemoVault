@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val ciVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 2
+val releaseSigningReady = listOf(
+    "MEMOVAULT_KEYSTORE_PATH",
+    "MEMOVAULT_KEYSTORE_PASSWORD",
+    "MEMOVAULT_KEY_ALIAS",
+    "MEMOVAULT_KEY_PASSWORD"
+).all { !System.getenv(it).isNullOrBlank() }
+
 android {
     namespace = "com.memovault.app"
     compileSdk = 36
@@ -12,10 +20,30 @@ android {
         applicationId = "com.memovault.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = ciVersionCode
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(System.getenv("MEMOVAULT_KEYSTORE_PATH")!!)
+                storePassword = System.getenv("MEMOVAULT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MEMOVAULT_KEY_ALIAS")
+                keyPassword = System.getenv("MEMOVAULT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {

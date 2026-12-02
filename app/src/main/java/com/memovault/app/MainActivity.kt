@@ -1551,7 +1551,7 @@ private fun MemoVaultApp(
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                    else if (file.isDirectory) currentFolder = file else openFile(file)
+                                    else if (file.isDirectory) { selectedFiles.clear(); currentFolder = file } else openFile(file)
                                 }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

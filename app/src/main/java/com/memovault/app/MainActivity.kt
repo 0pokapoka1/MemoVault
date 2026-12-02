@@ -502,13 +502,24 @@ private fun MemoVaultApp(
         )
     }
     var externalFolder by remember {
-        mutableStateOf<DocumentFile?>(externalAccessPrefs.getString("last_folder_uri", null)?.let { saved ->
-            runCatching {
-                val uri = Uri.parse(saved)
-                if (uri.scheme == "file") DocumentFile.fromFile(File(uri.path ?: ""))
-                else DocumentFile.fromTreeUri(context, uri)
-            }.getOrNull()
-        })
+        mutableStateOf<DocumentFile?>(
+            if (hasAllFilesAccess) {
+                val rootFile = Environment.getExternalStorageDirectory()
+                val savedPath = externalAccessPrefs.getString("last_folder_path", null)
+                val restored = savedPath?.let { File(it) }?.takeIf {
+                    it.exists() && it.isDirectory && it.absolutePath.startsWith(rootFile.absolutePath)
+                }
+                DocumentFile.fromFile(restored ?: rootFile)
+            } else {
+                externalAccessPrefs.getString("last_folder_uri", null)?.let { saved ->
+                    runCatching {
+                        val uri = Uri.parse(saved)
+                        if (uri.scheme == "file") externalRoot
+                        else DocumentFile.fromTreeUri(context, uri)
+                    }.getOrNull()
+                }
+            }
+        )
     }
     var externalIndex by remember { mutableStateOf<List<File>>(emptyList()) }
     var showExternal by remember { mutableStateOf(false) }

@@ -230,17 +230,21 @@ private fun MemoVaultApp(
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
-    var pendingExport by remember { mutableStateOf<File?>(null) }
-    var showExportOptions by remember { mutableStateOf(false) }
+    var pendingSaveAs by remember { mutableStateOf<File?>(null) }
     var showEncodingMenu by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
-    var exportMoveAfterSave by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
     var findCaseSensitive by remember { mutableStateOf(false) }
     var fontSize by remember { mutableStateOf(themePrefs.getInt("setting_font_size", 18).coerceIn(10, 20)) }
     var fontFamily by remember { mutableStateOf(themePrefs.getString("setting_font_family", "Sans") ?: "Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(statusMessage) {
+        if (statusMessage != null) {
+            kotlinx.coroutines.delay(2800)
+            statusMessage = null
+        }
+    }
     var isEditing by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(selectedDocument) {
         isEditing = false
@@ -277,22 +281,16 @@ private fun MemoVaultApp(
     var externalQuery by remember { mutableStateOf("") }
     var externalAction by remember { mutableStateOf<DocumentFile?>(null) }
     var externalActionDialog by remember { mutableStateOf(false) }
-    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
-        val source = pendingExport
+    val saveAsPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        val source = pendingSaveAs
         if (uri != null && source != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { output -> source.inputStream().use { input -> input.copyTo(output) } } ?: error("Không mở được tệp đích")
-            statusMessage = "Đã xuất ${source.name}"
-            if (exportMoveAfterSave) {
-                val opened = tabs.firstOrNull { it.file.absolutePath == source.absolutePath }
-                if (source.delete()) {
-                    if (opened != null) { tabs.remove(opened); if (selectedDocument == opened) selectedDocument = null }
-                    statusMessage = "Đã chuyển tệp ra vị trí mới"
-                } else statusMessage = "Đã xuất bản sao nhưng không xóa được tệp gốc"
-            }
-        }.onFailure { statusMessage = "Xuất tệp thất bại" }
-        if (uri == null && source != null) statusMessage = "Đã hủy xuất tệp"
-        pendingExport = null
-        exportMoveAfterSave = false
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                source.inputStream().use { input -> input.copyTo(output) }
+            } ?: error("Không mở được tệp đích")
+            statusMessage = "Đã lưu thành bản sao"
+        }.onFailure { statusMessage = "Không thể lưu thành bản sao" }
+        if (uri == null && source != null) statusMessage = "Đã hủy lưu thành"
+        pendingSaveAs = null
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val doc = selectedDocument
@@ -523,12 +521,12 @@ private fun MemoVaultApp(
                                 ) {
                                     Text(
                                         text = tab.title + if (!tab.savedState.value) " •" else "",
-                                        modifier = Modifier.width(88.dp).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
+                                        modifier = Modifier.width(82.dp).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(25.dp)) {
+                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
                                         Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(13.dp))
                                     }
                                 }
@@ -584,9 +582,6 @@ private fun MemoVaultApp(
                         }
                         IconButton(onClick = { showSettings = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
-                        }
-                        if (!activeDoc.isExternal) IconButton(onClick = { showExportOptions = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Xuất tệp ra bộ nhớ thiết bị")
                         }
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -774,7 +769,7 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
-                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu bản sao ở…") }, onClick = { pendingExport = doc.file; exportMoveAfterSave = false; showEncodingMenu = false; exportPicker.launch(doc.title) })
+                                    DropdownMenuItem(enabled = doc.savedState.value && !doc.isExternal, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
                                 }
                             }
                         }
@@ -915,32 +910,6 @@ private fun MemoVaultApp(
                 }
             }
         }
-    }
-
-    if (showExportOptions && selectedDocument != null) {
-        val exportDoc = selectedDocument!!
-        AlertDialog(
-            onDismissRequest = { showExportOptions = false },
-            title = { Text("Xuất ${exportDoc.title}") },
-            text = { Text(if (exportDoc.savedState.value) "Chọn cách đưa tệp ra vị trí khác trên thiết bị." else "Tệp đang có thay đổi chưa lưu. Hãy lưu trước khi xuất để tránh xuất nhầm nội dung cũ.") },
-            confirmButton = {
-                Column {
-                    TextButton(enabled = exportDoc.savedState.value, onClick = {
-                        pendingExport = exportDoc.file
-                        exportMoveAfterSave = false
-                        showExportOptions = false
-                        exportPicker.launch(exportDoc.title)
-                    }) { Text("Xuất một bản sao") }
-                    TextButton(enabled = exportDoc.savedState.value && !exportDoc.isExternal, onClick = {
-                        pendingExport = exportDoc.file
-                        exportMoveAfterSave = true
-                        showExportOptions = false
-                        exportPicker.launch(exportDoc.title)
-                    }) { Text("Di chuyển ra ngoài") }
-                }
-            },
-            dismissButton = { TextButton(onClick = { showExportOptions = false; pendingExport = null; exportMoveAfterSave = false }) { Text("Hủy") } }
-        )
     }
 
     if (showPasteConflictDialog) {

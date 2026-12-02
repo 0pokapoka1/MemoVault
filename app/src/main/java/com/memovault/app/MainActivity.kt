@@ -834,7 +834,7 @@ private fun MemoVaultApp(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                        IconButton(onClick = { selectedFiles.clear(); selectedFiles.addAll(entries) }, enabled = entries.isNotEmpty()) { Icon(Icons.Default.SelectAll, "Chọn tất cả mục đang hiển thị") }
+                        IconButton(onClick = { selectedFiles.clear(); selectedFiles.addAll(entries) }, enabled = entries.isNotEmpty()) { Icon(Icons.Default.CheckCircle, "Chọn tất cả mục đang hiển thị") }
                         IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Bỏ chọn tất cả") }
                         IconButton(onClick = {
                             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }

@@ -2085,27 +2085,56 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
     ) {
-        Column(
+        Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 6.dp)
         ) {
-            Icon(
-                if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
-                contentDescription = if (isMemo) "Memo" else "Thư mục",
-                tint = if (isMemo) colors.first else folderTint,
-                modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(displayEntryName(file.name, false), modifier = Modifier.fillMaxWidth(),
-                style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                    else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp).align(Alignment.End))
+            if (columns == 2) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
+                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                        tint = if (isMemo) colors.first else folderTint,
+                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        displayEntryName(file.name, !isMemo),
+                        modifier = Modifier.weight(1f),
+                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().then(if (columns == 4) Modifier.padding(top = 3.dp) else Modifier),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = if (columns == 3) Arrangement.Center else Arrangement.Top
+                ) {
+                    Icon(
+                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
+                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                        tint = if (isMemo) colors.first else folderTint,
+                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        displayEntryName(file.name, !isMemo),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (selected) {
+                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
+            }
         }
     }
 }
@@ -2122,27 +2151,56 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
     ) {
-        Column(
+        Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 6.dp)
         ) {
-            Icon(
-                if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
-                contentDescription = if (isMemo) "Memo" else "Thư mục",
-                tint = if (isMemo) colors.first else folderTint,
-                modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(displayEntryName(item.name, false), modifier = Modifier.fillMaxWidth(),
-                style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                    else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp).align(Alignment.End))
+            if (columns == 2) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
+                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                        tint = if (isMemo) colors.first else folderTint,
+                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        displayEntryName(item.name, !isMemo),
+                        modifier = Modifier.weight(1f),
+                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().then(if (columns == 4) Modifier.padding(top = 3.dp) else Modifier),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = if (columns == 3) Arrangement.Center else Arrangement.Top
+                ) {
+                    Icon(
+                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
+                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                        tint = if (isMemo) colors.first else folderTint,
+                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        displayEntryName(item.name, !isMemo),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (selected) {
+                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
+            }
         }
     }
 }

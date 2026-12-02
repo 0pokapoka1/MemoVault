@@ -340,6 +340,11 @@ private fun extractPhotoTilePalette(bitmap: android.graphics.Bitmap, zoom: Float
 
 private fun documentThemeKey(doc: OpenDocument): String =
     if (doc.isExternal && doc.externalUri != null) "external_theme:${doc.externalUri}" else doc.file.absolutePath
+private fun displayEntryName(name: String?, isDirectory: Boolean): String {
+    val value = name ?: "(không tên)"
+    return if (!isDirectory && value.endsWith(".txt", ignoreCase = true)) value.dropLast(4) else value
+}
+
 private fun formatFileSize(bytes: Long): String {
     if (bytes < 1024L) return "$bytes B"
     val units = listOf("KB", "MB", "GB", "TB")
@@ -483,7 +488,7 @@ private fun MemoVaultApp(
         else -> Color(0xFF8067B7)
     }
     val appBarColor = appThemeAccent
-    val editorNavigationBarColor = selectedDocument?.let { themeAccent(it.editorTheme.value) } ?: appBarColor
+    val editorNavigationBarColor = if (selectedDocument != null) MaterialTheme.colorScheme.surfaceVariant else appBarColor
     val appThemeOnAccent = if (0.2126f * appThemeAccent.red + 0.7152f * appThemeAccent.green + 0.0722f * appThemeAccent.blue > 0.52f) Color(0xFF202020) else Color.White
     val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else Color(0xFFF7F8FA)
     val statusBarColor = if (selectedDocument != null) {
@@ -631,7 +636,7 @@ private fun MemoVaultApp(
             val content = decoded.first
             OpenDocument(
                 file = file,
-                title = file.name,
+                title = displayEntryName(file.name, false),
                 savedText = mutableStateOf(content),
                 textState = mutableStateOf(content),
                 savedState = mutableStateOf(true),
@@ -1397,7 +1402,7 @@ private fun MemoVaultApp(
                     ) {
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
-                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, onClick = {
+                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, onClick = {
                                 if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
                             }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
@@ -1419,7 +1424,7 @@ private fun MemoVaultApp(
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
                                 if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = themeAccent(theme), modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
-                                Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 10.dp),
+                                Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                             }
@@ -1554,7 +1559,7 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", onClick = {
+                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, onClick = {
                                 if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
                                 else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
                                 else openFile(file)
@@ -1577,7 +1582,7 @@ private fun MemoVaultApp(
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
                                 if (file.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = themeAccent(theme), modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
-                                Text(file.name, modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                             }
@@ -1654,7 +1659,7 @@ private fun MemoVaultApp(
             title = { Text("Thông tin tệp") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Tên: ${file.name}")
+                    Text("Tên: ${displayEntryName(file.name, file.isDirectory)}")
                     Text("Ngày tạo: ${created?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
                     Text("Chỉnh sửa: ${modified?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
                     Text("Dung lượng: ${if (file.isDirectory) "Thư mục" else formatFileSize(file.length())}")
@@ -1675,7 +1680,7 @@ private fun MemoVaultApp(
             title = { Text("Thông tin tệp") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Tên: ${item.name ?: "(không tên)"}")
+                    Text("Tên: ${displayEntryName(item.name, item.isDirectory)}")
                     Text("Ngày tạo: Không khả dụng từ nhà cung cấp lưu trữ")
                     Text("Chỉnh sửa: ${modified?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
                     Text("Dung lượng: ${if (item.isDirectory) "Thư mục" else formatFileSize(item.length())}")
@@ -2070,11 +2075,11 @@ private fun MemoSeparator(color: Color) {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = file.isFile
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (isMemo || columns == 4) 96.dp else if (columns == 3) 88.dp else 80.dp),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
@@ -2082,16 +2087,16 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
         Column(
             modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 5.dp, vertical = 9.dp),
+                .padding(horizontal = 5.dp, vertical = if (!isMemo && columns < 4) 7.dp else 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else 38.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else if (columns == 4) 38.dp else if (columns == 3) 32.dp else 27.dp), contentAlignment = Alignment.CenterStart) {
                 if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
-                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.size(34.dp), tint = themeAccent(theme))
+                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.padding(start = 5.dp).size(34.dp), tint = folderTint)
                 if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             }
-            Text(file.name, modifier = Modifier.fillMaxWidth(),
+            Text(displayEntryName(file.name, false), modifier = Modifier.fillMaxWidth(),
                 style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                     else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
@@ -2102,7 +2107,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = item.isFile
     Card(
@@ -2123,7 +2128,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                 else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.size(34.dp), tint = themeAccent(theme))
                 if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             }
-            Text(item.name ?: "(không tên)", modifier = Modifier.fillMaxWidth(),
+            Text(displayEntryName(item.name, false), modifier = Modifier.fillMaxWidth(),
                 style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                     else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,

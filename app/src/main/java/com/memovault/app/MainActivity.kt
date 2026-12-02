@@ -252,7 +252,11 @@ private fun MemoVaultApp(
     var fontFamily by remember { mutableStateOf("Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isEditing by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(selectedDocument) { isEditing = false }
+    androidx.compose.runtime.LaunchedEffect(selectedDocument) {
+        isEditing = false
+        searchActive = false
+        searchResultIndex = 0
+    }
     val selectedFiles = remember { mutableStateListOf<File>() }
     val clipboardFiles = remember { mutableStateListOf<File>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
@@ -971,34 +975,34 @@ private fun MemoVaultApp(
     }
     if (showFindDialog && selectedDocument != null) {
         val doc = selectedDocument!!
-        val matchRanges = remember(doc.textState.value, findQuery, findCaseSensitive) {
-            if (findQuery.isBlank()) emptyList() else Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)).findAll(doc.textState.value).map { it.range.first }.toList()
+        val editorRevision = doc.editorRevision.value
+        val matchCount = remember(editorRevision, findQuery, findCaseSensitive) {
+            val source = doc.editor?.text?.toString() ?: doc.textState.value
+            if (findQuery.isBlank()) 0 else Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)).findAll(source).count()
         }
-        val matchCount = matchRanges.size
         AlertDialog(onDismissRequest = { showFindDialog = false }, title = { Text("Tìm trong văn bản") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true, label = { Text("Từ hoặc cụm từ cần tìm") })
                 OutlinedTextField(value = replaceQuery, onValueChange = { replaceQuery = it }, singleLine = true, label = { Text("Thay bằng") })
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
-                Text("Tìm thấy $matchCount kết quả · Được gạch chân màu đỏ sau khi xác nhận", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text("Tìm thấy $matchCount kết quả · Sora Editor sẽ đánh dấu các vị trí khớp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
         }, confirmButton = {
             Column {
                 Button(enabled = findQuery.isNotBlank() && matchCount > 0, onClick = {
                     searchActive = true
                     searchResultIndex = 0
-                    selectedDocument?.cursorPosition?.value = matchRanges.firstOrNull() ?: 0
+                    doc.pendingSearchJump = true
+                    doc.pendingReplaceText = null
+                    doc.editor?.searcher?.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
                     showFindDialog = false
                 }) { Text("Tìm và đánh dấu") }
                 TextButton(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && !doc.isExternal, onClick = {
-                    val regex = Regex(Regex.escape(findQuery), if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
-                    val updated = regex.replace(doc.textState.value, replaceQuery)
-                    if (updated != doc.textState.value) {
-                        doc.undoStack.add(doc.textState.value)
-                        if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
-                        doc.redoStack.clear()
-                        doc.textState.value = updated
-                        doc.savedState.value = updated == doc.savedText.value
+                    val editor = doc.editor
+                    if (editor != null) {
+                        doc.pendingReplaceText = replaceQuery
+                        doc.pendingSearchJump = false
+                        editor.searcher.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
                     }
                     showFindDialog = false
                 }) { Text("Thay tất cả") }
@@ -1114,8 +1118,10 @@ private fun MemoVaultApp(
                     val doc = closingDoc
                     val saved = doc?.let {
                         runCatching {
-                            saveTextSafely(it.file, it.textState.value, it.encoding)
-                            it.savedText.value = it.textState.value
+                            val currentText = it.editor?.text?.toString() ?: it.textState.value
+                            saveTextSafely(it.file, currentText, it.encoding)
+                            it.textState.value = currentText
+                            it.savedText.value = currentText
                             it.savedState.value = true
                         }.isSuccess
                     } ?: false

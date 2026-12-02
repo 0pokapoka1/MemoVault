@@ -211,6 +211,14 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
         "Mocha" -> Color(0xFFF4EDE4)
         "Midnight" -> Color(0xFF171F32)
         "Emerald" -> Color(0xFFE9F4EF)
+        "Cloud" -> Color(0xFFF1F3F5)
+        "Sky" -> Color(0xFFEAF3FB)
+        "Peach" -> Color(0xFFFFF1E8)
+        "Plum" -> Color(0xFFF5EDF5)
+        "Cocoa" -> Color(0xFFF2EAE3)
+        "Aqua" -> Color(0xFFE8F5F4)
+        "Slate" -> Color(0xFFE9EEF2)
+        "Lemon" -> Color(0xFFFFF8DE)
         "Photo" -> {
             val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(fallback)
             val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
@@ -235,6 +243,14 @@ private fun themeAccent(theme: String): Color {
         "Rose" -> Color(0xFFC76D85)
         "Sage" -> Color(0xFF6D8B68)
         "Mocha" -> Color(0xFF9A6F4E)
+        "Cloud" -> Color(0xFF687783)
+        "Sky" -> Color(0xFF4F83B2)
+        "Peach" -> Color(0xFFC77D58)
+        "Plum" -> Color(0xFF916A91)
+        "Cocoa" -> Color(0xFF92715D)
+        "Aqua" -> Color(0xFF438D89)
+        "Slate" -> Color(0xFF627789)
+        "Lemon" -> Color(0xFF9A843E)
         else -> Color(0xFF6255A5)
     }
 }
@@ -708,14 +724,14 @@ private fun MemoVaultApp(
                     ) {
                         tabs.forEach { tab ->
                             val isActiveTab = selectedDocument == tab
-                            val tabAccent = themeAccent(tab.editorTheme.value)
+                            val tabAccent = if (darkTheme) MaterialTheme.colorScheme.outline else themeAccent(tab.editorTheme.value)
                             Surface(
                                 shape = RoundedCornerShape(13.dp),
-                                color = if (isActiveTab) tabAccent.copy(alpha = 0.16f)
+                                color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.16f)
                                 else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     width = if (isActiveTab) 1.2.dp else 0.8.dp,
-                                    color = if (isActiveTab) tabAccent.copy(alpha = 0.9f)
+                                    color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.9f)
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
                                 )
                             ) {
@@ -830,7 +846,9 @@ private fun MemoVaultApp(
                 val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
                 val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.45f) ?: 0.18f
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
-                val editorColors = when (themeId) {
+                val editorColors = if (darkTheme) {
+                    Color(0xFF171C20) to Color(0xFFE4E9EC)
+                } else when (themeId) {
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
                     "Mint" -> Color(0xFFECF8F2) to Color(0xFF24463B)
                     "Lavender" -> Color(0xFFF2EEFC) to Color(0xFF39314F)
@@ -841,6 +859,14 @@ private fun MemoVaultApp(
                     "Mocha" -> Color(0xFFF4EDE4) to Color(0xFF49372C)
                     "Midnight" -> Color(0xFF171F32) to Color(0xFFE8EDF8)
                     "Emerald" -> Color(0xFFE9F4EF) to Color(0xFF1D4638)
+                    "Cloud" -> Color(0xFFF1F3F5) to Color(0xFF39434B)
+                    "Sky" -> Color(0xFFEAF3FB) to Color(0xFF294761)
+                    "Peach" -> Color(0xFFFFF1E8) to Color(0xFF593B2D)
+                    "Plum" -> Color(0xFFF5EDF5) to Color(0xFF4C354B)
+                    "Cocoa" -> Color(0xFFF2EAE3) to Color(0xFF4B392E)
+                    "Aqua" -> Color(0xFFE8F5F4) to Color(0xFF254B49)
+                    "Slate" -> Color(0xFFE9EEF2) to Color(0xFF344653)
+                    "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background
                         val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
@@ -851,7 +877,7 @@ private fun MemoVaultApp(
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
-                        if (photoBitmap != null) {
+                        if (photoBitmap != null && !darkTheme) {
                             Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().graphicsLayer {
                                 scaleX = photoScale; scaleY = photoScale
                                 translationX = photoPanX * size.width * 0.35f
@@ -1411,12 +1437,16 @@ private fun MemoVaultApp(
                     }
                 }
                 Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
+                Text("Khi bật giao diện tối, mọi theme sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val activeDoc = selectedDocument
                 listOf(
                     listOf("Default" to "Mặc định", "Paper" to "Giấy", "Mint" to "Bạc hà"),
                     listOf("Lavender" to "Lavender", "Ocean" to "Ocean", "Rose" to "Rose"),
                     listOf("Sage" to "Sage", "Mocha" to "Mocha", "Midnight" to "Midnight"),
-                    listOf("Emerald" to "Emerald", "Night" to "Đêm")
+                    listOf("Emerald" to "Emerald", "Night" to "Đêm"),
+                    listOf("Cloud" to "Mây", "Sky" to "Trời", "Peach" to "Đào"),
+                    listOf("Plum" to "Mận", "Cocoa" to "Ca cao", "Aqua" to "Ngọc"),
+                    listOf("Slate" to "Đá", "Lemon" to "Chanh")
                 ).forEach { group ->
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         group.forEachIndexed { index, option ->

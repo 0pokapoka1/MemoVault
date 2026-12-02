@@ -21,6 +21,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
@@ -592,7 +594,7 @@ private fun MemoVaultApp(
                             }
                         )
                     )
-                        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(18.dp).padding(vertical = 48.dp).pointerInput(doc.textState.value.length) {
+                        BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(18.dp).padding(vertical = 48.dp).pointerInput(doc.textState.value.length) {
                             detectDragGestures { change, _ ->
                                 change.consume()
                                 val ratio = (change.position.y / size.height).coerceIn(0f, 1f)
@@ -601,7 +603,8 @@ private fun MemoVaultApp(
                         }) {
                             Box(Modifier.align(Alignment.Center).width(3.dp).fillMaxHeight().background(editorColors.second.copy(alpha = 0.20f), RoundedCornerShape(3.dp)))
                             val thumbRatio = if (doc.textState.value.isEmpty()) 0f else doc.cursorPosition.value.toFloat() / doc.textState.value.length
-                            Box(Modifier.align(Alignment.TopCenter).padding(top = (thumbRatio * 300f).dp).width(5.dp).height(42.dp).background(themeAccent(doc.editorTheme.value), RoundedCornerShape(4.dp)))
+                            val thumbOffset = (maxHeight - 42.dp).coerceAtLeast(0.dp) * thumbRatio
+                            Box(Modifier.align(Alignment.TopCenter).offset(y = thumbOffset).width(5.dp).height(42.dp).background(themeAccent(doc.editorTheme.value), RoundedCornerShape(4.dp)))
                         }
                         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()

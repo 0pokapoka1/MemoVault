@@ -956,6 +956,14 @@ private fun MemoVaultApp(
                     var cropX by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
                     var cropY by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(5)?.toFloatOrNull() ?: 0f) }
                     var cropDim by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f) }
+                    val cropPreview = remember(parts.getOrNull(1)) { parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                    if (cropPreview != null) {
+                        Image(cropPreview, contentDescription = "Xem trước vùng ảnh đã cắt", modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(12.dp)).graphicsLayer {
+                            scaleX = cropZoom; scaleY = cropZoom
+                            translationX = cropX * size.width * 0.35f
+                            translationY = cropY * size.height * 0.35f
+                        }, contentScale = ContentScale.Crop)
+                    }
                     Text("Điều chỉnh vùng ảnh nền", style = MaterialTheme.typography.titleSmall)
                     Text("Thu phóng: ${"%.1f".format(cropZoom)}×")
                     Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..2.5f)

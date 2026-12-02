@@ -585,6 +585,15 @@ private fun MemoVaultApp(
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
+                        val lineNumberScroll = remember(doc) { androidx.compose.foundation.ScrollState(0) }
+                        val currentLineNumber = doc.textState.value.take(doc.cursorPosition.value.coerceIn(0, doc.textState.value.length)).count { it == '\n' }
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        androidx.compose.runtime.LaunchedEffect(currentLineNumber, showLineNumbers) {
+                            if (showLineNumbers) {
+                                val lineHeightPx = with(density) { (fontSize * 1.35f).sp.toPx() }
+                                lineNumberScroll.scrollTo(((currentLineNumber - 5).coerceAtLeast(0) * lineHeightPx).toInt())
+                            }
+                        }
                         if (photoBitmap != null) {
                             Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().graphicsLayer {
                                 scaleX = photoScale; scaleY = photoScale
@@ -629,6 +638,16 @@ private fun MemoVaultApp(
                             }
                         )
                     )
+                        if (showLineNumbers) {
+                            val lineCount = doc.textState.value.count { it == '\n' } + 1
+                            Text(
+                                (1..lineCount).joinToString("\n"),
+                                modifier = Modifier.align(Alignment.TopStart).padding(start = 1.dp, top = 12.dp, bottom = 52.dp).width(17.dp).verticalScroll(lineNumberScroll),
+                                style = androidx.compose.ui.text.TextStyle(fontSize = (fontSize * 0.72f).sp, lineHeight = (fontSize * 1.35f).sp, fontFamily = FontFamily.Monospace),
+                                color = editorColors.second.copy(alpha = 0.52f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End
+                            )
+                        }
                         BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(18.dp).padding(vertical = 48.dp).pointerInput(doc.textState.value.length) {
                             detectDragGestures { change, _ ->
                                 change.consume()

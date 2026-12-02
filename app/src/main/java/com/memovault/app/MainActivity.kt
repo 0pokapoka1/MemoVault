@@ -1172,11 +1172,28 @@ private fun MemoVaultApp(
                             true
                         }
                     }.getOrDefault(false)
-                    if (copied) { if (!item.delete()) statusMessage = "Đã sao chép vào MemoVault nhưng chưa xóa được bản gốc" else statusMessage = "Đã chuyển vào MemoVault"; refreshKey++ } else statusMessage = "Chuyển thất bại hoặc tên file đã tồn tại"
+                    if (copied) {
+                        themePrefs.getString("external_theme:${item.uri}", null)?.let { theme ->
+                            themePrefs.edit().putString(target.absolutePath, theme).apply()
+                        }
+                        if (!item.delete()) statusMessage = "Đã sao chép vào MemoVault nhưng chưa xóa được bản gốc"
+                        else {
+                            themePrefs.edit().remove("external_theme:${item.uri}").apply()
+                            statusMessage = "Đã chuyển vào MemoVault"
+                        }
+                        refreshKey++
+                    } else statusMessage = "Chuyển thất bại hoặc tên file đã tồn tại"
                     externalActionDialog = false; externalAction = null
                 }) { Text("Di chuyển vào MemoVault") }
                 TextButton(onClick = { infoExternal = item; externalActionDialog = false; externalAction = null }) { Text("Thông tin") }
-                TextButton(onClick = { if (item.delete()) statusMessage = "Đã xóa file" else statusMessage = "Không thể xóa file"; refreshKey++; externalActionDialog = false; externalAction = null }) { Text("Xóa file") }
+                TextButton(onClick = {
+                    val deleted = item.delete()
+                    if (deleted) {
+                        themePrefs.edit().remove("external_theme:${item.uri}").apply()
+                        statusMessage = "Đã xóa file"
+                    } else statusMessage = "Không thể xóa file"
+                    refreshKey++; externalActionDialog = false; externalAction = null
+                }) { Text("Xóa file") }
             }
         }, dismissButton = { TextButton(onClick = { externalActionDialog = false; externalAction = null }) { Text("Đóng") } })
     }

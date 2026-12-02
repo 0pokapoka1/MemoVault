@@ -757,15 +757,12 @@ private fun MemoVaultApp(
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
                         IconButton(enabled = (!activeDoc.isExternal || activeDoc.externalCanWrite) && !activeDoc.savedState.value, onClick = {
-                            runCatching {
-                                val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
-                                scope.launch {
+                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
+                            scope.launch {
                                 runCatching { saveDocument(activeDoc, currentText) }
                                     .onSuccess { statusMessage = "Đã lưu" }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
-                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
-                        // save handler replaced
                         }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
@@ -953,7 +950,7 @@ private fun MemoVaultApp(
                     IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục") }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                val externalItems = remember(folder, refreshKey, externalQuery) {
+                val externalItems = remember(folder, refreshKey, externalQuery, sortMode, sortDescending) {
                     fun collect(dir: DocumentFile, out: MutableList<DocumentFile>) {
                         dir.listFiles().forEach { child ->
                             if (child.isDirectory) { if (externalQuery.isBlank()) out.add(child) else collect(child, out) }
@@ -962,18 +959,60 @@ private fun MemoVaultApp(
                     }
                     val found = mutableListOf<DocumentFile>()
                     if (folder != null) collect(folder, found)
-                    found.sortedBy { it.name?.lowercase().orEmpty() }
+                    val sorted = when (sortMode) {
+                        SortMode.NAME -> found.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
+                        SortMode.MODIFIED -> found.sortedByDescending { it.lastModified() }
+                        SortMode.SIZE -> found.sortedByDescending { it.length() }
+                    }
+                    if (sortDescending) sorted.reversed() else sorted
                 }
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    externalItems.forEach { item ->
-                        Row(Modifier.fillMaxWidth().clickable { if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (item.isDirectory) Icons.Default.Folder else Icons.Default.Description, null, tint = MaterialTheme.colorScheme.primary)
-                            Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 12.dp))
-                            if (item.isFile) IconButton(onClick = { externalAction = item; externalActionDialog = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${externalItems.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box {
+                        IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
+                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                            DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
+                            DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
+                            DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
                         }
                     }
-                    if (externalItems.isEmpty()) Text("Không tìm thấy file TXT hoặc thư mục.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (gridMode) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(gridColumns),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(externalItems, key = { it.uri.toString() }) { item ->
+                            val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
+                            ExternalFileTile(item, theme, onClick = {
+                                if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item)
+                            }, onMore = { externalAction = item; externalActionDialog = true })
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        externalItems.forEachIndexed { index, item ->
+                            val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
+                            val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item)
+                                }.padding(horizontal = 18.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (item.isDirectory) Icon(Icons.Default.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                                else Text("📝", fontSize = 18.sp)
+                                Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
+                                if (item.isFile) IconButton(onClick = { externalAction = item; externalActionDialog = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.MoreVert, "Thao tác") }
+                            }
+                            if (index < externalItems.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
+                        }
+                    }
+                }
+                if (externalItems.isEmpty()) Text("Không tìm thấy file TXT hoặc thư mục.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery) {
                     val base = currentFolder.listFiles()?.toList().orEmpty()
@@ -1049,7 +1088,7 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, selected = file in selectedFiles, onClick = {
+                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", onClick = {
                                 if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
                                 else if (file.isDirectory) currentFolder = file else openFile(file)
                             }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }, onMore = { actionFile = file })
@@ -1057,24 +1096,23 @@ private fun MemoVaultApp(
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        entries.forEach { file ->
+                        entries.forEachIndexed { index, file ->
+                            val theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default"
+                            val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
                                     else if (file.isDirectory) currentFolder = file else openFile(file)
-                                }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }).padding(horizontal = 18.dp, vertical = 14.dp),
+                                }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary)
-                                Icon(
-                                    if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.width(14.dp))
-                                Text(file.name, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { actionFile = file }) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
+                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                if (file.isDirectory) Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                else Text("📝", fontSize = 18.sp)
+                                Text(file.name, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
+                                IconButton(onClick = { actionFile = file }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
                             }
+                            if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
                     }
                 }
@@ -1405,33 +1443,60 @@ private fun MemoVaultApp(
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
+private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
+    val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
+    val isMemo = file.isFile
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+        shape = RoundedCornerShape(13.dp),
+        border = if (isMemo) BorderStroke(1.dp, colors.first) else null,
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                else if (isMemo) colors.second else MaterialTheme.colorScheme.surfaceVariant
+        )
     ) {
-        Box {
-        if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
-        Column(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 6.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(start = 7.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
-                contentDescription = null,
-                modifier = Modifier.size(30.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+            if (isMemo) Text("📝", fontSize = 17.sp)
+            else Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Text(
                 file.name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-                minLines = 2
+                modifier = Modifier.weight(1f).padding(start = 5.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            IconButton(onClick = onMore, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác", modifier = Modifier.size(17.dp)) }
         }
-        IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd).size(34.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun ExternalFileTile(item: DocumentFile, theme: String, onClick: () -> Unit, onMore: () -> Unit) {
+    val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
+    val isMemo = item.isFile
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(13.dp),
+        border = if (isMemo) BorderStroke(1.dp, colors.first) else null,
+        colors = CardDefaults.cardColors(containerColor = if (isMemo) colors.second else MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onMore)
+                .padding(start = 7.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isMemo) Text("📝", fontSize = 17.sp)
+            else Icon(Icons.Default.Folder, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 5.dp), style = MaterialTheme.typography.labelSmall,
+                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (isMemo) IconButton(onClick = onMore, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.MoreVert, "Thao tác", modifier = Modifier.size(17.dp)) }
         }
     }
 }

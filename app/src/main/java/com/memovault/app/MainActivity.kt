@@ -186,7 +186,7 @@ private data class EditorUiConfig(
 )
 
 private enum class CreateMode { FILE, FOLDER }
-private enum class FileAction { RENAME, MOVE, DELETE }
+private enum class FileAction { RENAME, DELETE }
 private enum class SortMode { NAME, MODIFIED, SIZE }
 
 private fun themeAccent(theme: String): Color {
@@ -834,7 +834,8 @@ private fun MemoVaultApp(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                        IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Bỏ chọn") }
+                        IconButton(onClick = { selectedFiles.clear(); selectedFiles.addAll(entries) }, enabled = entries.isNotEmpty()) { Icon(Icons.Default.SelectAll, "Chọn tất cả mục đang hiển thị") }
+                        IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Bỏ chọn tất cả") }
                         IconButton(onClick = {
                             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
                             if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }
@@ -966,20 +967,18 @@ private fun MemoVaultApp(
         AlertDialog(onDismissRequest = { actionFile = null }, title = { Text(actionFile!!.name) },
             text = { Column {
                 TextButton(onClick = { actionInput = actionFile!!.name; fileAction = FileAction.RENAME }) { Icon(Icons.Default.Edit, null); Text("  Đổi tên") }
-                TextButton(onClick = { actionInput = ""; fileAction = FileAction.MOVE }) { Icon(Icons.Default.FolderOpen, null); Text("  Di chuyển") }
                 TextButton(onClick = { fileAction = FileAction.DELETE }) { Icon(Icons.Default.Delete, null); Text("  Xóa") }
             } }, confirmButton = { TextButton(onClick = { actionFile = null }) { Text("Đóng") } })
     }
     if (fileAction != null) {
         val mode = fileAction!!
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
-            title = { Text(when(mode) { FileAction.RENAME -> "Đổi tên"; FileAction.MOVE -> "Di chuyển"; FileAction.DELETE -> "Xóa mục?" }) },
-            text = { if (mode == FileAction.DELETE) Text("Mục này sẽ bị xóa khỏi MemoVault.") else OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text(if (mode == FileAction.RENAME) "Tên mới" else "Đường dẫn đích trong Notes") }) },
+            title = { Text(if (mode == FileAction.RENAME) "Đổi tên" else "Xóa mục?") },
+            text = { if (mode == FileAction.DELETE) Text("Mục này sẽ bị xóa khỏi MemoVault.") else OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }) },
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
                 val ok = runCatching { when(mode) {
                     FileAction.RENAME -> { val entered = actionInput.trim(); val name = if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered; val dst = File(src.parentFile, name); actionInput.isNotBlank() && !dst.exists() && src.renameTo(dst) }
-                    FileAction.MOVE -> { val dir = File(root, actionInput.trim()).canonicalFile; val insideRoot = dir == root || dir.path.startsWith(root.canonicalPath + File.separator); val notInsideSelf = !src.isDirectory || (dir != src.canonicalFile && !dir.path.startsWith(src.canonicalPath + File.separator)); val dst = File(dir, src.name); insideRoot && notInsideSelf && actionInput.isNotBlank() && !dst.exists() && (dir.mkdirs() || dir.isDirectory) && src.renameTo(dst) }
                     FileAction.DELETE -> { val affected = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }; if (affected.any { !it.savedState.value }) false else src.deleteRecursively() }
                 } }.getOrDefault(false)
                 if (ok) {
@@ -988,7 +987,8 @@ private fun MemoVaultApp(
                         themePrefs.edit().remove(src.absolutePath).apply()
                     } else {
                         val oldRoot = src.absolutePath
-                        val renamed = if (mode == FileAction.RENAME) { val entered = actionInput.trim(); File(src.parentFile, if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered) } else File(File(root, actionInput.trim()).canonicalFile, src.name)
+                        val entered = actionInput.trim()
+                        val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered)
                         tabs.filter { doc -> doc.file.absolutePath == oldRoot || (src.isDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
                             val oldKey = doc.file.absolutePath
                             val relative = doc.file.relativeTo(src).path

@@ -1495,6 +1495,7 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text("Sao chép") }, enabled = selectedFiles.isNotEmpty(), onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm" }; showActionMenu = false })
                             DropdownMenuItem(text = { Text("Cắt") }, enabled = selectedFiles.isNotEmpty(), onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm" }; showActionMenu = false })
                             DropdownMenuItem(text = { Text("Dán ${clipboardFiles.size + clipboardExternalFiles.size} mục") }, enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { showActionMenu = false; pasteClipboard() })
+                            DropdownMenuItem(text = { Text("Thông tin") }, enabled = selectedFiles.size == 1 && selectedFiles.first().isFile, onClick = { infoFile = selectedFiles.first(); selectedFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Đổi tên") }, enabled = selectedFiles.size == 1 && !selectedFiles.first().isDirectory, onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Xóa mục đã chọn") }, enabled = selectedFiles.isNotEmpty(), onClick = { showBulkDeleteConfirm = true; showActionMenu = false })
                             if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) DropdownMenuItem(text = { Text("Hủy cắt/sao chép") }, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false })
@@ -1542,8 +1543,8 @@ private fun MemoVaultApp(
                         items(entries, key = { it.absolutePath }) { file ->
                             FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", onClick = {
                                 if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                else if (file.isDirectory) currentFolder = file else openFile(file)
-                            }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }, onMore = { actionFile = file })
+                                else if (file.isDirectory) { selectedFiles.clear(); currentFolder = file } else openFile(file)
+                            }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) })
                         }
                     }
                 } else {
@@ -1562,7 +1563,6 @@ private fun MemoVaultApp(
                                 if (file.isDirectory) Icon(Icons.Default.Folder, contentDescription = null, tint = appThemeAccent)
                                 else Text("📝", fontSize = 18.sp)
                                 Text(file.name, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
-                                IconButton(onClick = { actionFile = file }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác") }
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
@@ -1687,14 +1687,6 @@ private fun MemoVaultApp(
         )
     }
 
-    if (actionFile != null && fileAction == null) {
-        AlertDialog(onDismissRequest = { actionFile = null }, title = { Text(actionFile!!.name) },
-            text = { Column {
-                TextButton(onClick = { infoFile = actionFile; actionFile = null }) { Icon(Icons.Default.Description, null); Text("  Thông tin") }
-                TextButton(onClick = { actionInput = actionFile!!.name; fileAction = FileAction.RENAME }) { Icon(Icons.Default.Edit, null); Text("  Đổi tên") }
-                TextButton(onClick = { fileAction = FileAction.DELETE }) { Icon(Icons.Default.Delete, null); Text("  Xóa") }
-            } }, confirmButton = { TextButton(onClick = { actionFile = null }) { Text("Đóng") } })
-    }
     if (fileAction != null) {
         val mode = fileAction!!
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
@@ -2039,7 +2031,7 @@ private fun MemoSeparator(color: Color) {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
+private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = file.isFile
     Card(
@@ -2056,7 +2048,6 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
                 .padding(start = 7.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
             if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             if (isMemo) Text("📝", fontSize = 17.sp)
             else Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
@@ -2068,7 +2059,6 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            IconButton(onClick = onMore, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.MoreVert, contentDescription = "Thao tác", modifier = Modifier.size(17.dp)) }
         }
     }
 }

@@ -1540,8 +1540,9 @@ private fun MemoVaultApp(
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
                             FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", onClick = {
-                                if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                else if (file.isDirectory) { selectedFiles.clear(); currentFolder = file } else openFile(file)
+                                if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
+                                else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
+                                else openFile(file)
                             }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) })
                         }
                     }

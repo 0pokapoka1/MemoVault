@@ -2110,9 +2110,9 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                 }
             } else {
                 Column(
-                    modifier = Modifier.fillMaxSize().then(if (columns == 4) Modifier.padding(top = 3.dp) else Modifier),
+                    modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = if (columns == 3) Arrangement.Center else Arrangement.Top
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
@@ -2123,7 +2123,9 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                     Spacer(Modifier.height(3.dp))
                     Text(
                         displayEntryName(file.name, !isMemo),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
+                        ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                         color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
@@ -2176,9 +2178,9 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                 }
             } else {
                 Column(
-                    modifier = Modifier.fillMaxSize().then(if (columns == 4) Modifier.padding(top = 3.dp) else Modifier),
+                    modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = if (columns == 3) Arrangement.Center else Arrangement.Top
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
@@ -2189,7 +2191,9 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     Spacer(Modifier.height(3.dp))
                     Text(
                         displayEntryName(item.name, !isMemo),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
+                        ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                         color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,

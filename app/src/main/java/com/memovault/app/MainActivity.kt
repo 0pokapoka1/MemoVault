@@ -387,7 +387,7 @@ private fun MemoVaultApp(
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
-    val statusBarColor = selectedDocument?.let {
+    val statusBarColor = if (darkTheme) MaterialTheme.colorScheme.surface else selectedDocument?.let {
         themeStatusBarColor(it.editorTheme.value, MaterialTheme.colorScheme.background)
     } ?: MaterialTheme.colorScheme.surface
     SideEffect {
@@ -1459,7 +1459,7 @@ private fun MemoVaultApp(
                                     }
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index, group.size)
-                            ) { Text(option.second) }
+                            ) { Text(option.second, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                         }
                     }
                 }

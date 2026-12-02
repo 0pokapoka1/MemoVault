@@ -1417,9 +1417,11 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
-                                if (item.isDirectory) Icon(Icons.Default.Folder, null, tint = appThemeAccent)
+                                if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = themeAccent(theme), modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
-                                Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
+                                Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 10.dp),
+                                    style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                             }
                             if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
@@ -1573,9 +1575,11 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
-                                if (file.isDirectory) Icon(Icons.Default.Folder, contentDescription = null, tint = appThemeAccent)
+                                if (file.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = themeAccent(theme), modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
-                                Text(file.name, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
+                                Text(file.name, modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                    style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
@@ -2082,13 +2086,14 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(Modifier.fillMaxWidth().height(25.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else 38.dp), contentAlignment = Alignment.Center) {
                 if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
-                else Icon(Icons.Default.Folder, contentDescription = "Thư mục", modifier = Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
+                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.size(34.dp), tint = themeAccent(theme))
                 if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             }
             Text(file.name, modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                    else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -2113,13 +2118,14 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(Modifier.fillMaxWidth().height(25.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else 38.dp), contentAlignment = Alignment.Center) {
                 if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
-                else Icon(Icons.Default.Folder, contentDescription = "Thư mục", modifier = Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
+                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.size(34.dp), tint = themeAccent(theme))
                 if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             }
             Text(item.name ?: "(không tên)", modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                    else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

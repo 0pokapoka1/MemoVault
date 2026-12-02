@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -159,7 +160,7 @@ private data class OpenDocument(
     val editorTheme: androidx.compose.runtime.MutableState<String>,
     val undoStack: MutableList<String> = mutableStateListOf(),
     val redoStack: MutableList<String> = mutableStateListOf(),
-    val encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
+    var encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false,
     val cursorPosition: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)
 )
@@ -211,6 +212,8 @@ private fun MemoVaultApp(
     var searchResultIndex by remember { mutableStateOf(0) }
     var pendingExport by remember { mutableStateOf<File?>(null) }
     var showExportOptions by remember { mutableStateOf(false) }
+    var showEncodingMenu by remember { mutableStateOf(false) }
+    var showLineNumbers by remember { mutableStateOf(false) }
     var exportMoveAfterSave by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
@@ -339,6 +342,7 @@ private fun MemoVaultApp(
         tabs.remove(doc)
         if (selectedDocument == doc) {
             selectedDocument = if (tabs.isEmpty()) null else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
+            if (selectedDocument == null) showExternal = false
         }
     }
 
@@ -415,6 +419,15 @@ private fun MemoVaultApp(
         }
         createMode = null
         newName = ""
+    }
+
+    BackHandler(enabled = selectedDocument != null || showExternal) {
+        val active = selectedDocument
+        if (active != null) closeTab(active) else {
+            showExternal = false
+            externalFolder = externalRoot
+            externalQuery = ""
+        }
     }
 
     Scaffold(
@@ -519,7 +532,7 @@ private fun MemoVaultApp(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = { selectedDocument = null }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Về danh sách tệp") }
+                        IconButton(onClick = { closeTab(activeDoc) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
                         Text(activeDoc.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value))
                         Text(if (activeDoc.isExternal) "READ ONLY" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -617,11 +630,21 @@ private fun MemoVaultApp(
                             val thumbOffset = (maxHeight - 42.dp).coerceAtLeast(0.dp) * thumbRatio
                             Box(Modifier.align(Alignment.TopCenter).offset(y = thumbOffset).width(5.dp).height(42.dp).background(themeAccent(doc.editorTheme.value), RoundedCornerShape(4.dp)))
                         }
-                        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                             val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
-                            Text("$encodingLabel · $lineEnding", style = MaterialTheme.typography.labelSmall, color = editorColors.second)
-                            Text("TXT", style = MaterialTheme.typography.labelSmall, color = editorColors.second)
+                            Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
+                            Box {
+                                IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp") }
+                                DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
+                                    DropdownMenuItem(text = { Text("UTF-8") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf()); doc.savedState.value = false; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-8 BOM") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
+                                    HorizontalDivider()
+                                    DropdownMenuItem(text = { Text("Lưu bản sao ở…") }, onClick = { pendingExport = doc.file; exportMoveAfterSave = false; showEncodingMenu = false; exportPicker.launch(doc.title) })
+                                }
+                            }
                         }
                 }
                 }
@@ -913,6 +936,7 @@ private fun MemoVaultApp(
         AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
             text = { Column {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = onThemeChange) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Hiển thị số dòng", Modifier.weight(1f)); Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }) }
                 Text("Số cột lưới")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf(2, 3, 4).forEachIndexed { i, count -> SegmentedButton(selected = gridColumns == count, onClick = { gridColumns = count }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(count.toString()) } }

@@ -605,6 +605,7 @@ private fun MemoVaultApp(
     }
 
     fun setExternalFolder(folder: DocumentFile?) {
+        if (externalFolder?.uri != folder?.uri) selectedExternalFiles.clear()
         externalFolder = folder
         if (folder != null) {
             val uri = folder.uri
@@ -785,6 +786,7 @@ private fun MemoVaultApp(
     fun pasteClipboard() {
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
         var success = 0
+        var moveDeleteFailed = false
         val completed = mutableListOf<File>()
         val completedExternal = mutableListOf<DocumentFile>()
         pasteConflictNames.clear()
@@ -796,29 +798,62 @@ private fun MemoVaultApp(
                 else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) statusMessage = "Hãy đóng tệp ${src.name} trước khi di chuyển"
                 else if (destination.findFile(src.name) != null) pasteConflictNames.add(src.name)
                 else {
+                    var createdTarget: DocumentFile? = null
                     val copied = runCatching {
                         val target = destination.createFile("text/plain", src.name) ?: error("Không tạo được tệp đích")
+                        createdTarget = target
                         context.contentResolver.openOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
                         true
-                    }.getOrDefault(false)
-                    if (copied) { success++; if (clipboardIsCut) { if (src.delete()) completed.add(src) else statusMessage = "Đã dán nhưng chưa xóa được bản gốc ${src.name}" } }
+                    }.getOrElse { createdTarget?.delete(); false }
+                    if (copied) { success++; if (clipboardIsCut) { if (src.delete()) completed.add(src) else moveDeleteFailed = true } }
                 }
             }
             clipboardFiles.removeAll(completed.toSet())
+        } else if (showExternal && clipboardExternalFiles.isNotEmpty()) {
+            val destination = externalFolder
+            if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
+            clipboardExternalFiles.toList().forEach { src ->
+                val name = src.name ?: "Memo.txt"
+                val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
+                if (clipboardIsCut && openSource) statusMessage = "Hãy đóng tệp ${name} trước khi di chuyển"
+                else if (destination.findFile(name) != null) pasteConflictNames.add(name)
+                else {
+                    var target: DocumentFile? = null
+                    val copied = runCatching {
+                        target = destination.createFile("text/plain", name) ?: error("Không tạo được tệp đích")
+                        context.contentResolver.openInputStream(src.uri)?.use { input ->
+                            context.contentResolver.openOutputStream(target!!.uri)?.use { output -> input.copyTo(output) }
+                                ?: error("Không ghi được tệp đích")
+                        } ?: error("Không đọc được tệp nguồn")
+                        true
+                    }.getOrElse { target?.delete(); false }
+                    if (copied) {
+                        success++
+                        themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString("external_theme:${target!!.uri}", theme).apply() }
+                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else moveDeleteFailed = true }
+                    }
+                }
+            }
+            clipboardExternalFiles.removeAll(completedExternal.toSet())
+            completedExternal.forEach { themePrefs.edit().remove("external_theme:${it.uri}").apply() }
         } else if (!showExternal && clipboardExternalFiles.isNotEmpty()) {
             clipboardExternalFiles.toList().forEach { src ->
                 val name = src.name ?: "Memo.txt"
                 val dst = File(currentFolder, name)
-                if (dst.exists()) pasteConflictNames.add(name)
+                val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
+                if (clipboardIsCut && openSource) statusMessage = "Hãy đóng tệp ${name} trước khi di chuyển"
+                else if (dst.exists()) pasteConflictNames.add(name)
                 else {
                     val copied = runCatching {
-                        context.contentResolver.openInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
-                        true
+                        try {
+                            context.contentResolver.openInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
+                            true
+                        } catch (error: Throwable) { dst.delete(); throw error }
                     }.getOrDefault(false)
                     if (copied) {
                         success++
                         themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString(dst.absolutePath, theme).apply() }
-                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else statusMessage = "Đã dán nhưng chưa xóa được bản gốc ${name}" }
+                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else moveDeleteFailed = true }
                     }
                 }
             }
@@ -846,7 +881,12 @@ private fun MemoVaultApp(
             if (clipboardIsCut) clipboardFiles.removeAll(completed.toSet())
         }
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) clipboardIsCut = false
-        statusMessage = if (success > 0) "Đã dán $success mục" else if (pasteConflictNames.isNotEmpty()) "Có tệp trùng tên" else "Không thể dán: thao tác thất bại"
+        statusMessage = when {
+            success > 0 && moveDeleteFailed -> "Đã sao chép $success mục nhưng chưa xóa được một số bản gốc"
+            success > 0 -> "Đã dán $success mục"
+            pasteConflictNames.isNotEmpty() -> "Có tệp trùng tên"
+            else -> "Không thể dán: thao tác thất bại"
+        }
         if (pasteConflictNames.isNotEmpty()) showPasteConflictDialog = true
         selectedFiles.clear(); refreshKey++
     }
@@ -875,8 +915,8 @@ private fun MemoVaultApp(
         newName = ""
     }
 
-    BackHandler(enabled = selectedDocument != null || showExternal || clipboardFiles.isNotEmpty()) {
-        if (clipboardFiles.isNotEmpty()) {
+    BackHandler(enabled = selectedDocument != null || showExternal || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
+        if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
             clipboardFiles.clear()
             clipboardExternalFiles.clear()
             clipboardIsCut = false
@@ -1359,8 +1399,9 @@ private fun MemoVaultApp(
                             val colors = themeTileColors(theme, appThemeAccent)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
-                                    else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
+                                    if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
+                                    else if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
+                                    else openExternalDocument(item)
                                 }, onLongClick = { if (item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1572,7 +1613,16 @@ private fun MemoVaultApp(
     }
 
     if (showExternalBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = { var allDeleted = true; selectedExternalFiles.toList().forEach { item -> val ok = item.delete(); if (ok) themePrefs.edit().remove("external_theme:${item.uri}").apply() else allDeleted = false }; selectedExternalFiles.clear(); statusMessage = if (allDeleted) "Đã xóa các mục đã chọn" else "Một số mục không thể xóa"; refreshKey++; showExternalBulkDeleteConfirm = false }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })
+        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = {
+                val hasOpen = selectedExternalFiles.any { item -> tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri } }
+                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
+                else {
+                    var allDeleted = true
+                    selectedExternalFiles.toList().forEach { item -> val ok = item.delete(); if (ok) themePrefs.edit().remove("external_theme:${item.uri}").apply() else allDeleted = false }
+                    selectedExternalFiles.clear(); statusMessage = if (allDeleted) "Đã xóa các mục đã chọn" else "Một số mục không thể xóa"; refreshKey++
+                }
+                showExternalBulkDeleteConfirm = false
+            }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
 
     if (infoFile != null) {

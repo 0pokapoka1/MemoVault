@@ -442,6 +442,9 @@ private fun MemoVaultApp(
     var actionInput by remember { mutableStateOf("") }
     var showEditorSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
+    var showAdvancedSettings by remember { mutableStateOf(false) }
+    var openInternalFilesInEdit by remember { mutableStateOf(themePrefs.getBoolean("setting_open_internal_edit", false)) }
+    var openIncomingFilesInEdit by remember { mutableStateOf(themePrefs.getBoolean("setting_open_incoming_edit", false)) }
     var appTheme by remember { mutableStateOf(when (themePrefs.getString("setting_app_theme", "Lavender")) { "Ocean" -> "Blue"; "Sage" -> "Green"; else -> themePrefs.getString("setting_app_theme", "Lavender") ?: "Lavender" }) }
     var customThemeHex by remember { mutableStateOf("#D0B45D") }
     var showFindDialog by remember { mutableStateOf(false) }
@@ -661,6 +664,7 @@ private fun MemoVaultApp(
     }
 
     fun openFile(file: File) {
+        if (openInternalFilesInEdit) autoEditPath = file.absolutePath
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
         selectedDocument = existing ?: run {
             val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }
@@ -682,6 +686,7 @@ private fun MemoVaultApp(
         if (pendingExternalOpen == uriKey) return
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
         if (alreadyOpen != null) {
+            if (editImmediately && alreadyOpen.externalCanWrite) autoEditPath = alreadyOpen.file.absolutePath
             selectedDocument = alreadyOpen
             isEditing = editImmediately && alreadyOpen.externalCanWrite
             return
@@ -710,6 +715,7 @@ private fun MemoVaultApp(
                     externalCanWrite = canWrite,
                     returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
+                if (editImmediately && canWrite) autoEditPath = temp.absolutePath
                 if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
                 isEditing = editImmediately && canWrite
             } catch (error: Throwable) {
@@ -747,7 +753,7 @@ private fun MemoVaultApp(
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val canWrite = writeFlag || writePermission || (uri.scheme == "file" && item.canWrite())
-            openExternalDocument(item, canWrite, editImmediately = false)
+            openExternalDocument(item, canWrite, editImmediately = openIncomingFilesInEdit)
         }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
     }
 
@@ -1579,6 +1585,7 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text("Thông tin") }, enabled = selectedFiles.size == 1 && selectedFiles.first().isFile, onClick = { infoFile = selectedFiles.first(); selectedFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Đổi tên") }, enabled = selectedFiles.size == 1 && !selectedFiles.first().isDirectory, onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Xóa mục đã chọn") }, enabled = selectedFiles.isNotEmpty(), onClick = { showBulkDeleteConfirm = true; showActionMenu = false })
+                            DropdownMenuItem(text = { Text("Nâng cao") }, onClick = { showActionMenu = false; showAdvancedSettings = true })
                             if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) DropdownMenuItem(text = { Text("Hủy cắt/sao chép") }, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false })
                         }
                     }
@@ -1865,6 +1872,47 @@ private fun MemoVaultApp(
         }, dismissButton = { TextButton(onClick = { showFindDialog = false }) { Text("Đóng") } })
     }
 
+
+    if (showAdvancedSettings) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showAdvancedSettings = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.90f),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 2.dp
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Nâng cao", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("File mở trong app ở Edit", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = openInternalFilesInEdit,
+                            onCheckedChange = {
+                                openInternalFilesInEdit = it
+                                themePrefs.edit().putBoolean("setting_open_internal_edit", it).apply()
+                            }
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("File gọi từ app khác ở Edit", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = openIncomingFilesInEdit,
+                            onCheckedChange = {
+                                openIncomingFilesInEdit = it
+                                themePrefs.edit().putBoolean("setting_open_incoming_edit", it).apply()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     if (showAppSettings) {
         AlertDialog(onDismissRequest = { showAppSettings = false }, title = { Text("Cài đặt MemoVault") },

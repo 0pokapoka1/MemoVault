@@ -464,7 +464,7 @@ private fun MemoVaultApp(
     }
     var isEditing by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(selectedDocument) {
-        isEditing = selectedDocument?.let { it.file.absolutePath == autoEditPath || (it.isExternal && incomingUri == it.externalUri) } == true
+        isEditing = selectedDocument?.let { it.file.absolutePath == autoEditPath } == true
         if (isEditing) autoEditPath = null
         searchActive = false
         searchResultIndex = 0

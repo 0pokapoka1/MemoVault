@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -1035,7 +1036,7 @@ private fun MemoVaultApp(
                                 Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                                 if (item.isFile) IconButton(onClick = { externalAction = item; externalActionDialog = true }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.MoreVert, "Thao tác") }
                             }
-                            if (index < externalItems.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
+                            if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
                     }
                 }
@@ -1535,6 +1536,20 @@ private fun MemoVaultApp(
 }
 
 @Composable
+private fun MemoSeparator(color: Color) {
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).drawBehind {
+            drawLine(
+                color = color,
+                start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
+                end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f),
+                strokeWidth = 0f
+            )
+        }
+    )
+}
+
+@Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -> Unit, onLongClick: () -> Unit, onMore: () -> Unit) {
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
@@ -1542,7 +1557,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(13.dp),
-        border = if (isMemo) BorderStroke(1.dp, colors.first) else null,
+        border = if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
                 else if (isMemo) colors.second else MaterialTheme.colorScheme.surfaceVariant

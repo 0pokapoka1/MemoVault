@@ -77,7 +77,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Palette
@@ -223,7 +222,7 @@ private data class EditorUiConfig(
 )
 
 private enum class CreateMode { FILE, FOLDER }
-private enum class FileAction { RENAME, DELETE }
+private enum class FileAction { RENAME }
 private enum class SortMode { NAME, MODIFIED, SIZE }
 
 private fun themeStatusBarColor(theme: String, fallback: Color): Color {
@@ -1687,35 +1686,27 @@ private fun MemoVaultApp(
     if (fileAction != null) {
         val mode = fileAction!!
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
-            title = { Text(if (mode == FileAction.RENAME) "Đổi tên" else "Xóa mục?") },
-            text = { if (mode == FileAction.DELETE) Text("Mục này sẽ bị xóa khỏi MemoVault.") else OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }) },
+            title = { Text("Đổi tên") },
+            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }) },
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
-                val ok = runCatching { when(mode) {
-                    FileAction.RENAME -> { val entered = actionInput.trim(); val name = if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered; val dst = File(src.parentFile, name); actionInput.isNotBlank() && !dst.exists() && src.renameTo(dst) }
-                    FileAction.DELETE -> { val affected = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }; if (affected.any { !it.savedState.value }) false else src.deleteRecursively() }
-                } }.getOrDefault(false)
+                val entered = actionInput.trim()
+                val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered)
+                val ok = runCatching { entered.isNotBlank() && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
-                    if (mode == FileAction.DELETE) {
-                        tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }.forEach { doc -> tabs.remove(doc); if (selectedDocument == doc) selectedDocument = null; themePrefs.edit().remove(doc.file.absolutePath).apply() }
-                        themePrefs.edit().remove(src.absolutePath).apply()
-                    } else {
-                        val oldRoot = src.absolutePath
-                        val entered = actionInput.trim()
-                        val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered)
-                        tabs.filter { doc -> doc.file.absolutePath == oldRoot || (src.isDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
-                            val oldKey = doc.file.absolutePath
-                            val relative = doc.file.relativeTo(src).path
-                            val newFile = if (relative == ".") renamed else File(renamed, relative)
-                            themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
-                            doc.file = newFile; doc.title = newFile.name
-                        }
+                    val oldRoot = src.absolutePath
+                    tabs.filter { doc -> doc.file.absolutePath == oldRoot || (src.isDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
+                        val oldKey = doc.file.absolutePath
+                        val relative = doc.file.relativeTo(src).path
+                        val newFile = if (relative == ".") renamed else File(renamed, relative)
+                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
+                        doc.file = newFile; doc.title = newFile.name
                     }
                     refreshKey++
                 }
                 else statusMessage = "Không thể thực hiện thao tác"
                 actionFile = null; fileAction = null; actionInput = ""
-            }) { Text(if (mode == FileAction.DELETE) "Xóa" else "Xác nhận") } },
+            }) { Text("Xác nhận") } },
             dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
     }
     if (showFindDialog && selectedDocument != null) {

@@ -1835,7 +1835,7 @@ private fun MemoVaultApp(
                         })
                     }
                 }
-                TextButton(onClick = { photoPicker.launch(ActivityResultContracts.PickVisualMedia.Request(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                TextButton(onClick = { photoPicker.launch(ActivityResultContracts.PickVisualMedia.ImageOnly) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }

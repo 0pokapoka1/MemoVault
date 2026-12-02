@@ -395,7 +395,7 @@ private fun MemoVaultApp(
                 savedText = mutableStateOf(text),
                 textState = mutableStateOf(text),
                 savedState = mutableStateOf(true),
-                editorTheme = mutableStateOf(themePrefs.getString("external:${item.uri}", "Default") ?: "Default"),
+                editorTheme = mutableStateOf(themePrefs.getString(temp.absolutePath, "Default") ?: "Default"),
                 encoding = decoded.second,
                 isExternal = true,
                 externalUri = item.uri,

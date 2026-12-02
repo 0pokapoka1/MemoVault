@@ -121,8 +121,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val notesRoot = File(filesDir, "MemoVault/Notes").apply { mkdirs() }
         setContent {
-            var darkTheme by remember { mutableStateOf(false) }
             val themePrefs = remember { getSharedPreferences("document_themes", MODE_PRIVATE) }
+            var darkTheme by remember { mutableStateOf(themePrefs.getBoolean("setting_dark_theme", false)) }
             val lightColors = lightColorScheme(
                 primary = Color(0xFF6255A5), secondary = Color(0xFF287F78),
                 background = Color(0xFFF4F2F8), surface = Color(0xFFFFFEFF),
@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it }, themePrefs)
+                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it; themePrefs.edit().putBoolean("setting_dark_theme", it).apply() }, themePrefs)
                 }
             }
         }
@@ -215,8 +215,8 @@ private fun MemoVaultApp(
 ) {
     var currentFolder by remember { mutableStateOf(root) }
     var selectedDocument by remember { mutableStateOf<OpenDocument?>(null) }
-    var gridMode by remember { mutableStateOf(true) }
-    var gridColumns by remember { mutableStateOf(3) }
+    var gridMode by remember { mutableStateOf(themePrefs.getBoolean("setting_grid_mode", true)) }
+    var gridColumns by remember { mutableStateOf(themePrefs.getInt("setting_grid_columns", 3).coerceIn(2, 4)) }
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
     var newName by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
@@ -233,13 +233,13 @@ private fun MemoVaultApp(
     var pendingExport by remember { mutableStateOf<File?>(null) }
     var showExportOptions by remember { mutableStateOf(false) }
     var showEncodingMenu by remember { mutableStateOf(false) }
-    var showLineNumbers by remember { mutableStateOf(false) }
+    var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var exportMoveAfterSave by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
     var findCaseSensitive by remember { mutableStateOf(false) }
-    var fontSize by remember { mutableStateOf(18) }
-    var fontFamily by remember { mutableStateOf("Sans") }
+    var fontSize by remember { mutableStateOf(themePrefs.getInt("setting_font_size", 18).coerceIn(10, 20)) }
+    var fontFamily by remember { mutableStateOf(themePrefs.getString("setting_font_family", "Sans") ?: "Sans") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isEditing by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(selectedDocument) {
@@ -250,14 +250,25 @@ private fun MemoVaultApp(
     val selectedFiles = remember { mutableStateListOf<File>() }
     val clipboardFiles = remember { mutableStateListOf<File>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableStateOf(SortMode.NAME) }
-    var sortDescending by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(runCatching { SortMode.valueOf(themePrefs.getString("setting_sort_mode", "NAME") ?: "NAME") }.getOrDefault(SortMode.NAME)) }
+    var sortDescending by remember { mutableStateOf(themePrefs.getBoolean("setting_sort_descending", false)) }
     var showSortMenu by remember { mutableStateOf(false) }
     var internalQuery by remember { mutableStateOf("") }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var showPasteConflictDialog by remember { mutableStateOf(false) }
     val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(gridMode, gridColumns, showLineNumbers, fontSize, fontFamily, sortMode, sortDescending) {
+        themePrefs.edit()
+            .putBoolean("setting_grid_mode", gridMode)
+            .putInt("setting_grid_columns", gridColumns)
+            .putBoolean("setting_line_numbers", showLineNumbers)
+            .putInt("setting_font_size", fontSize)
+            .putString("setting_font_family", fontFamily)
+            .putString("setting_sort_mode", sortMode.name)
+            .putBoolean("setting_sort_descending", sortDescending)
+            .apply()
+    }
     val savedThemes = remember { mutableStateListOf<String>().apply { addAll(themePrefs.getString("_saved_theme_list", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
     val externalAccessPrefs = remember { context.getSharedPreferences("external_access", android.content.Context.MODE_PRIVATE) }
     var externalRoot by remember { mutableStateOf(externalAccessPrefs.getString("tree_uri", null)?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }) }
@@ -672,6 +683,10 @@ private fun MemoVaultApp(
                                         })
                                         setWordwrap(true)
                                         setLineNumberEnabled(showLineNumbers)
+                                        setTypefaceLineNumber(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
+                                        setLineNumberMarginLeft(2f * resources.displayMetrics.density)
+                                        setDividerMargin(2f * resources.displayMetrics.density, 2f * resources.displayMetrics.density)
+                                        setDividerWidth(0.5f * resources.displayMetrics.density)
                                         setScrollBarEnabled(true)
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -728,6 +743,10 @@ private fun MemoVaultApp(
                                         })
                                     }
                                     if (previous?.lineNumbers != showLineNumbers) editor.setLineNumberEnabled(showLineNumbers)
+                                    editor.setTypefaceLineNumber(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
+                                    editor.setLineNumberMarginLeft(2f * editor.resources.displayMetrics.density)
+                                    editor.setDividerMargin(2f * editor.resources.displayMetrics.density, 2f * editor.resources.displayMetrics.density)
+                                    editor.setDividerWidth(0.5f * editor.resources.displayMetrics.density)
                                     if (previous?.colorScheme !== soraColorScheme) editor.setColorScheme(soraColorScheme)
                                     editor.tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                 },

@@ -209,6 +209,8 @@ private fun MemoVaultApp(
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
     var pendingExport by remember { mutableStateOf<File?>(null) }
+    var showExportOptions by remember { mutableStateOf(false) }
+    var exportMoveAfterSave by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
     var findCaseSensitive by remember { mutableStateOf(false) }
@@ -254,8 +256,16 @@ private fun MemoVaultApp(
         if (uri != null && source != null) runCatching {
             context.contentResolver.openOutputStream(uri)?.use { output -> source.inputStream().use { input -> input.copyTo(output) } } ?: error("Không mở được tệp đích")
             statusMessage = "Đã xuất ${source.name}"
+            if (exportMoveAfterSave) {
+                val opened = tabs.firstOrNull { it.file.absolutePath == source.absolutePath }
+                if (source.delete()) {
+                    if (opened != null) { tabs.remove(opened); if (selectedDocument == opened) selectedDocument = null }
+                    statusMessage = "Đã chuyển tệp ra vị trí mới"
+                } else statusMessage = "Đã xuất bản sao nhưng không xóa được tệp gốc"
+            }
         }.onFailure { statusMessage = "Xuất tệp thất bại" }
         pendingExport = null
+        exportMoveAfterSave = false
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val doc = selectedDocument
@@ -419,7 +429,7 @@ private fun MemoVaultApp(
                             IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
                             IconButton(onClick = { createMode = CreateMode.FILE }) { Icon(Icons.Default.Add, contentDescription = "Tạo tệp") }
                         } else {
-                            IconButton(onClick = { selectedDocument?.let { pendingExport = it.file; exportPicker.launch(it.title) } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Xuất tệp ra bộ nhớ thiết bị") }
+                            IconButton(onClick = { showExportOptions = true }) { Icon(Icons.Default.FolderOpen, contentDescription = "Xuất tệp ra bộ nhớ thiết bị") }
                         }
                     }
                 )
@@ -741,6 +751,32 @@ private fun MemoVaultApp(
                 }
             }
         }
+    }
+
+    if (showExportOptions && selectedDocument != null) {
+        val exportDoc = selectedDocument!!
+        AlertDialog(
+            onDismissRequest = { showExportOptions = false },
+            title = { Text("Xuất ${exportDoc.title}") },
+            text = { Text(if (exportDoc.savedState.value) "Chọn cách đưa tệp ra vị trí khác trên thiết bị." else "Tệp đang có thay đổi chưa lưu. Hãy lưu trước khi xuất để tránh xuất nhầm nội dung cũ.") },
+            confirmButton = {
+                Column {
+                    TextButton(enabled = exportDoc.savedState.value, onClick = {
+                        pendingExport = exportDoc.file
+                        exportMoveAfterSave = false
+                        showExportOptions = false
+                        exportPicker.launch(exportDoc.title)
+                    }) { Text("Xuất một bản sao") }
+                    TextButton(enabled = exportDoc.savedState.value && !exportDoc.isExternal, onClick = {
+                        pendingExport = exportDoc.file
+                        exportMoveAfterSave = true
+                        showExportOptions = false
+                        exportPicker.launch(exportDoc.title)
+                    }) { Text("Di chuyển ra ngoài") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showExportOptions = false }) { Text("Đóng") } }
+        )
     }
 
     if (showPasteConflictDialog) {

@@ -1,6 +1,7 @@
 package com.memovault.app
 
 import android.os.Bundle
+import android.app.Activity
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,6 +21,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.text.Content
@@ -189,6 +193,29 @@ private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME, DELETE }
 private enum class SortMode { NAME, MODIFIED, SIZE }
 
+private fun themeStatusBarColor(theme: String, fallback: Color): Color {
+    val parts = theme.split("|")
+    return when (parts.firstOrNull()) {
+        "Paper" -> Color(0xFFFFF8E9)
+        "Mint" -> Color(0xFFECF8F2)
+        "Lavender" -> Color(0xFFF2EEFC)
+        "Night" -> Color(0xFF1D2029)
+        "Ocean" -> Color(0xFFEAF4FA)
+        "Rose" -> Color(0xFFFFF0F2)
+        "Sage" -> Color(0xFFEEF4EC)
+        "Mocha" -> Color(0xFFF4EDE4)
+        "Midnight" -> Color(0xFF171F32)
+        "Emerald" -> Color(0xFFE9F4EF)
+        "Photo" -> {
+            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(fallback)
+            val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
+            val luminance = 0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue
+            (if (luminance > 0.55f) Color.White else Color.Black).copy(alpha = dim).compositeOver(base)
+        }
+        else -> fallback
+    }
+}
+
 private fun themeAccent(theme: String): Color {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Photo") {
@@ -262,6 +289,17 @@ private fun MemoVaultApp(
     var showPasteConflictDialog by remember { mutableStateOf(false) }
     val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
+    val statusBarColor = selectedDocument?.let {
+        themeStatusBarColor(it.editorTheme.value, MaterialTheme.colorScheme.background)
+    } ?: MaterialTheme.colorScheme.surface
+    SideEffect {
+        val window = (context as? Activity)?.window
+        if (window != null) {
+            window.statusBarColor = statusBarColor.toArgb()
+            val luminance = 0.2126f * statusBarColor.red + 0.7152f * statusBarColor.green + 0.0722f * statusBarColor.blue
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = luminance > 0.5f
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(gridMode, gridColumns, showLineNumbers, fontSize, fontFamily, sortMode, sortDescending) {
         themePrefs.edit()
             .putBoolean("setting_grid_mode", gridMode)
@@ -510,10 +548,17 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         tabs.forEach { tab ->
+                            val isActiveTab = selectedDocument == tab
+                            val tabAccent = themeAccent(tab.editorTheme.value)
                             Surface(
                                 shape = RoundedCornerShape(13.dp),
-                                color = if (selectedDocument == tab) themeAccent(tab.editorTheme.value).copy(alpha = 0.18f)
-                                else MaterialTheme.colorScheme.surfaceVariant
+                                color = if (isActiveTab) tabAccent.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    width = if (isActiveTab) 1.2.dp else 0.8.dp,
+                                    color = if (isActiveTab) tabAccent.copy(alpha = 0.9f)
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
+                                )
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

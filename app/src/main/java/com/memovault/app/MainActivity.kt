@@ -30,6 +30,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.toArgb
+import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.text.Content
+import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.event.PublishSearchResultEvent
+import io.github.rosemoe.sora.event.SelectionChangeEvent
+import io.github.rosemoe.sora.widget.EditorSearcher
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import androidx.documentfile.provider.DocumentFile
 import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
@@ -162,8 +172,28 @@ private data class OpenDocument(
     val redoStack: MutableList<String> = mutableStateListOf(),
     var encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false,
-    val cursorPosition: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)
+    val cursorPosition: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
+    var editorContent: Content? = null,
+    var editor: CodeEditor? = null,
+    val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
+    val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
+    var pendingSearchJump: Boolean = false,
+    var pendingReplaceText: String? = null
 )
+
+private fun memoVaultEditorColorScheme(background: Color, foreground: Color, accent: Color): EditorColorScheme {
+    return EditorColorScheme().apply {
+        setColor(EditorColorScheme.WHOLE_BACKGROUND, android.graphics.Color.TRANSPARENT)
+        setColor(EditorColorScheme.TEXT_NORMAL, foreground.toArgb())
+        setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, android.graphics.Color.TRANSPARENT)
+        setColor(EditorColorScheme.LINE_NUMBER, foreground.copy(alpha = 0.55f).toArgb())
+        setColor(EditorColorScheme.LINE_NUMBER_CURRENT, accent.toArgb())
+        setColor(EditorColorScheme.CURRENT_LINE, accent.copy(alpha = 0.07f).toArgb())
+        setColor(EditorColorScheme.MATCHED_TEXT_BACKGROUND, android.graphics.Color.argb(58, 235, 35, 55))
+        setColor(EditorColorScheme.MATCHED_TEXT_BORDER, android.graphics.Color.rgb(220, 30, 50))
+        setColor(EditorColorScheme.SELECTED_TEXT_BACKGROUND, accent.copy(alpha = 0.28f).toArgb())
+    }
+}
 
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME, MOVE, DELETE }
@@ -234,19 +264,6 @@ private fun MemoVaultApp(
     var showPasteConflictDialog by remember { mutableStateOf(false) }
     val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
-    val activeSearchPositions = remember(selectedDocument?.textState?.value, findQuery, findCaseSensitive, searchActive) {
-        val source = selectedDocument?.textState?.value.orEmpty()
-        if (!searchActive || findQuery.isBlank()) emptyList() else {
-            val flags = if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
-            Regex(Regex.escape(findQuery), flags).findAll(source).map { it.range.first }.toList()
-        }
-    }
-    fun goToSearchResult(index: Int) {
-        val doc = selectedDocument ?: return
-        if (activeSearchPositions.isEmpty()) return
-        searchResultIndex = ((index % activeSearchPositions.size) + activeSearchPositions.size) % activeSearchPositions.size
-        doc.cursorPosition.value = activeSearchPositions[searchResultIndex].coerceIn(0, doc.textState.value.length)
-    }
     val savedThemes = remember { mutableStateListOf<String>().apply { addAll(themePrefs.getString("_saved_theme_list", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
     val externalAccessPrefs = remember { context.getSharedPreferences("external_access", android.content.Context.MODE_PRIVATE) }
     var externalRoot by remember { mutableStateOf(externalAccessPrefs.getString("tree_uri", null)?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }) }

@@ -455,6 +455,26 @@ private fun MemoVaultApp(
         "Red" -> Color(0xFFC44F58)
         "Pink" -> Color(0xFFC85D91)
         "Yellow" -> Color(0xFFD0B45D)
+        "PaleGold" -> Color(0xFFE0C77A)
+        "Amber" -> Color(0xFFC58A42)
+        "Coral" -> Color(0xFFD77B70)
+        "Sky" -> Color(0xFF77A9D2)
+        "Mint" -> Color(0xFF83BDA5)
+        "Olive" -> Color(0xFF8C9A62)
+        "Wine" -> Color(0xFF96566A)
+        "Indigo" -> Color(0xFF626CA8)
+        "Steel" -> Color(0xFF8294A3)
+        "Charcoal" -> Color(0xFF51575D)
+        "SoftRose" -> Color(0xFFD89BAA)
+        "IceBlue" -> Color(0xFFA7C8D9)
+        "Lilac" -> Color(0xFFB5A3D4)
+        "Forest" -> Color(0xFF557B63)
+        "Sand" -> Color(0xFFC7AE8A)
+        "Copper" -> Color(0xFFB77A58)
+        "OceanDeep" -> Color(0xFF386D85)
+        "Mauve" -> Color(0xFFA17E9B)
+        "Silver" -> Color(0xFF9AA3AA)
+        "Citrus" -> Color(0xFFB7B65A)
         "Navy" -> Color(0xFF405A85)
         "Graphite" -> Color(0xFF53616D)
         else -> Color(0xFF8067B7)
@@ -1410,11 +1430,11 @@ private fun MemoVaultApp(
                         IconButton(onClick = { selectedFiles.clear() }) { Icon(Icons.Default.Close, "Bỏ chọn tất cả") }
                         IconButton(onClick = {
                             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }
+                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }
                         }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
                         IconButton(onClick = {
                             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }
+                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }
                         }) { Icon(Icons.Default.ContentCut, "Cắt") }
                         IconButton(onClick = { showBulkDeleteConfirm = true }) { Icon(Icons.Default.Delete, "Xóa") }
                         if (selectedFiles.size == 1) IconButton(onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear() }) { Icon(Icons.Default.Edit, "Đổi tên") }
@@ -1425,6 +1445,7 @@ private fun MemoVaultApp(
                     Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
                         DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                            DropdownMenuItem(text = { Text("Dán ${clipboardFiles.size} mục đã ${if (clipboardIsCut) "cắt" else "sao chép"}") }, enabled = clipboardFiles.isNotEmpty(), onClick = { showSortMenu = false; pasteClipboard() })
                             DropdownMenuItem(text = { Text("Dán từ Bộ nhớ thiết bị (${clipboardExternalFiles.size})") }, enabled = clipboardExternalFiles.isNotEmpty(), onClick = { showSortMenu = false; pasteClipboard() })
                             DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
@@ -1740,7 +1761,7 @@ private fun MemoVaultApp(
                     Text("Chỉ áp dụng cho màn hình chờ, quản lý memo và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().height(132.dp),
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {

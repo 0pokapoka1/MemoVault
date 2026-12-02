@@ -115,6 +115,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -237,6 +238,27 @@ private fun themeAccent(theme: String): Color {
     }
 }
 
+private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> {
+    val parts = theme.split("|")
+    if (parts.firstOrNull() == "Photo") {
+        val accent = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF51458E))
+        val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
+        return accent to background
+    }
+    val base = themeAccent(theme)
+    return base.copy(alpha = 0.78f).compositeOver(Color.Black) to base.copy(alpha = 0.14f).compositeOver(Color.White)
+}
+private fun documentThemeKey(doc: OpenDocument): String =
+    if (doc.isExternal && doc.externalUri != null) "external_theme:${doc.externalUri}" else doc.file.absolutePath
+private fun formatFileSize(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = -1
+    do { value /= 1024.0; unit++ } while (value >= 1024.0 && unit < units.lastIndex)
+    return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unit])
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun MemoVaultApp(
@@ -250,6 +272,12 @@ private fun MemoVaultApp(
     var gridMode by remember { mutableStateOf(themePrefs.getBoolean("setting_grid_mode", true)) }
     var gridColumns by remember { mutableStateOf(themePrefs.getInt("setting_grid_columns", 3).coerceIn(2, 4)) }
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
+    var autoEditPath by remember { mutableStateOf<String?>(null) }
+    var infoFile by remember { mutableStateOf<File?>(null) }
+    var infoExternal by remember { mutableStateOf<DocumentFile?>(null) }
+    var showThemeManager by remember { mutableStateOf(false) }
+    var showThemeNameDialog by remember { mutableStateOf(false) }
+    var themeNameInput by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
@@ -279,7 +307,8 @@ private fun MemoVaultApp(
     }
     var isEditing by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(selectedDocument) {
-        isEditing = false
+        isEditing = selectedDocument?.file?.absolutePath == autoEditPath
+        if (isEditing) autoEditPath = null
         searchActive = false
         searchResultIndex = 0
     }
@@ -294,6 +323,8 @@ private fun MemoVaultApp(
     var showPasteConflictDialog by remember { mutableStateOf(false) }
     val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
     val statusBarColor = selectedDocument?.let {
         themeStatusBarColor(it.editorTheme.value, MaterialTheme.colorScheme.background)
     } ?: MaterialTheme.colorScheme.surface
@@ -350,8 +381,20 @@ private fun MemoVaultApp(
                 }
                 val avg = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
                 val hex = String.format("#%06X", 0xFFFFFF and avg)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|1.2|0|0|0.18"
-                themePrefs.edit().putString(doc.file.absolutePath, doc.editorTheme.value).apply()
+                val dark = android.graphics.Color.rgb(
+                    (android.graphics.Color.red(avg) * 0.66f).toInt(),
+                    (android.graphics.Color.green(avg) * 0.66f).toInt(),
+                    (android.graphics.Color.blue(avg) * 0.66f).toInt()
+                )
+                val pale = android.graphics.Color.rgb(
+                    (255 - (255 - android.graphics.Color.red(avg)) * 0.13f).toInt(),
+                    (255 - (255 - android.graphics.Color.green(avg)) * 0.13f).toInt(),
+                    (255 - (255 - android.graphics.Color.blue(avg)) * 0.13f).toInt()
+                )
+                val darkHex = String.format("#%06X", 0xFFFFFF and dark)
+                val paleHex = String.format("#%06X", 0xFFFFFF and pale)
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|1.2|0|0|0.18|$darkHex|$paleHex"
+                themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
     }
@@ -384,29 +427,45 @@ private fun MemoVaultApp(
     }
 
     fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null) {
-        runCatching {
-            val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: byteArrayOf()
-            val decoded = decodeTextBytes(bytes)
-            val text = decoded.first
-            val temp = File(context.cacheDir, "external_read_${item.uri.hashCode()}.txt")
-            temp.writeBytes(bytes)
-            val canWrite = grantedWrite ?: item.canWrite()
-            val existing = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
-            selectedDocument = existing ?: OpenDocument(
-                file = temp,
-                title = item.name ?: "Tệp TXT",
-                savedText = mutableStateOf(text),
-                textState = mutableStateOf(text),
-                savedState = mutableStateOf(true),
-                editorTheme = mutableStateOf(themePrefs.getString(temp.absolutePath, "Default") ?: "Default"),
-                encoding = decoded.second,
-                isExternal = true,
-                externalUri = item.uri,
-                externalCanWrite = canWrite
-            ).also { tabs.add(it) }
-            if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
+        val uriKey = item.uri.toString()
+        if (pendingExternalOpen == uriKey) return
+        val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
+        if (alreadyOpen != null) {
+            selectedDocument = alreadyOpen
             isEditing = false
-        }.onFailure { statusMessage = "Không thể đọc tệp này" }
+            return
+        }
+        pendingExternalOpen = uriKey
+        scope.launch {
+            try {
+                val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() }
+                        ?: error("Không đọc được nội dung tệp")
+                    val temp = File(context.cacheDir, "external_read_${item.uri.hashCode()}.txt")
+                    temp.writeBytes(bytes)
+                    Triple(temp, decodeTextBytes(bytes), item.name ?: "Tệp TXT")
+                }
+                val canWrite = grantedWrite ?: item.canWrite()
+                selectedDocument = OpenDocument(
+                    file = loaded.first,
+                    title = loaded.third,
+                    savedText = mutableStateOf(loaded.second.first),
+                    textState = mutableStateOf(loaded.second.first),
+                    savedState = mutableStateOf(true),
+                    editorTheme = mutableStateOf(themePrefs.getString("external_theme:$uriKey", "Default") ?: "Default"),
+                    encoding = loaded.second.second,
+                    isExternal = true,
+                    externalUri = item.uri,
+                    externalCanWrite = canWrite
+                ).also { tabs.add(it) }
+                if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
+                isEditing = false
+            } catch (error: Throwable) {
+                statusMessage = error.message ?: "Không thể đọc tệp này"
+            } finally {
+                pendingExternalOpen = null
+            }
+        }
     }
 
     androidx.compose.runtime.LaunchedEffect(incomingUri) {
@@ -443,20 +502,19 @@ private fun MemoVaultApp(
         } else statusMessage = "Đã hủy chọn tệp"
     }
 
-    fun saveDocument(doc: OpenDocument, text: String) {
-        val uri = doc.externalUri
-        if (uri != null) {
-            val output = context.contentResolver.openOutputStream(uri, "wt")
-                ?: error("Không được cấp quyền ghi vào file bên ngoài")
-            output.use {
-                it.write(doc.encoding.bom)
-                it.write(text.toByteArray(doc.encoding.charset))
-                it.flush()
-            }
-            // Keep the cached shadow file current for editor state and Save As operations.
-            saveTextSafely(doc.file, text, doc.encoding)
-        } else {
-            saveTextSafely(doc.file, text, doc.encoding)
+    suspend fun saveDocument(doc: OpenDocument, text: String) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val uri = doc.externalUri
+            if (uri != null) {
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: error("Không được cấp quyền ghi vào file bên ngoài")
+                output.use {
+                    it.write(doc.encoding.bom)
+                    it.write(text.toByteArray(doc.encoding.charset))
+                    it.flush()
+                }
+                saveTextSafely(doc.file, text, doc.encoding)
+            } else saveTextSafely(doc.file, text, doc.encoding)
         }
         doc.textState.value = text
         doc.savedText.value = text
@@ -553,6 +611,7 @@ private fun MemoVaultApp(
             if (createMode == CreateMode.FILE) {
                 target.parentFile?.mkdirs()
                 target.createNewFile()
+                autoEditPath = target.absolutePath
                 openFile(target)
             } else {
                 target.mkdirs()
@@ -586,7 +645,7 @@ private fun MemoVaultApp(
                     modifier = Modifier.padding(end = 14.dp, bottom = 18.dp),
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) { Icon(Icons.Default.Add, contentDescription = "Tạo tệp TXT") }
+                ) { Text("📝", fontSize = 21.sp) }
             }
         },
         topBar = {
@@ -1055,7 +1114,7 @@ private fun MemoVaultApp(
     if (createMode != null) {
         AlertDialog(
             onDismissRequest = { createMode = null; newName = "" },
-            title = { Text(if (createMode == CreateMode.FILE) "Tạo tệp TXT" else "Tạo thư mục") },
+            title = { Text(if (createMode == CreateMode.FILE) "📝 Tạo memo" else "Tạo thư mục") },
             text = {
                 OutlinedTextField(
                     value = newName,

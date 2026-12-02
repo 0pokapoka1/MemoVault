@@ -514,29 +514,41 @@ private fun MemoVaultApp(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        IconButton(enabled = activeDoc.undoStack.isNotEmpty() && isEditing, onClick = {
-                            if (activeDoc.undoStack.isNotEmpty()) {
-                                activeDoc.redoStack.add(activeDoc.textState.value)
-                                activeDoc.textState.value = activeDoc.undoStack.removeAt(activeDoc.undoStack.lastIndex)
-                                activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
+                        activeDoc.editorRevision.value
+                        IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
+                            activeDoc.editor?.undo()
+                            activeDoc.editor?.text?.toString()?.let {
+                                activeDoc.textState.value = it
+                                activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
-                        IconButton(enabled = activeDoc.redoStack.isNotEmpty() && isEditing, onClick = {
-                            if (activeDoc.redoStack.isNotEmpty()) {
-                                activeDoc.undoStack.add(activeDoc.textState.value)
-                                activeDoc.textState.value = activeDoc.redoStack.removeAt(activeDoc.redoStack.lastIndex)
-                                activeDoc.savedState.value = activeDoc.textState.value == activeDoc.savedText.value
+                        IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
+                            activeDoc.editor?.redo()
+                            activeDoc.editor?.text?.toString()?.let {
+                                activeDoc.textState.value = it
+                                activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
                         }) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
                         if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }) {
                             Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value))
                         }
                         IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
-                        if (searchActive && activeSearchPositions.isNotEmpty()) {
-                            IconButton(onClick = { goToSearchResult(searchResultIndex - 1) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước") }
-                            Text("${searchResultIndex + 1}/${activeSearchPositions.size}", style = MaterialTheme.typography.labelSmall)
-                            IconButton(onClick = { goToSearchResult(searchResultIndex + 1) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp") }
-                            IconButton(onClick = { searchActive = false; searchResultIndex = 0 }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
+                        if (searchActive && activeDoc.searchResultCount.value > 0) {
+                            IconButton(onClick = {
+                                activeDoc.editor?.searcher?.gotoPrevious()
+                                searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
+                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước") }
+                            Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall)
+                            IconButton(onClick = {
+                                activeDoc.editor?.searcher?.gotoNext()
+                                searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
+                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp") }
+                            IconButton(onClick = {
+                                activeDoc.editor?.searcher?.stopSearch()
+                                activeDoc.searchResultCount.value = 0
+                                searchActive = false
+                                searchResultIndex = 0
+                            }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
@@ -549,8 +561,10 @@ private fun MemoVaultApp(
                         )
                         IconButton(enabled = !activeDoc.isExternal && !activeDoc.savedState.value, onClick = {
                             runCatching {
-                                saveTextSafely(activeDoc.file, activeDoc.textState.value, activeDoc.encoding)
-                                activeDoc.savedText.value = activeDoc.textState.value
+                                val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
+                                saveTextSafely(activeDoc.file, currentText, activeDoc.encoding)
+                                activeDoc.textState.value = currentText
+                                activeDoc.savedText.value = currentText
                                 activeDoc.savedState.value = true
                             }.onFailure { statusMessage = "Lưu tệp thất bại" }
                         }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }

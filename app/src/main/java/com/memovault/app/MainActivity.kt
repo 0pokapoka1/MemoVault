@@ -631,6 +631,7 @@ private fun MemoVaultApp(
                         textStyle = androidx.compose.ui.text.TextStyle(
                             color = editorColors.second,
                             fontSize = fontSize.sp,
+                            lineHeight = (fontSize * 1.35f).sp,
                             fontFamily = when (fontFamily) {
                                 "Serif" -> FontFamily.Serif
                                 "Monospace" -> FontFamily.Monospace

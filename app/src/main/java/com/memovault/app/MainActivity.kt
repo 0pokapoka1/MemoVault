@@ -684,10 +684,12 @@ private fun MemoVaultApp(
                                                             doc.editorRevision.value++
                                                         })
                                                     }
-                                                } else if (doc.pendingSearchJump && count > 0) {
-                                                    searcher.gotoNext()
+                                                } else if (doc.pendingSearchJump) {
+                                                    if (count > 0) {
+                                                        searcher.gotoNext()
+                                                        searchResultIndex = 1
+                                                    }
                                                     doc.pendingSearchJump = false
-                                                    searchResultIndex = 1
                                                 }
                                             }
                                         }
@@ -717,6 +719,7 @@ private fun MemoVaultApp(
                                     editor.tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                 },
                                 onRelease = { editor ->
+                                    runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
                                     doc.scrollY = editor.scrollY
                                     doc.editorContent = content

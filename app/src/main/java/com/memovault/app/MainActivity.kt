@@ -175,6 +175,7 @@ private data class OpenDocument(
     val cursorPosition: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var editorContent: Content? = null,
     var editor: CodeEditor? = null,
+    var scrollY: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false,
@@ -661,6 +662,7 @@ private fun MemoVaultApp(
                                         setScrollBarEnabled(true)
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        post { if (doc.scrollY > 0) scrollTo(0, doc.scrollY) }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
@@ -714,6 +716,7 @@ private fun MemoVaultApp(
                                 },
                                 onRelease = { editor ->
                                     val content = editor.text
+                                    doc.scrollY = editor.scrollY
                                     doc.editorContent = content
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null

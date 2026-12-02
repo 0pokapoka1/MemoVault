@@ -1178,8 +1178,29 @@ private fun MemoVaultApp(
                     "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background
-                        val lum = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
-                        Color(0xFFE8E8E8) to if (lum > 0.45f) Color(0xFF242424) else Color(0xFFF7F8FC)
+                        val base = Color(0xFFE8E8E8)
+                        val imageAlpha = photoOpacity.coerceIn(0f, 1f)
+                        val composed = Color(
+                            red = c.red * imageAlpha + base.red * (1f - imageAlpha),
+                            green = c.green * imageAlpha + base.green * (1f - imageAlpha),
+                            blue = c.blue * imageAlpha + base.blue * (1f - imageAlpha)
+                        )
+                        val brightnessOverlay = photoBrightness.coerceIn(-0.90f, 0.90f)
+                        val adjusted = if (brightnessOverlay < 0f) {
+                            Color(
+                                red = composed.red * (1f + brightnessOverlay),
+                                green = composed.green * (1f + brightnessOverlay),
+                                blue = composed.blue * (1f + brightnessOverlay)
+                            )
+                        } else {
+                            Color(
+                                red = composed.red + (1f - composed.red) * brightnessOverlay,
+                                green = composed.green + (1f - composed.green) * brightnessOverlay,
+                                blue = composed.blue + (1f - composed.blue) * brightnessOverlay
+                            )
+                        }
+                        val luminance = 0.2126f * adjusted.red + 0.7152f * adjusted.green + 0.0722f * adjusted.blue
+                        base to if (luminance > 0.48f) Color(0xFF242424) else Color.White
                     }
                     else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
                 }

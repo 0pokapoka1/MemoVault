@@ -759,9 +759,13 @@ private fun MemoVaultApp(
                         IconButton(enabled = (!activeDoc.isExternal || activeDoc.externalCanWrite) && !activeDoc.savedState.value, onClick = {
                             runCatching {
                                 val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
-                                saveDocument(activeDoc, currentText)
-                                statusMessage = "Đã lưu"
-                            }.onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                scope.launch {
+                                runCatching { saveDocument(activeDoc, currentText) }
+                                    .onSuccess { statusMessage = "Đã lưu" }
+                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                            }
+                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
+                        // save handler replaced
                         }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
@@ -1239,7 +1243,7 @@ private fun MemoVaultApp(
                                 onClick = {
                                     activeDoc?.let { document ->
                                         document.editorTheme.value = option.first
-                                        themePrefs.edit().putString(document.file.absolutePath, option.first).apply()
+                                        themePrefs.edit().putString(documentThemeKey(document), option.first).apply()
                                     }
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index, group.size)
@@ -1256,7 +1260,7 @@ private fun MemoVaultApp(
                     var cropDim by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f) }
                     val cropPreview = remember(parts.getOrNull(1)) { parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                     if (cropPreview != null) {
-                        Image(cropPreview, contentDescription = "Xem trước vùng ảnh đã cắt", modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(12.dp)).graphicsLayer {
+                        Image(cropPreview, contentDescription = "Xem trước vùng ảnh đã cắt", modifier = Modifier.width(112.dp).height(196.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).graphicsLayer {
                             scaleX = cropZoom; scaleY = cropZoom
                             translationX = cropX * size.width * 0.35f
                             translationY = cropY * size.height * 0.35f
@@ -1272,33 +1276,77 @@ private fun MemoVaultApp(
                     Text("Làm dịu ảnh: ${(cropDim * 100).toInt()}%")
                     Slider(value = cropDim, onValueChange = { cropDim = it }, valueRange = 0f..0.45f)
                     TextButton(onClick = {
-                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim"
-                        themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply()
+                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim|${parts.getOrNull(7) ?: parts.getOrNull(2)}|${parts.getOrNull(8) ?: "#F0EDF9"}"
+                        themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }
                 }
                 TextButton(onClick = {
-                    activeDoc?.let { doc ->
-                        val entry = "Theme ${savedThemes.size + 1}|${doc.editorTheme.value}"
-                        savedThemes.add(entry)
-                        themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
-                    }
-                }, enabled = activeDoc != null) { Text("Lưu theme để dùng lại") }
-                if (savedThemes.isNotEmpty()) {
-                    Text("Theme của tôi", style = MaterialTheme.typography.titleSmall)
-                    savedThemes.forEach { entry ->
-                        val parts = entry.split("|", limit = 2)
-                        TextButton(onClick = {
-                            activeDoc?.let { doc ->
-                                val value = parts.getOrNull(1) ?: "Default"
-                                doc.editorTheme.value = value
-                                themePrefs.edit().putString(doc.file.absolutePath, value).apply()
-                            }
-                        }, enabled = activeDoc != null) { Text(parts.firstOrNull() ?: "Theme đã lưu") }
-                    }
-                }
+                    themeNameInput = ""
+                    showSettings = false
+                    showThemeNameDialog = true
+                }, enabled = activeDoc != null) { Text("Lưu theme với tên riêng") }
+                TextButton(onClick = {
+                    showSettings = false
+                    showThemeManager = true
+                }) { Text("Quản lý theme đã lưu (${savedThemes.size})") }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
                     style = MaterialTheme.typography.bodySmall)
             } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })
+    }
+    if (showThemeNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeNameDialog = false },
+            title = { Text("Đặt tên theme") },
+            text = {
+                OutlinedTextField(value = themeNameInput, onValueChange = { themeNameInput = it }, singleLine = true, label = { Text("Tên theme") })
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val active = selectedDocument
+                    val name = themeNameInput.trim().replace("|", " ").take(40)
+                    if (active != null && name.isNotBlank()) {
+                        savedThemes.add("$name|${active.editorTheme.value}")
+                        themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
+                        showThemeNameDialog = false
+                        statusMessage = "Đã lưu theme"
+                    }
+                }, enabled = themeNameInput.isNotBlank() && selectedDocument != null) { Text("Lưu") }
+            },
+            dismissButton = { TextButton(onClick = { showThemeNameDialog = false }) { Text("Hủy") } }
+        )
+    }
+    if (showThemeManager) {
+        AlertDialog(
+            onDismissRequest = { showThemeManager = false },
+            title = { Text("Quản lý theme") },
+            text = {
+                if (savedThemes.isEmpty()) Text("Chưa có theme nào được lưu.")
+                else Column(Modifier.verticalScroll(rememberScrollState())) {
+                    savedThemes.forEachIndexed { index, entry ->
+                        val parts = entry.split("|", limit = 2)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    selectedDocument?.let { doc ->
+                                        val value = parts.getOrNull(1) ?: "Default"
+                                        doc.editorTheme.value = value
+                                        themePrefs.edit().putString(documentThemeKey(doc), value).apply()
+                                        statusMessage = "Đã áp dụng theme ${parts.firstOrNull().orEmpty()}"
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = selectedDocument != null
+                            ) { Text(parts.firstOrNull() ?: "Theme đã lưu", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            IconButton(onClick = {
+                                savedThemes.removeAt(index)
+                                themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
+                            }) { Icon(Icons.Default.Delete, contentDescription = "Xóa theme") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { showThemeManager = false }) { Text("Hoàn tất") } }
+        )
     }
     if (showUnsavedDialog) {
         val closingDoc = documentToClose
@@ -1312,21 +1360,21 @@ private fun MemoVaultApp(
             confirmButton = {
                 Button(onClick = {
                     val doc = closingDoc
-                    val saved = doc?.let {
-                        runCatching {
-                            val currentText = it.editor?.text?.toString() ?: it.textState.value
-                            saveDocument(it, currentText)
-                        }.isSuccess
-                    } ?: false
-                    if (saved && doc != null) {
-                        val index = tabs.indexOf(doc)
-                        tabs.remove(doc)
-                        if (selectedDocument == doc) {
-                            selectedDocument = if (tabs.isEmpty()) null
-                            else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
+                    if (doc != null) {
+                        val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+                        scope.launch {
+                            val saved = runCatching { saveDocument(doc, currentText) }.isSuccess
+                            if (saved) {
+                                val index = tabs.indexOf(doc)
+                                tabs.remove(doc)
+                                if (selectedDocument == doc) {
+                                    selectedDocument = if (tabs.isEmpty()) null
+                                    else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
+                                }
+                                showUnsavedDialog = false
+                                documentToClose = null
+                            } else statusMessage = "Không thể lưu tệp"
                         }
-                        showUnsavedDialog = false
-                        documentToClose = null
                     }
                 }) { Text("Lưu và đóng") }
             },

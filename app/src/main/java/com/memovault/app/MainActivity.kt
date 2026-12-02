@@ -577,7 +577,10 @@ private fun MemoVaultApp(
         tabs.remove(doc)
         if (selectedDocument == doc) {
             selectedDocument = if (tabs.isEmpty()) null else tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
-            if (selectedDocument == null) showExternal = doc.isExternal
+            val active = selectedDocument
+            showExternal = active?.isExternal ?: doc.isExternal
+            if (active?.isExternal == true && active.returnExternalFolder != null) externalFolder = active.returnExternalFolder
+            else if (active == null && doc.isExternal && doc.returnExternalFolder != null) externalFolder = doc.returnExternalFolder
         }
     }
 
@@ -1683,14 +1686,14 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, onClick: () -> U
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = item.isFile
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
         shape = RoundedCornerShape(13.dp),
         border = if (isMemo) BorderStroke(1.dp, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (isMemo) colors.second else MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onMore)
-                .padding(start = 7.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 7.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isMemo) Text("📝", fontSize = 17.sp)

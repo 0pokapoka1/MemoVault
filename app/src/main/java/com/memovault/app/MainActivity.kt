@@ -351,6 +351,7 @@ private fun ThemeSwatch(theme: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun MemoVaultApp(
     root: File, darkTheme: Boolean, onThemeChange: (Boolean) -> Unit,

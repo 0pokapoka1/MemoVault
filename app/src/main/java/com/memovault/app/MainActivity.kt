@@ -350,7 +350,9 @@ private fun MemoVaultApp(
     var actionFile by remember { mutableStateOf<File?>(null) }
     var fileAction by remember { mutableStateOf<FileAction?>(null) }
     var actionInput by remember { mutableStateOf("") }
-    var showSettings by remember { mutableStateOf(false) }
+    var showEditorSettings by remember { mutableStateOf(false) }
+    var showAppSettings by remember { mutableStateOf(false) }
+    var appTheme by remember { mutableStateOf(themePrefs.getString("setting_app_theme", "Lavender") ?: "Lavender") }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
@@ -389,21 +391,37 @@ private fun MemoVaultApp(
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
-    val statusBarColor = if (darkTheme) MaterialTheme.colorScheme.surface else selectedDocument?.let {
-        themeStatusBarColor(it.editorTheme.value, MaterialTheme.colorScheme.background)
-    } ?: MaterialTheme.colorScheme.surface
+    val appBarColor = if (darkTheme) Color(0xFF20262B) else when (appTheme) {
+        "Ocean" -> Color(0xFFE8F2F8)
+        "Sage" -> Color(0xFFEDF3EB)
+        "Sunset" -> Color(0xFFFFF0E7)
+        else -> Color(0xFFF0ECF8)
+    }
+    val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else when (appTheme) {
+        "Ocean" -> Color(0xFFF3F7FA)
+        "Sage" -> Color(0xFFF4F7F2)
+        "Sunset" -> Color(0xFFFFF7F2)
+        else -> Color(0xFFF7F5FA)
+    }
+    val statusBarColor = if (selectedDocument != null) {
+        if (darkTheme) MaterialTheme.colorScheme.surface else themeStatusBarColor(selectedDocument!!.editorTheme.value, MaterialTheme.colorScheme.background)
+    } else appBarColor
     SideEffect {
         val window = (context as? Activity)?.window
         if (window != null) {
             window.statusBarColor = statusBarColor.toArgb()
+            window.navigationBarColor = appBarColor.toArgb()
             val luminance = 0.2126f * statusBarColor.red + 0.7152f * statusBarColor.green + 0.0722f * statusBarColor.blue
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = luminance > 0.5f
+            val navLuminance = 0.2126f * appBarColor.red + 0.7152f * appBarColor.green + 0.0722f * appBarColor.blue
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = navLuminance > 0.5f
         }
     }
-    androidx.compose.runtime.LaunchedEffect(gridMode, gridColumns, showLineNumbers, fontSize, fontFamily, sortMode, sortDescending) {
+    androidx.compose.runtime.LaunchedEffect(gridMode, gridColumns, appTheme, showLineNumbers, fontSize, fontFamily, sortMode, sortDescending) {
         themePrefs.edit()
             .putBoolean("setting_grid_mode", gridMode)
             .putInt("setting_grid_columns", gridColumns)
+            .putString("setting_app_theme", appTheme)
             .putBoolean("setting_line_numbers", showLineNumbers)
             .putInt("setting_font_size", fontSize)
             .putString("setting_font_family", fontFamily)
@@ -689,6 +707,7 @@ private fun MemoVaultApp(
     }
 
     Scaffold(
+        containerColor = appSurfaceColor,
         floatingActionButton = {
             if (selectedDocument == null && !showExternal) {
                 FloatingActionButton(
@@ -713,9 +732,9 @@ private fun MemoVaultApp(
                                 )
                             }
                         },
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = if (darkTheme) MaterialTheme.colorScheme.surface else Color(0xFFF1EDF8)),
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = appBarColor),
                         actions = {
-                            IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
+                            IconButton(onClick = { showAppSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt chung") }
                             IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị") }
                             IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
                         }
@@ -807,7 +826,7 @@ private fun MemoVaultApp(
                                 searchResultIndex = 0
                             }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
                         }
-                        IconButton(onClick = { showSettings = true }, modifier = Modifier.size(38.dp)) {
+                        IconButton(onClick = { showEditorSettings = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
                         }
                         Spacer(Modifier.weight(1f))
@@ -841,7 +860,7 @@ private fun MemoVaultApp(
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().background(appSurfaceColor).padding(padding)) {
             val doc = selectedDocument
             if (doc != null) {
                 val themeId = doc.editorTheme.value.substringBefore("|")
@@ -1016,7 +1035,7 @@ private fun MemoVaultApp(
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = if (darkTheme) MaterialTheme.colorScheme.surface else Color(0xFFF2EEF8),
+                    color = appBarColor,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1125,7 +1144,7 @@ private fun MemoVaultApp(
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = if (darkTheme) MaterialTheme.colorScheme.surface else Color(0xFFF2EEF8),
+                    color = appBarColor,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1433,8 +1452,55 @@ private fun MemoVaultApp(
         }, dismissButton = { TextButton(onClick = { showFindDialog = false }) { Text("Đóng") } })
     }
 
-    if (showSettings) {
-        AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
+
+    if (showAppSettings) {
+        AlertDialog(onDismissRequest = { showAppSettings = false }, title = { Text("Cài đặt MemoVault") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Giao diện sáng/tối", Modifier.weight(1f))
+                        Switch(checked = darkTheme, onCheckedChange = onThemeChange)
+                    }
+                    Text("Số cột hiển thị")
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf(2, 3, 4).forEachIndexed { i, count ->
+                            SegmentedButton(selected = gridColumns == count, onClick = { gridColumns = count }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(count.toString()) }
+                        }
+                    }
+                    Text("App theme")
+                    Text("Chỉ áp dụng cho màn hình chờ, quản lý memo và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf("Lavender", "Ocean", "Sage", "Sunset").forEach { theme ->
+                            val tint = when (theme) {
+                                "Ocean" -> Color(0xFF477D9D)
+                                "Sage" -> Color(0xFF66845F)
+                                "Sunset" -> Color(0xFFB87555)
+                                else -> Color(0xFF8067B7)
+                            }
+                            val pale = when (theme) {
+                                "Ocean" -> Color(0xFFE8F2F8)
+                                "Sage" -> Color(0xFFEDF3EB)
+                                "Sunset" -> Color(0xFFFFF0E7)
+                                else -> Color(0xFFF0ECF8)
+                            }
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(11.dp)).background(if (darkTheme) Color(0xFF303840) else pale)
+                                .clickable { appTheme = theme }
+                                .then(if (appTheme == theme) Modifier.drawBehind {
+                                    drawRoundRect(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()))
+                                } else Modifier), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(tint))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },
+            dismissButton = { TextButton(onClick = { showAppSettings = false }) { Text("Đóng") } }
+        )
+    }
+
+    if (showEditorSettings) {
+        AlertDialog(onDismissRequest = { showEditorSettings = false }, title = { Text("Cài đặt trình soạn thảo") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = onThemeChange) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Hiển thị số dòng", Modifier.weight(1f)); Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }) }
@@ -1511,16 +1577,16 @@ private fun MemoVaultApp(
                 }
                 TextButton(onClick = {
                     themeNameInput = ""
-                    showSettings = false
+                    showEditorSettings = false
                     showThemeNameDialog = true
                 }, enabled = activeDoc != null) { Text("Lưu theme với tên riêng") }
                 TextButton(onClick = {
-                    showSettings = false
+                    showEditorSettings = false
                     showThemeManager = true
                 }) { Text("Quản lý theme đã lưu (${savedThemes.size})") }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
                     style = MaterialTheme.typography.bodySmall)
-            } }, confirmButton = { Button(onClick = { showSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Đóng") } })
+            } }, confirmButton = { Button(onClick = { showEditorSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showEditorSettings = false }) { Text("Đóng") } })
     }
     if (showThemeNameDialog) {
         AlertDialog(

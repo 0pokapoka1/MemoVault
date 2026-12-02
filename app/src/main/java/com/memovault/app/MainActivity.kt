@@ -195,6 +195,14 @@ private fun memoVaultEditorColorScheme(background: Color, foreground: Color, acc
     }
 }
 
+private data class EditorUiConfig(
+    val editable: Boolean,
+    val fontSize: Int,
+    val fontFamily: String,
+    val lineNumbers: Boolean,
+    val colorScheme: EditorColorScheme
+)
+
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME, MOVE, DELETE }
 private enum class SortMode { NAME, MODIFIED, SIZE }
@@ -640,7 +648,8 @@ private fun MemoVaultApp(
                                         setText(doc.editorContent ?: doc.textState.value)
                                         doc.editorContent = text
                                         doc.editor = this
-                                        setEditable(isEditing && !doc.isExternal)
+                                        val editableNow = isEditing && !doc.isExternal
+                                        setEditable(editableNow)
                                         setTextSize(fontSize.toFloat())
                                         setTypefaceText(when (fontFamily) {
                                             "Serif" -> android.graphics.Typeface.SERIF
@@ -652,6 +661,7 @@ private fun MemoVaultApp(
                                         setScrollBarEnabled(true)
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
                                             if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
@@ -687,16 +697,20 @@ private fun MemoVaultApp(
                                 },
                                 update = { editor ->
                                     doc.editor = editor
-                                    editor.setEditable(isEditing && !doc.isExternal)
-                                    editor.setTextSize(fontSize.toFloat())
-                                    editor.setTypefaceText(when (fontFamily) {
-                                        "Serif" -> android.graphics.Typeface.SERIF
-                                        "Monospace" -> android.graphics.Typeface.MONOSPACE
-                                        else -> android.graphics.Typeface.SANS_SERIF
-                                    })
-                                    editor.setLineNumberEnabled(showLineNumbers)
-                                    editor.setScrollBarEnabled(true)
-                                    if (editor.colorScheme !== soraColorScheme) editor.setColorScheme(soraColorScheme)
+                                    val editableNow = isEditing && !doc.isExternal
+                                    val previous = editor.tag as? EditorUiConfig
+                                    if (previous?.editable != editableNow) editor.setEditable(editableNow)
+                                    if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
+                                    if (previous?.fontFamily != fontFamily) {
+                                        editor.setTypefaceText(when (fontFamily) {
+                                            "Serif" -> android.graphics.Typeface.SERIF
+                                            "Monospace" -> android.graphics.Typeface.MONOSPACE
+                                            else -> android.graphics.Typeface.SANS_SERIF
+                                        })
+                                    }
+                                    if (previous?.lineNumbers != showLineNumbers) editor.setLineNumberEnabled(showLineNumbers)
+                                    if (previous?.colorScheme !== soraColorScheme) editor.setColorScheme(soraColorScheme)
+                                    editor.tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                 },
                                 onRelease = { editor ->
                                     val content = editor.text

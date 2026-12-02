@@ -1307,7 +1307,7 @@ private fun MemoVaultApp(
                     if (sortDescending) sorted.reversed() else sorted
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (selectedExternalFiles.isEmpty()) "${externalItems.size} mục" else "${selectedExternalFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${externalItems.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Box {
                         IconButton(onClick = { showActionMenu = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                         DropdownMenu(expanded = showActionMenu, onDismissRequest = { showActionMenu = false }) {
@@ -1446,11 +1446,7 @@ private fun MemoVaultApp(
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (selectedFiles.isNotEmpty()) {
-                        Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    } else {
                         Text("${entries.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     Box {
                         IconButton(onClick = { showActionMenu = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                         DropdownMenu(expanded = showActionMenu, onDismissRequest = { showActionMenu = false }) {
@@ -1475,6 +1471,12 @@ private fun MemoVaultApp(
                     
                 }
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                if (selectedFiles.isNotEmpty() || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(buildString { if (selectedFiles.isNotEmpty()) append("${selectedFiles.size} mục đã chọn"); if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) { if (isNotEmpty()) append(" · "); append("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size + clipboardExternalFiles.size} mục") } }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) TextButton(onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác sao chép/cắt" }) { Text("Hủy") }
+                    }
+                }
                 if (entries.isEmpty()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp),

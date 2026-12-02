@@ -1311,7 +1311,7 @@ private fun MemoVaultApp(
                     Box {
                         IconButton(onClick = { showActionMenu = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                         DropdownMenu(expanded = showActionMenu, onDismissRequest = { showActionMenu = false }) {
-                            DropdownMenuItem(text = { Text(if (selectedExternalFiles.size == externalItems.size && externalItems.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả") }, enabled = externalItems.isNotEmpty(), onClick = { if (selectedExternalFiles.size == externalItems.size) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems) }; showActionMenu = false })
+                            DropdownMenuItem(text = { Text(if (selectedExternalFiles.size == externalItems.count { it.isFile } && externalItems.any { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả") }, enabled = externalItems.any { it.isFile }, onClick = { if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) }; showActionMenu = false })
                             DropdownMenuItem(text = { Text("Sao chép") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = false; selectedExternalFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false })
                             DropdownMenuItem(text = { Text("Cắt") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false })
                             DropdownMenuItem(text = { Text("Dán ${clipboardFiles.size + clipboardExternalFiles.size} mục") }, enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { showActionMenu = false; pasteClipboard() })
@@ -1347,9 +1347,9 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, onClick = {
-                                if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
+                                if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                            }, onLongClick = { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) })
+                            }, onLongClick = { if (item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) } })
                         }
                     }
                 } else {
@@ -1361,7 +1361,7 @@ private fun MemoVaultApp(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                     else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                                }, onLongClick = { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                }, onLongClick = { if (item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))

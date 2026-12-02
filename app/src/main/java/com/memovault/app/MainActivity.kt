@@ -16,6 +16,11 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
@@ -265,7 +270,7 @@ private fun MemoVaultApp(
                 }
                 val avg = android.graphics.Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
                 val hex = String.format("#%06X", 0xFFFFFF and avg)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex"
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|$hex|1.2|0|0|0.18"
                 themePrefs.edit().putString(doc.file.absolutePath, doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
@@ -517,6 +522,10 @@ private fun MemoVaultApp(
                 val photoParts = doc.editorTheme.value.split("|")
                 val photoPath = if (themeId == "Photo") photoParts.getOrNull(1) else null
                 val photoHex = if (themeId == "Photo") photoParts.getOrNull(2) else null
+                val photoScale = photoParts.getOrNull(3)?.toFloatOrNull()?.coerceIn(1f, 2.5f) ?: 1f
+                val photoPanX = photoParts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+                val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+                val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.45f) ?: 0.18f
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
                 val editorColors = when (themeId) {
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
@@ -540,9 +549,13 @@ private fun MemoVaultApp(
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
-                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.55f)
+                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().graphicsLayer {
+                                scaleX = photoScale; scaleY = photoScale
+                                translationX = photoPanX * size.width * 0.35f
+                                translationY = photoPanY * size.height * 0.35f
+                            }, contentScale = ContentScale.Crop, alpha = 0.92f)
                             val light = 0.2126f * editorColors.first.red + 0.7152f * editorColors.first.green + 0.0722f * editorColors.first.blue
-                            Box(Modifier.fillMaxSize().background((if (light > 0.45f) Color.White else Color.Black).copy(alpha = 0.60f)))
+                            Box(Modifier.fillMaxSize().background((if (light > 0.55f) Color.White else Color.Black).copy(alpha = photoDim)))
                         }
                         BasicTextField(
                         value = TextFieldValue(doc.textState.value, selection = TextRange(doc.cursorPosition.value.coerceIn(0, doc.textState.value.length))),
@@ -579,6 +592,17 @@ private fun MemoVaultApp(
                             }
                         )
                     )
+                        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(18.dp).padding(vertical = 48.dp).pointerInput(doc.textState.value.length) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                val ratio = (change.position.y / size.height).coerceIn(0f, 1f)
+                                doc.cursorPosition.value = (ratio * doc.textState.value.length).toInt()
+                            }
+                        }) {
+                            Box(Modifier.align(Alignment.Center).width(3.dp).fillMaxHeight().background(editorColors.second.copy(alpha = 0.20f), RoundedCornerShape(3.dp)))
+                            val thumbRatio = if (doc.textState.value.isEmpty()) 0f else doc.cursorPosition.value.toFloat() / doc.textState.value.length
+                            Box(Modifier.align(Alignment.TopCenter).padding(top = (thumbRatio * 300f).dp).width(5.dp).height(42.dp).background(themeAccent(doc.editorTheme.value), RoundedCornerShape(4.dp)))
+                        }
                         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                             val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
@@ -886,6 +910,26 @@ private fun MemoVaultApp(
                     }
                 }
                 TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
+                    val parts = activeDoc.editorTheme.value.split("|")
+                    var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }
+                    var cropX by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
+                    var cropY by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(5)?.toFloatOrNull() ?: 0f) }
+                    var cropDim by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f) }
+                    Text("Điều chỉnh vùng ảnh nền", style = MaterialTheme.typography.titleSmall)
+                    Text("Thu phóng: ${"%.1f".format(cropZoom)}×")
+                    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..2.5f)
+                    Text("Dịch ngang")
+                    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f)
+                    Text("Dịch dọc")
+                    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f)
+                    Text("Làm dịu ảnh: ${(cropDim * 100).toInt()}%")
+                    Slider(value = cropDim, onValueChange = { cropDim = it }, valueRange = 0f..0.45f)
+                    TextButton(onClick = {
+                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim"
+                        themePrefs.edit().putString(activeDoc.file.absolutePath, activeDoc.editorTheme.value).apply()
+                    }) { Text("Áp dụng vùng cắt") }
+                }
                 TextButton(onClick = {
                     activeDoc?.let { doc ->
                         val entry = "Theme ${savedThemes.size + 1}|${doc.editorTheme.value}"

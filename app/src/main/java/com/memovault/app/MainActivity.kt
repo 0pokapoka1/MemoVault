@@ -783,6 +783,7 @@ private fun MemoVaultApp(
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
         var success = 0
         var moveDeleteFailed = false
+        var blockedReason: String? = null
         val completed = mutableListOf<File>()
         val completedExternal = mutableListOf<DocumentFile>()
         pasteConflictNames.clear()
@@ -790,8 +791,8 @@ private fun MemoVaultApp(
             val destination = externalFolder
             if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
             clipboardFiles.toList().forEach { src ->
-                if (!src.isFile || !src.extension.equals("txt", true)) statusMessage = "Bộ nhớ thiết bị chỉ nhận tệp TXT"
-                else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) statusMessage = "Hãy đóng tệp ${src.name} trước khi di chuyển"
+                if (!src.isFile || !src.extension.equals("txt", true)) blockedReason = "Bộ nhớ thiết bị chỉ nhận tệp TXT"
+                else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) blockedReason = "Hãy đóng tệp ${src.name} trước khi di chuyển"
                 else if (destination.findFile(src.name) != null) pasteConflictNames.add(src.name)
                 else {
                     var createdTarget: DocumentFile? = null
@@ -811,7 +812,7 @@ private fun MemoVaultApp(
             clipboardExternalFiles.toList().forEach { src ->
                 val name = src.name ?: "Memo.txt"
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
-                if (clipboardIsCut && openSource) statusMessage = "Hãy đóng tệp ${name} trước khi di chuyển"
+                if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
                 else if (destination.findFile(name) != null) pasteConflictNames.add(name)
                 else {
                     var target: DocumentFile? = null
@@ -860,7 +861,7 @@ private fun MemoVaultApp(
                 val dst = File(currentFolder, src.name)
                 val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
-                if (dirtyCut) statusMessage = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
+                if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
                 else if ((if (clipboardIsCut) runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false) else copyRecursivelySafe(src, dst))) {
                     success++; completed.add(src)
@@ -881,7 +882,7 @@ private fun MemoVaultApp(
             success > 0 && moveDeleteFailed -> "Đã sao chép $success mục nhưng chưa xóa được một số bản gốc"
             success > 0 -> "Đã dán $success mục"
             pasteConflictNames.isNotEmpty() -> "Có tệp trùng tên"
-            else -> "Không thể dán: thao tác thất bại"
+            else -> blockedReason ?: "Không thể dán: thao tác thất bại"
         }
         if (pasteConflictNames.isNotEmpty()) showPasteConflictDialog = true
         selectedFiles.clear(); refreshKey++

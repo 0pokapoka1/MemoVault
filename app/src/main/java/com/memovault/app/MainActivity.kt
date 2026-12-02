@@ -1684,7 +1684,6 @@ private fun MemoVaultApp(
     }
 
     if (fileAction != null) {
-        val mode = fileAction!!
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
             title = { Text("Đổi tên") },
             text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }) },

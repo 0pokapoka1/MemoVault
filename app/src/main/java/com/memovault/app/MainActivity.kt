@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it; themePrefs.edit().putBoolean("setting_dark_theme", it).apply() }, themePrefs)
+                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it; themePrefs.edit().putBoolean("setting_dark_theme", it).apply() }, themePrefs, intent?.data, intent?.flags ?: 0)
                 }
             }
         }
@@ -241,7 +241,9 @@ private fun themeAccent(theme: String): Color {
 @Composable
 private fun MemoVaultApp(
     root: File, darkTheme: Boolean, onThemeChange: (Boolean) -> Unit,
-    themePrefs: SharedPreferences
+    themePrefs: SharedPreferences,
+    incomingUri: Uri? = null,
+    incomingFlags: Int = 0
 ) {
     var currentFolder by remember { mutableStateOf(root) }
     var selectedDocument by remember { mutableStateOf<OpenDocument?>(null) }
@@ -381,13 +383,14 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openExternalDocument(item: DocumentFile) {
+    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null) {
         runCatching {
             val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: byteArrayOf()
             val decoded = decodeTextBytes(bytes)
             val text = decoded.first
             val temp = File(context.cacheDir, "external_read_${item.uri.hashCode()}.txt")
             temp.writeBytes(bytes)
+            val canWrite = grantedWrite ?: item.canWrite()
             val existing = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
             selectedDocument = existing ?: OpenDocument(
                 file = temp,
@@ -399,11 +402,35 @@ private fun MemoVaultApp(
                 encoding = decoded.second,
                 isExternal = true,
                 externalUri = item.uri,
-                externalCanWrite = item.canWrite()
+                externalCanWrite = canWrite
             ).also { tabs.add(it) }
-            if (!item.canWrite()) statusMessage = "Nguồn file chỉ cấp quyền đọc"
+            if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
             isEditing = false
         }.onFailure { statusMessage = "Không thể đọc tệp này" }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(incomingUri) {
+        val uri = incomingUri ?: return@LaunchedEffect
+        runCatching {
+            val readGranted = incomingFlags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+            if (!readGranted) error("Ứng dụng nguồn không cấp quyền đọc tệp")
+            val persistable = incomingFlags and android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
+            if (persistable) {
+                val grantedFlags = incomingFlags and (
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, grantedFlags) }
+            }
+            val item = DocumentFile.fromSingleUri(context, uri) ?: error("Không nhận diện được tệp")
+            val displayName = item.name.orEmpty()
+            val mimeType = context.contentResolver.getType(uri).orEmpty()
+            if (!displayName.endsWith(".txt", true) && mimeType != "text/plain" && !mimeType.startsWith("text/")) {
+                error("MemoVault chỉ hỗ trợ mở tệp văn bản TXT")
+            }
+            val writeGranted = incomingFlags and android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
+            openExternalDocument(item, writeGranted && item.canWrite())
+        }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
     }
 
     val singleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->

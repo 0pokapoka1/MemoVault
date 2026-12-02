@@ -2078,29 +2078,34 @@ private fun MemoSeparator(color: Color) {
 private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = file.isFile
+    val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (isMemo || columns == 4) 96.dp else if (columns == 3) 88.dp else 80.dp),
+        modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 5.dp, vertical = if (!isMemo && columns < 4) 7.dp else 9.dp),
+                .padding(horizontal = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.Center
         ) {
-            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else if (columns == 4) 38.dp else if (columns == 3) 32.dp else 27.dp), contentAlignment = Alignment.CenterStart) {
-                if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
-                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.padding(start = 5.dp).size(34.dp), tint = folderTint)
-                if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
-            }
+            Icon(
+                if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
+                contentDescription = if (isMemo) "Memo" else "Thư mục",
+                tint = if (isMemo) colors.first else folderTint,
+                modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+            )
+            Spacer(Modifier.height(3.dp))
             Text(displayEntryName(file.name, false), modifier = Modifier.fillMaxWidth(),
                 style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                     else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp).align(Alignment.End))
         }
     }
 }
@@ -2110,29 +2115,34 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
 private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = item.isFile
+    val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (isMemo || columns == 4) 96.dp else if (columns == 3) 88.dp else 80.dp),
+        modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 5.dp, vertical = if (!isMemo && columns < 4) 7.dp else 9.dp),
+                .padding(horizontal = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.Center
         ) {
-            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else if (columns == 4) 38.dp else if (columns == 3) 32.dp else 27.dp), contentAlignment = Alignment.CenterStart) {
-                if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
-                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.padding(start = 5.dp).size(34.dp), tint = folderTint)
-                if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
-            }
+            Icon(
+                if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
+                contentDescription = if (isMemo) "Memo" else "Thư mục",
+                tint = if (isMemo) colors.first else folderTint,
+                modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+            )
+            Spacer(Modifier.height(3.dp))
             Text(displayEntryName(item.name, false), modifier = Modifier.fillMaxWidth(),
                 style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                     else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                 color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp).align(Alignment.End))
         }
     }
 }

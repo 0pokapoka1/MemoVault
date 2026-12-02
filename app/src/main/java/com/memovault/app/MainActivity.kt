@@ -645,7 +645,7 @@ private fun MemoVaultApp(
                             Text(
                                 lineNumbersText,
                                 modifier = Modifier.align(Alignment.TopStart).padding(start = 1.dp, top = 12.dp, bottom = 52.dp).width(17.dp).verticalScroll(lineNumberScroll),
-                                style = androidx.compose.ui.text.TextStyle(fontSize = (fontSize * 0.72f).sp, lineHeight = (fontSize * 1.35f).sp, fontFamily = FontFamily.Monospace),
+                                style = androidx.compose.ui.text.TextStyle(fontSize = (fontSize * 0.55f).sp, lineHeight = (fontSize * 1.35f).sp, fontFamily = FontFamily.Monospace),
                                 color = editorColors.second.copy(alpha = 0.52f),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.End
                             )

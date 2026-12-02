@@ -131,14 +131,14 @@ class MainActivity : ComponentActivity() {
             val themePrefs = remember { getSharedPreferences("document_themes", MODE_PRIVATE) }
             var darkTheme by remember { mutableStateOf(themePrefs.getBoolean("setting_dark_theme", false)) }
             val lightColors = lightColorScheme(
-                primary = Color(0xFF6255A5), secondary = Color(0xFF287F78),
-                background = Color(0xFFF4F2F8), surface = Color(0xFFFFFEFF),
-                surfaceVariant = Color(0xFFE7E4EF), primaryContainer = Color(0xFFE5E0FA)
+                primary = Color(0xFF626B73), secondary = Color(0xFF687780),
+                background = Color(0xFFF5F6F7), surface = Color(0xFFFFFFFF),
+                surfaceVariant = Color(0xFFEBEEF0), primaryContainer = Color(0xFFE1E6E9)
             )
             val darkColors = darkColorScheme(
-                primary = Color(0xFFC6BDF7), secondary = Color(0xFF8DD5C9),
-                background = Color(0xFF15141B), surface = Color(0xFF201F28),
-                surfaceVariant = Color(0xFF302E3A), primaryContainer = Color(0xFF39334F)
+                primary = Color(0xFFC2CBD1), secondary = Color(0xFFAAB7BE),
+                background = Color(0xFF15191D), surface = Color(0xFF20262B),
+                surfaceVariant = Color(0xFF2B3238), primaryContainer = Color(0xFF384148)
             )
             MaterialTheme(colorScheme = if (darkTheme) darkColors else lightColors) {
                 Surface(
@@ -680,7 +680,16 @@ private fun MemoVaultApp(
             Column {
                 if (selectedDocument == null) {
                     TopAppBar(
-                        title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
+                        title = {
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("MemoVault", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (showExternal) "Bộ nhớ thiết bị" else "Không gian ghi chú",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
                         actions = {
                             IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị") }
                             IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
@@ -971,11 +980,23 @@ private fun MemoVaultApp(
                 }
             } else if (showExternal) {
                 val folder = externalFolder
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { if (folder != null && folder.uri != externalRoot?.uri) externalFolder = folder.parentFile ?: externalRoot else showExternal = false }) { Text("‹  Quay lại") }
-                    Text("Bộ nhớ thiết bị", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onClick = { singleFilePicker.launch(arrayOf("text/plain", "text/*")) }) { Text("Chọn tệp") }
-                    IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục") }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { if (folder != null && folder.uri != externalRoot?.uri) externalFolder = folder.parentFile ?: externalRoot else showExternal = false }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Quay lại")
+                        }
+                        Column(Modifier.weight(1f).padding(start = 3.dp)) {
+                            Text(folder?.name ?: "Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("BỘ NHỚ THIẾT BỊ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { singleFilePicker.launch(arrayOf("text/plain", "text/*")) }) { Text("Chọn tệp") }
+                        IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục") }
+                    }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val externalItems = remember(folder, refreshKey, externalQuery, sortMode, sortDescending) {
@@ -1040,7 +1061,20 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                if (externalItems.isEmpty()) Text("Không tìm thấy file TXT hoặc thư mục.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (externalItems.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Icon(Icons.Default.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
+                            Text("Thư mục đang trống", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Không tìm thấy tệp TXT hoặc thư mục con trong vị trí này.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             } else {
                 val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery) {
                     val base = currentFolder.listFiles()?.toList().orEmpty()
@@ -1051,20 +1085,24 @@ private fun MemoVaultApp(
                     }
                     (if (sortDescending) sorted.reversed() else sorted).filter { internalQuery.isBlank() || it.name.contains(internalQuery, true) }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    if (currentFolder != root) {
-                        TextButton(onClick = { currentFolder = currentFolder.parentFile ?: root }) {
-                            Text("‹  Lên thư mục")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                        Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                            Text(currentFolder.name.ifBlank { "MemoVault" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(currentFolder.relativeTo(root).path.let { if (it == ".") "Ghi chú của bạn" else "Notes/$it" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (currentFolder != root) {
+                            IconButton(onClick = { currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục")
+                            }
                         }
                     }
-                    Text(
-                        currentFolder.relativeTo(root).path.let { if (it == ".") "Notes" else "Notes/$it" },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1098,6 +1136,20 @@ private fun MemoVaultApp(
                     IconButton(enabled = clipboardFiles.isNotEmpty(), onClick = ::pasteClipboard) { Icon(Icons.Default.ContentPaste, "Dán") }
                 }
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                if (entries.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Icon(Icons.Default.Description, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
+                            Text(if (internalQuery.isBlank()) "Chưa có memo nào" else "Không tìm thấy kết quả", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(if (internalQuery.isBlank()) "Tạo một memo mới để bắt đầu ghi chú." else "Thử tìm bằng tên khác.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 if (clipboardFiles.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)

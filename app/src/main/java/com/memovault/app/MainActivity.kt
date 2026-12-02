@@ -550,7 +550,7 @@ private fun MemoVaultApp(
             val savedPath = externalAccessPrefs.getString("last_folder_path", null)
             val restored = savedPath?.let { File(it) }?.takeIf { it.exists() && it.isDirectory && it.absolutePath.startsWith(rootFile.absolutePath) }
             externalFolder = DocumentFile.fromFile(restored ?: rootFile)
-            externalAccessPrefs.edit().putString("last_folder_uri", (restored ?: rootFile).toURI().toString()).apply()
+            externalAccessPrefs.edit().putString("last_folder_uri", Uri.fromFile(restored ?: rootFile).toString()).putString("last_folder_path", (restored ?: rootFile).absolutePath).apply()
             showExternal = true
             refreshKey++
         } else {

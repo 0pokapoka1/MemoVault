@@ -668,7 +668,7 @@ private fun MemoVaultApp(
                 val canWrite = grantedWrite ?: item.canWrite()
                 selectedDocument = OpenDocument(
                     file = loaded.first,
-                    title = loaded.third,
+                    title = displayEntryName(item.name, false),
                     savedText = mutableStateOf(loaded.second.first),
                     textState = mutableStateOf(loaded.second.first),
                     savedState = mutableStateOf(true),
@@ -1422,7 +1422,7 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
-                                if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = themeAccent(theme), modifier = Modifier.size(26.dp))
+                                if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
@@ -2111,7 +2111,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = item.isFile
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (isMemo || columns == 4) 96.dp else if (columns == 3) 88.dp else 80.dp),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
@@ -2119,13 +2119,13 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
         Column(
             modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 5.dp, vertical = 9.dp),
+                .padding(horizontal = 5.dp, vertical = if (!isMemo && columns < 4) 7.dp else 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else 38.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (isMemo) 25.dp else if (columns == 4) 38.dp else if (columns == 3) 32.dp else 27.dp), contentAlignment = Alignment.CenterStart) {
                 if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
-                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.size(34.dp), tint = themeAccent(theme))
+                else Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", modifier = Modifier.padding(start = 5.dp).size(34.dp), tint = folderTint)
                 if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             }
             Text(displayEntryName(item.name, false), modifier = Modifier.fillMaxWidth(),

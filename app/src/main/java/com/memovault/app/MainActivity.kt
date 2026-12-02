@@ -1553,8 +1553,9 @@ private fun MemoVaultApp(
                             val colors = themeTileColors(theme, appThemeAccent)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                    else if (file.isDirectory) { selectedFiles.clear(); currentFolder = file } else openFile(file)
+                                    if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
+                                    else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
+                                    else openFile(file)
                                 }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

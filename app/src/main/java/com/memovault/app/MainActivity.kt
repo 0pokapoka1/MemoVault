@@ -715,7 +715,7 @@ private fun MemoVaultApp(
                     externalCanWrite = canWrite,
                     returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
-                if (editImmediately && canWrite) autoEditPath = temp.absolutePath
+                if (editImmediately && canWrite) autoEditPath = loaded.first.absolutePath
                 if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
                 isEditing = editImmediately && canWrite
             } catch (error: Throwable) {

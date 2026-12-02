@@ -407,6 +407,7 @@ private fun MemoVaultApp(
     var showEditorSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
     var appTheme by remember { mutableStateOf(when (themePrefs.getString("setting_app_theme", "Lavender")) { "Ocean" -> "Blue"; "Sage" -> "Green"; else -> themePrefs.getString("setting_app_theme", "Lavender") ?: "Lavender" }) }
+    var customThemeHex by remember { mutableStateOf("#D0B45D") }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
@@ -446,7 +447,7 @@ private fun MemoVaultApp(
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
-    val appThemeAccent = when (appTheme) {
+    val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF8067B7)) else when (appTheme) {
         "Sunset" -> Color(0xFFC8754E)
         "Blue" -> Color(0xFF3478B8)
         "Teal" -> Color(0xFF258F8A)
@@ -1402,7 +1403,7 @@ private fun MemoVaultApp(
                     }
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                         IconButton(onClick = { selectedFiles.clear(); selectedFiles.addAll(entries) }, enabled = entries.isNotEmpty()) { Icon(Icons.Default.CheckCircle, "Chọn tất cả mục đang hiển thị") }
@@ -1424,6 +1425,7 @@ private fun MemoVaultApp(
                     Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
                         DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                            DropdownMenuItem(text = { Text("Dán từ Bộ nhớ thiết bị (${clipboardExternalFiles.size})") }, enabled = clipboardExternalFiles.isNotEmpty(), onClick = { showSortMenu = false; pasteClipboard() })
                             DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
@@ -1742,7 +1744,7 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        items(listOf("Lavender", "Sunset", "Blue", "Teal", "Green", "Red", "Pink", "Yellow", "Navy", "Graphite")) { theme ->
+                        items(listOf("Lavender", "Sunset", "Blue", "Teal", "Green", "Red", "Pink", "Yellow", "Navy", "Graphite", "PaleGold", "Amber", "Coral", "Sky", "Mint", "Olive", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose", "IceBlue", "Lilac", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus")) { theme ->
                             val tint = when (theme) {
                                 "Sunset" -> Color(0xFFC8754E)
                                 "Blue" -> Color(0xFF3478B8)
@@ -1750,7 +1752,27 @@ private fun MemoVaultApp(
                                 "Green" -> Color(0xFF438653)
                                 "Red" -> Color(0xFFC44F58)
                                 "Pink" -> Color(0xFFC85D91)
-                                "Yellow" -> Color(0xFFB58A24)
+                                "Yellow" -> Color(0xFFD0B45D)
+                                "PaleGold" -> Color(0xFFE0C77A)
+                                "Amber" -> Color(0xFFC58A42)
+                                "Coral" -> Color(0xFFD77B70)
+                                "Sky" -> Color(0xFF77A9D2)
+                                "Mint" -> Color(0xFF83BDA5)
+                                "Olive" -> Color(0xFF8C9A62)
+                                "Wine" -> Color(0xFF96566A)
+                                "Indigo" -> Color(0xFF626CA8)
+                                "Steel" -> Color(0xFF8294A3)
+                                "Charcoal" -> Color(0xFF51575D)
+                                "SoftRose" -> Color(0xFFD89BAA)
+                                "IceBlue" -> Color(0xFFA7C8D9)
+                                "Lilac" -> Color(0xFFB5A3D4)
+                                "Forest" -> Color(0xFF557B63)
+                                "Sand" -> Color(0xFFC7AE8A)
+                                "Copper" -> Color(0xFFB77A58)
+                                "OceanDeep" -> Color(0xFF386D85)
+                                "Mauve" -> Color(0xFFA17E9B)
+                                "Silver" -> Color(0xFF9AA3AA)
+                                "Citrus" -> Color(0xFFB7B65A)
                                 "Navy" -> Color(0xFF405A85)
                                 "Graphite" -> Color(0xFF53616D)
                                 else -> Color(0xFF8067B7)
@@ -1764,6 +1786,13 @@ private fun MemoVaultApp(
                             }
                         }
                     }
+                    Text("Màu tùy chỉnh (HEX)")
+                    OutlinedTextField(value = customThemeHex, onValueChange = { customThemeHex = it }, singleLine = true, label = { Text("#RRGGBB") }, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = {
+                        val normalized = customThemeHex.trim().let { if (it.startsWith("#")) it else "#$it" }
+                        if (normalized.matches(Regex("#[0-9a-fA-F]{6}"))) appTheme = "Custom:$normalized"
+                        else statusMessage = "Mã màu không hợp lệ. Hãy nhập dạng #RRGGBB"
+                    }) { Text("Áp dụng màu tùy chỉnh") }
                 }
             },
             confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },

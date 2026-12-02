@@ -25,6 +25,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.event.ContentChangeEvent

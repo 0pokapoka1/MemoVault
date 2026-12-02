@@ -81,6 +81,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -278,6 +279,7 @@ private fun MemoVaultApp(
                 } else statusMessage = "Đã xuất bản sao nhưng không xóa được tệp gốc"
             }
         }.onFailure { statusMessage = "Xuất tệp thất bại" }
+        if (uri == null && source != null) statusMessage = "Đã hủy xuất tệp"
         pendingExport = null
         exportMoveAfterSave = false
     }
@@ -300,6 +302,14 @@ private fun MemoVaultApp(
                 themePrefs.edit().putString(doc.file.absolutePath, doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
+    }
+    val singleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                DocumentFile.fromSingleUri(context, uri)?.let { openExternalDocument(it) } ?: error("Không nhận diện được tệp")
+            }.onFailure { statusMessage = "Không thể mở tệp đã chọn" }
+        } else statusMessage = "Đã hủy chọn tệp"
     }
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
@@ -442,16 +452,32 @@ private fun MemoVaultApp(
         newName = ""
     }
 
-    BackHandler(enabled = selectedDocument != null || showExternal) {
-        val active = selectedDocument
-        if (active != null) exitCurrentDocument() else {
-            showExternal = false
-            externalFolder = externalRoot
-            externalQuery = ""
+    BackHandler(enabled = selectedDocument != null || showExternal || clipboardFiles.isNotEmpty()) {
+        if (clipboardFiles.isNotEmpty()) {
+            clipboardFiles.clear()
+            clipboardIsCut = false
+            statusMessage = "Đã hủy thao tác sao chép/cắt"
+        } else {
+            val active = selectedDocument
+            if (active != null) exitCurrentDocument() else {
+                showExternal = false
+                externalFolder = externalRoot
+                externalQuery = ""
+            }
         }
     }
 
     Scaffold(
+        floatingActionButton = {
+            if (selectedDocument == null && !showExternal) {
+                FloatingActionButton(
+                    onClick = { createMode = CreateMode.FILE },
+                    modifier = Modifier.padding(end = 14.dp, bottom = 18.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) { Icon(Icons.Default.Add, contentDescription = "Tạo tệp TXT") }
+            }
+        },
         topBar = {
             Column {
                 if (selectedDocument == null) {
@@ -462,7 +488,6 @@ private fun MemoVaultApp(
                             IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
                             IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị") }
                             IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
-                            IconButton(onClick = { createMode = CreateMode.FILE }) { Icon(Icons.Default.Add, contentDescription = "Tạo tệp") }
                         }
                     )
                 }
@@ -740,7 +765,8 @@ private fun MemoVaultApp(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { if (folder != null && folder.uri != externalRoot?.uri) externalFolder = folder.parentFile ?: externalRoot else showExternal = false }) { Text("‹  Quay lại") }
                     Text("Bộ nhớ thiết bị", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục khác") }
+                    TextButton(onClick = { singleFilePicker.launch(arrayOf("text/plain", "text/*")) }) { Text("Chọn tệp") }
+                    IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục") }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val externalItems = remember(folder, refreshKey, externalQuery) {
@@ -821,7 +847,14 @@ private fun MemoVaultApp(
                 }
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 if (clipboardFiles.isNotEmpty()) {
-                    Text("Clipboard: ${clipboardFiles.size} mục · ${if (clipboardIsCut) "Đã cắt" else "Đã sao chép"}", modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        TextButton(onClick = {
+                            clipboardFiles.clear()
+                            clipboardIsCut = false
+                            statusMessage = "Đã hủy thao tác sao chép/cắt"
+                        }) { Text("Hủy") }
+                    }
                 }
                 if (gridMode) {
                     LazyVerticalGrid(
@@ -886,7 +919,7 @@ private fun MemoVaultApp(
                     }) { Text("Di chuyển ra ngoài") }
                 }
             },
-            dismissButton = { TextButton(onClick = { showExportOptions = false }) { Text("Đóng") } }
+            dismissButton = { TextButton(onClick = { showExportOptions = false; pendingExport = null; exportMoveAfterSave = false }) { Text("Hủy") } }
         )
     }
 

@@ -130,10 +130,14 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    private var launchIntentState by mutableStateOf<Intent?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        launchIntentState = intent
         val notesRoot = File(filesDir, "MemoVault/Notes").apply { mkdirs() }
         setContent {
+            val launchIntent = launchIntentState
             val themePrefs = remember { getSharedPreferences("document_themes", MODE_PRIVATE) }
             var darkTheme by remember { mutableStateOf(themePrefs.getBoolean("setting_dark_theme", false)) }
             val lightColors = lightColorScheme(
@@ -151,11 +155,38 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MemoVaultApp(notesRoot, darkTheme, { darkTheme = it; themePrefs.edit().putBoolean("setting_dark_theme", it).apply() }, themePrefs, intent?.data, intent?.flags ?: 0)
+                    MemoVaultApp(
+                        notesRoot, darkTheme,
+                        { darkTheme = it; themePrefs.edit().putBoolean("setting_dark_theme", it).apply() },
+                        themePrefs, resolveIncomingDocumentUri(launchIntent), launchIntent?.flags ?: 0
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        launchIntentState = intent
+    }
+}
+
+private fun resolveIncomingDocumentUri(intent: Intent?): Uri? {
+    if (intent == null) return null
+    intent.data?.let { return it }
+    val streamUri = if (Build.VERSION.SDK_INT >= 33) {
+        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+    }
+    streamUri?.let { return it }
+    val clip = intent.clipData
+    if (clip != null && clip.itemCount > 0) {
+        clip.getItemAt(0).uri?.let { return it }
+    }
+    return null
 }
 
 private fun queryIndexedTxtFiles(context: android.content.Context): List<File> {

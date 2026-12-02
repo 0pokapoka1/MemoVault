@@ -159,6 +159,8 @@ private data class OpenDocument(
     val editorTheme: androidx.compose.runtime.MutableState<String>,
     var encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false,
+    val externalUri: Uri? = null,
+    val externalCanWrite: Boolean = true,
     var editorContent: Content? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
@@ -386,8 +388,20 @@ private fun MemoVaultApp(
             val text = decoded.first
             val temp = File(context.cacheDir, "external_read_${item.name?.hashCode() ?: System.nanoTime()}.txt")
             temp.writeBytes(bytes)
-            val existing = tabs.firstOrNull { it.isExternal && it.title == item.name }
-            selectedDocument = existing ?: OpenDocument(temp, item.name ?: "Tệp TXT", mutableStateOf(text), mutableStateOf(text), mutableStateOf(true), mutableStateOf("Default"), encoding = decoded.second, isExternal = true).also { tabs.add(it) }
+            val existing = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
+            selectedDocument = existing ?: OpenDocument(
+                file = temp,
+                title = item.name ?: "Tệp TXT",
+                savedText = mutableStateOf(text),
+                textState = mutableStateOf(text),
+                savedState = mutableStateOf(true),
+                editorTheme = mutableStateOf(themePrefs.getString("external:${item.uri}", "Default") ?: "Default"),
+                encoding = decoded.second,
+                isExternal = true,
+                externalUri = item.uri,
+                externalCanWrite = item.canWrite()
+            ).also { tabs.add(it) }
+            if (!item.canWrite()) statusMessage = "Nguồn file chỉ cấp quyền đọc"
             isEditing = false
         }.onFailure { statusMessage = "Không thể đọc tệp này" }
     }
@@ -396,9 +410,28 @@ private fun MemoVaultApp(
         if (uri != null) {
             runCatching {
                 runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
                 DocumentFile.fromSingleUri(context, uri)?.let { openExternalDocument(it) } ?: error("Không nhận diện được tệp")
             }.onFailure { statusMessage = "Không thể mở tệp đã chọn" }
         } else statusMessage = "Đã hủy chọn tệp"
+    }
+
+    fun saveDocument(doc: OpenDocument, text: String) {
+        val uri = doc.externalUri
+        if (uri != null) {
+            val output = context.contentResolver.openOutputStream(uri, "wt")
+                ?: error("Không được cấp quyền ghi vào file bên ngoài")
+            output.use {
+                it.write(doc.encoding.bom)
+                it.write(text.toByteArray(doc.encoding.charset))
+                it.flush()
+            }
+        } else {
+            saveTextSafely(doc.file, text, doc.encoding)
+        }
+        doc.textState.value = text
+        doc.savedText.value = text
+        doc.savedState.value = true
     }
 
     fun closeTab(doc: OpenDocument) {
@@ -605,7 +638,7 @@ private fun MemoVaultApp(
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
                         }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
-                        if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }, modifier = Modifier.size(38.dp)) {
+                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value))
                         }
                         IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
@@ -635,14 +668,12 @@ private fun MemoVaultApp(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
-                        IconButton(enabled = !activeDoc.isExternal && !activeDoc.savedState.value, onClick = {
+                        IconButton(enabled = (!activeDoc.isExternal || activeDoc.externalCanWrite) && !activeDoc.savedState.value, onClick = {
                             runCatching {
                                 val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
-                                saveTextSafely(activeDoc.file, currentText, activeDoc.encoding)
-                                activeDoc.textState.value = currentText
-                                activeDoc.savedText.value = currentText
-                                activeDoc.savedState.value = true
-                            }.onFailure { statusMessage = "Lưu tệp thất bại" }
+                                saveDocument(activeDoc, currentText)
+                                statusMessage = "Đã lưu"
+                            }.onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                         }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
@@ -654,7 +685,7 @@ private fun MemoVaultApp(
                     ) {
                         IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
                         Text(activeDoc.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value))
-                        Text(if (activeDoc.isExternal) "READ ONLY" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (activeDoc.isExternal && !activeDoc.externalCanWrite) "READ ONLY" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }
@@ -714,7 +745,7 @@ private fun MemoVaultApp(
                                         setText(doc.editorContent ?: doc.textState.value)
                                         doc.editorContent = text
                                         doc.editor = this
-                                        val editableNow = isEditing && !doc.isExternal
+                                        val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                         setEditable(editableNow)
                                         setTextSize(fontSize.toFloat())
                                         setTypefaceText(when (fontFamily) {
@@ -772,7 +803,7 @@ private fun MemoVaultApp(
                                 },
                                 update = { editor ->
                                     doc.editor = editor
-                                    val editableNow = isEditing && !doc.isExternal
+                                    val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                     val previous = editor.tag as? EditorUiConfig
                                     if (previous?.editable != editableNow) editor.setEditable(editableNow)
                                     if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
@@ -1074,7 +1105,7 @@ private fun MemoVaultApp(
                     doc.editor?.searcher?.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
                     showFindDialog = false
                 }) { Text("Tìm và đánh dấu") }
-                TextButton(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && !doc.isExternal, onClick = {
+                TextButton(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && (!doc.isExternal || doc.externalCanWrite), onClick = {
                     val editor = doc.editor
                     if (editor != null) {
                         doc.pendingReplaceText = replaceQuery
@@ -1196,10 +1227,7 @@ private fun MemoVaultApp(
                     val saved = doc?.let {
                         runCatching {
                             val currentText = it.editor?.text?.toString() ?: it.textState.value
-                            saveTextSafely(it.file, currentText, it.encoding)
-                            it.textState.value = currentText
-                            it.savedText.value = currentText
-                            it.savedState.value = true
+                            saveDocument(it, currentText)
                         }.isSuccess
                     } ?: false
                     if (saved && doc != null) {

@@ -641,8 +641,9 @@ private fun MemoVaultApp(
                     )
                         if (showLineNumbers) {
                             val lineCount = doc.textState.value.count { it == '\n' } + 1
+                            val lineNumbersText = remember(doc.textState.value, showLineNumbers) { (1..lineCount).joinToString("\n") }
                             Text(
-                                (1..lineCount).joinToString("\n"),
+                                lineNumbersText,
                                 modifier = Modifier.align(Alignment.TopStart).padding(start = 1.dp, top = 12.dp, bottom = 52.dp).width(17.dp).verticalScroll(lineNumberScroll),
                                 style = androidx.compose.ui.text.TextStyle(fontSize = (fontSize * 0.72f).sp, lineHeight = (fontSize * 1.35f).sp, fontFamily = FontFamily.Monospace),
                                 color = editorColors.second.copy(alpha = 0.52f),
@@ -965,7 +966,7 @@ private fun MemoVaultApp(
 
     if (showSettings) {
         AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Tùy chỉnh trình soạn thảo") },
-            text = { Column {
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Giao diện tối", Modifier.weight(1f)); Switch(checked = darkTheme, onCheckedChange = onThemeChange) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Hiển thị số dòng", Modifier.weight(1f)); Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }) }
                 Text("Số cột lưới")

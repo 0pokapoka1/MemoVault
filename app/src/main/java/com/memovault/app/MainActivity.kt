@@ -743,7 +743,7 @@ private fun MemoVaultApp(
                 FloatingActionButton(
                     onClick = { createMode = CreateMode.FILE },
                     modifier = Modifier.padding(end = 14.dp, bottom = 18.dp),
-                    containerColor = appThemeAccentContainer,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) { Text("📝", fontSize = 21.sp) }
             }

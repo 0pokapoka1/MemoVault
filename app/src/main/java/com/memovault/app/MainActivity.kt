@@ -590,6 +590,7 @@ private fun MemoVaultApp(
     }
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
+            selectedExternalFiles.clear()
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
             externalRoot = DocumentFile.fromTreeUri(context, uri)
             externalAccessPrefs.edit().putString("tree_uri", uri.toString()).apply()

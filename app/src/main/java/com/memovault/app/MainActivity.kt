@@ -616,15 +616,6 @@ private fun MemoVaultApp(
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
-                        val lineNumberScroll = remember(doc) { androidx.compose.foundation.ScrollState(0) }
-                        val currentLineNumber = doc.textState.value.take(doc.cursorPosition.value.coerceIn(0, doc.textState.value.length)).count { it == '\n' }
-                        val density = androidx.compose.ui.platform.LocalDensity.current
-                        androidx.compose.runtime.LaunchedEffect(currentLineNumber, showLineNumbers) {
-                            if (showLineNumbers) {
-                                val lineHeightPx = with(density) { (fontSize * 1.35f).sp.toPx() }
-                                lineNumberScroll.scrollTo(((currentLineNumber - 5).coerceAtLeast(0) * lineHeightPx).toInt())
-                            }
-                        }
                         if (photoBitmap != null) {
                             Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().graphicsLayer {
                                 scaleX = photoScale; scaleY = photoScale
@@ -634,64 +625,84 @@ private fun MemoVaultApp(
                             val light = 0.2126f * editorColors.first.red + 0.7152f * editorColors.first.green + 0.0722f * editorColors.first.blue
                             Box(Modifier.fillMaxSize().background((if (light > 0.55f) Color.White else Color.Black).copy(alpha = photoDim)))
                         }
-                        BasicTextField(
-                        value = TextFieldValue(doc.textState.value, selection = TextRange(doc.cursorPosition.value.coerceIn(0, doc.textState.value.length))),
-                        readOnly = !isEditing,
-                        onValueChange = { fieldValue ->
-                            doc.cursorPosition.value = fieldValue.selection.start
-                            if (fieldValue.text != doc.textState.value) {
-                                doc.undoStack.add(doc.textState.value)
-                                if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
-                                doc.redoStack.clear()
-                                doc.textState.value = fieldValue.text
-                                doc.savedState.value = fieldValue.text == doc.savedText.value
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 12.dp),
-                        visualTransformation = VisualTransformation { source ->
-                            val query = if (searchActive) findQuery else ""
-                            if (query.isBlank()) TransformedText(source, OffsetMapping.Identity) else {
-                                val builder = AnnotatedString.Builder(source.text)
-                                val flags = if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
-                                Regex(Regex.escape(query), flags).findAll(source.text).forEach { match ->
-                                    builder.addStyle(SpanStyle(color = Color.Red, textDecoration = TextDecoration.Underline), match.range.first, match.range.last + 1)
-                                }
-                                TransformedText(builder.toAnnotatedString(), OffsetMapping.Identity)
-                            }
-                        },
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = editorColors.second,
-                            fontSize = fontSize.sp,
-                            lineHeight = (fontSize * 1.35f).sp,
-                            fontFamily = when (fontFamily) {
-                                "Serif" -> FontFamily.Serif
-                                "Monospace" -> FontFamily.Monospace
-                                else -> FontFamily.SansSerif
-                            }
-                        )
-                    )
-                        if (showLineNumbers) {
-                            val lineCount = doc.textState.value.count { it == '\n' } + 1
-                            val lineNumbersText = remember(doc.textState.value, showLineNumbers) { (1..lineCount).joinToString("\n") }
-                            Text(
-                                lineNumbersText,
-                                modifier = Modifier.align(Alignment.TopStart).padding(start = 1.dp, top = 12.dp, bottom = 52.dp).width(17.dp).verticalScroll(lineNumberScroll),
-                                style = androidx.compose.ui.text.TextStyle(fontSize = (fontSize * 0.55f).sp, lineHeight = (fontSize * 1.35f).sp, fontFamily = FontFamily.Monospace),
-                                color = editorColors.second.copy(alpha = 0.52f),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.End
-                            )
+                        val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
+                            memoVaultEditorColorScheme(editorColors.first, editorColors.second, themeAccent(doc.editorTheme.value))
                         }
-                        BoxWithConstraints(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(18.dp).padding(vertical = 48.dp).pointerInput(doc.textState.value.length) {
-                            detectDragGestures { change, _ ->
-                                change.consume()
-                                val ratio = (change.position.y / size.height).coerceIn(0f, 1f)
-                                doc.cursorPosition.value = (ratio * doc.textState.value.length).toInt()
-                            }
-                        }) {
-                            Box(Modifier.align(Alignment.Center).width(3.dp).fillMaxHeight().background(editorColors.second.copy(alpha = 0.20f), RoundedCornerShape(3.dp)))
-                            val thumbRatio = if (doc.textState.value.isEmpty()) 0f else doc.cursorPosition.value.toFloat() / doc.textState.value.length
-                            val thumbOffset = (maxHeight - 42.dp).coerceAtLeast(0.dp) * thumbRatio
-                            Box(Modifier.align(Alignment.TopCenter).offset(y = thumbOffset).width(5.dp).height(42.dp).background(themeAccent(doc.editorTheme.value), RoundedCornerShape(4.dp)))
+                        key(doc) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 34.dp),
+                                factory = { viewContext ->
+                                    CodeEditor(viewContext).apply {
+                                        setText(doc.editorContent ?: doc.textState.value)
+                                        doc.editorContent = text
+                                        doc.editor = this
+                                        setEditable(isEditing && !doc.isExternal)
+                                        setTextSize(fontSize.toFloat())
+                                        setTypefaceText(when (fontFamily) {
+                                            "Serif" -> android.graphics.Typeface.SERIF
+                                            "Monospace" -> android.graphics.Typeface.MONOSPACE
+                                            else -> android.graphics.Typeface.SANS_SERIF
+                                        })
+                                        setWordwrap(true)
+                                        setLineNumberEnabled(showLineNumbers)
+                                        setScrollBarEnabled(true)
+                                        setColorScheme(soraColorScheme)
+                                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        searcher.setCyclicJumping(true)
+                                        subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
+                                            if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
+                                                doc.savedState.value = false
+                                                doc.editorRevision.value++
+                                            }
+                                        }
+                                        subscribeEvent(PublishSearchResultEvent::class.java) { _, _ ->
+                                            val count = runCatching { searcher.matchedPositionCount }.getOrDefault(0)
+                                            doc.searchResultCount.value = count
+                                            val replacement = doc.pendingReplaceText
+                                            if (replacement != null) {
+                                                doc.pendingReplaceText = null
+                                                if (count > 0) {
+                                                    searcher.replaceAll(replacement, Runnable {
+                                                        doc.savedState.value = false
+                                                        doc.editorRevision.value++
+                                                    })
+                                                }
+                                            } else if (doc.pendingSearchJump && count > 0) {
+                                                searcher.gotoNext()
+                                                doc.pendingSearchJump = false
+                                                searchResultIndex = 1
+                                            }
+                                        }
+                                        subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+                                            if (searchActive) {
+                                                searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
+                                            }
+                                        }
+                                        doc.editorRevision.value++
+                                    }
+                                },
+                                update = { editor ->
+                                    doc.editor = editor
+                                    editor.setEditable(isEditing && !doc.isExternal)
+                                    editor.setTextSize(fontSize.toFloat())
+                                    editor.setTypefaceText(when (fontFamily) {
+                                        "Serif" -> android.graphics.Typeface.SERIF
+                                        "Monospace" -> android.graphics.Typeface.MONOSPACE
+                                        else -> android.graphics.Typeface.SANS_SERIF
+                                    })
+                                    editor.setLineNumberEnabled(showLineNumbers)
+                                    editor.setScrollBarEnabled(true)
+                                    if (editor.colorScheme !== soraColorScheme) editor.setColorScheme(soraColorScheme)
+                                },
+                                onRelease = { editor ->
+                                    val content = editor.text
+                                    doc.editorContent = content
+                                    doc.textState.value = content.toString()
+                                    if (doc.editor === editor) doc.editor = null
+                                    doc.editorRevision.value++
+                                    editor.release()
+                                }
+                            )
                         }
                         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()

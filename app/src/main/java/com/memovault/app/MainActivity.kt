@@ -386,7 +386,7 @@ private fun MemoVaultApp(
             val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: byteArrayOf()
             val decoded = decodeTextBytes(bytes)
             val text = decoded.first
-            val temp = File(context.cacheDir, "external_read_${item.name?.hashCode() ?: System.nanoTime()}.txt")
+            val temp = File(context.cacheDir, "external_read_${item.uri.hashCode()}.txt")
             temp.writeBytes(bytes)
             val existing = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
             selectedDocument = existing ?: OpenDocument(
@@ -426,6 +426,8 @@ private fun MemoVaultApp(
                 it.write(text.toByteArray(doc.encoding.charset))
                 it.flush()
             }
+            // Keep the cached shadow file current for editor state and Save As operations.
+            saveTextSafely(doc.file, text, doc.encoding)
         } else {
             saveTextSafely(doc.file, text, doc.encoding)
         }

@@ -1332,13 +1332,20 @@ private fun MemoVaultApp(
                             Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
                             Box {
                                 IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp") }
-                                DropdownMenu(expanded = showEncodingMenu, onDismissRequest = { showEncodingMenu = false }) {
+                                DropdownMenu(
+                                    expanded = showEncodingMenu,
+                                    onDismissRequest = { showEncodingMenu = false },
+                                    containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+                                    tonalElevation = 0.dp
+                                ) {
                                     DropdownMenuItem(text = { Text("UTF-8") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf()); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-8 BOM") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
+                                    HorizontalDivider()
+                                    DropdownMenuItem(text = { Text("Nâng cao") }, onClick = { showEncodingMenu = false; showAdvancedSettings = true })
                                 }
                             }
                         }
@@ -1585,7 +1592,6 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text("Thông tin") }, enabled = selectedFiles.size == 1 && selectedFiles.first().isFile, onClick = { infoFile = selectedFiles.first(); selectedFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Đổi tên") }, enabled = selectedFiles.size == 1 && !selectedFiles.first().isDirectory, onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Xóa mục đã chọn") }, enabled = selectedFiles.isNotEmpty(), onClick = { showBulkDeleteConfirm = true; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Nâng cao") }, onClick = { showActionMenu = false; showAdvancedSettings = true })
                             if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) DropdownMenuItem(text = { Text("Hủy cắt/sao chép") }, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false })
                         }
                     }

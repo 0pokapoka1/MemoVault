@@ -1148,11 +1148,57 @@ private fun MemoVaultApp(
                     if (copied) { if (!item.delete()) statusMessage = "Đã sao chép vào MemoVault nhưng chưa xóa được bản gốc" else statusMessage = "Đã chuyển vào MemoVault"; refreshKey++ } else statusMessage = "Chuyển thất bại hoặc tên file đã tồn tại"
                     externalActionDialog = false; externalAction = null
                 }) { Text("Di chuyển vào MemoVault") }
+                TextButton(onClick = { infoExternal = item; externalActionDialog = false; externalAction = null }) { Text("Thông tin") }
                 TextButton(onClick = { if (item.delete()) statusMessage = "Đã xóa file" else statusMessage = "Không thể xóa file"; refreshKey++; externalActionDialog = false; externalAction = null }) { Text("Xóa file") }
             }
         }, dismissButton = { TextButton(onClick = { externalActionDialog = false; externalAction = null }) { Text("Đóng") } })
     }
 
+    if (infoFile != null) {
+        val file = infoFile!!
+        val dateFormat = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
+        val created = runCatching {
+            java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).creationTime().toMillis()
+        }.getOrNull()?.takeIf { it > 0L }
+        val modified = file.lastModified().takeIf { it > 0L }
+        AlertDialog(
+            onDismissRequest = { infoFile = null },
+            title = { Text("Thông tin tệp") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Tên: ${file.name}")
+                    Text("Ngày tạo: ${created?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
+                    Text("Chỉnh sửa: ${modified?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
+                    Text("Dung lượng: ${if (file.isDirectory) "Thư mục" else formatFileSize(file.length())}")
+                    Text("Định dạng: ${if (file.isDirectory) "Thư mục" else file.extension.ifBlank { "Không xác định" }}")
+                    Text("Vị trí: MemoVault")
+                    Text("Đường dẫn: ${file.absolutePath}", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { Button(onClick = { infoFile = null }) { Text("Đóng") } }
+        )
+    }
+    if (infoExternal != null) {
+        val item = infoExternal!!
+        val dateFormat = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
+        val modified = item.lastModified().takeIf { it > 0L }
+        AlertDialog(
+            onDismissRequest = { infoExternal = null },
+            title = { Text("Thông tin tệp") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Tên: ${item.name ?: "(không tên)"}")
+                    Text("Ngày tạo: Không khả dụng từ nhà cung cấp lưu trữ")
+                    Text("Chỉnh sửa: ${modified?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
+                    Text("Dung lượng: ${if (item.isDirectory) "Thư mục" else formatFileSize(item.length())}")
+                    Text("Định dạng: ${if (item.isDirectory) "Thư mục" else item.type ?: "TXT"}")
+                    Text("Vị trí: Bộ nhớ thiết bị")
+                    Text("URI: ${item.uri}", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { Button(onClick = { infoExternal = null }) { Text("Đóng") } }
+        )
+    }
     if (createMode != null) {
         AlertDialog(
             onDismissRequest = { createMode = null; newName = "" },
@@ -1173,6 +1219,7 @@ private fun MemoVaultApp(
     if (actionFile != null && fileAction == null) {
         AlertDialog(onDismissRequest = { actionFile = null }, title = { Text(actionFile!!.name) },
             text = { Column {
+                TextButton(onClick = { infoFile = actionFile; actionFile = null }) { Icon(Icons.Default.Description, null); Text("  Thông tin") }
                 TextButton(onClick = { actionInput = actionFile!!.name; fileAction = FileAction.RENAME }) { Icon(Icons.Default.Edit, null); Text("  Đổi tên") }
                 TextButton(onClick = { fileAction = FileAction.DELETE }) { Icon(Icons.Default.Delete, null); Text("  Xóa") }
             } }, confirmButton = { TextButton(onClick = { actionFile = null }) { Text("Đóng") } })

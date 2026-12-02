@@ -392,6 +392,8 @@ private fun MemoVaultApp(
     var autoEditPath by remember { mutableStateOf<String?>(null) }
     var infoFile by remember { mutableStateOf<File?>(null) }
     var infoExternal by remember { mutableStateOf<DocumentFile?>(null) }
+    var renameExternalFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var renameExternalInput by remember { mutableStateOf("") }
     var showThemeManager by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
@@ -480,6 +482,7 @@ private fun MemoVaultApp(
         else -> Color(0xFF8067B7)
     }
     val appBarColor = appThemeAccent
+    val editorNavigationBarColor = selectedDocument?.let { themeAccent(it.editorTheme.value) } ?: appBarColor
     val appThemeOnAccent = if (0.2126f * appThemeAccent.red + 0.7152f * appThemeAccent.green + 0.0722f * appThemeAccent.blue > 0.52f) Color(0xFF202020) else Color.White
     val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else Color(0xFFF7F8FA)
     val statusBarColor = if (selectedDocument != null) {
@@ -489,10 +492,10 @@ private fun MemoVaultApp(
         val window = (context as? Activity)?.window
         if (window != null) {
             window.statusBarColor = statusBarColor.toArgb()
-            window.navigationBarColor = appBarColor.toArgb()
+            window.navigationBarColor = editorNavigationBarColor.toArgb()
             val luminance = 0.2126f * statusBarColor.red + 0.7152f * statusBarColor.green + 0.0722f * statusBarColor.blue
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = luminance > 0.5f
-            val navLuminance = 0.2126f * appBarColor.red + 0.7152f * appBarColor.green + 0.0722f * appBarColor.blue
+            val navLuminance = 0.2126f * editorNavigationBarColor.red + 0.7152f * editorNavigationBarColor.green + 0.0722f * editorNavigationBarColor.blue
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = navLuminance > 0.5f
         }
     }
@@ -913,18 +916,26 @@ private fun MemoVaultApp(
         newName = ""
     }
 
-    BackHandler(enabled = selectedDocument != null || showExternal || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
-        if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
-            clipboardFiles.clear()
-            clipboardExternalFiles.clear()
-            clipboardIsCut = false
-            statusMessage = "Đã hủy thao tác sao chép/cắt"
-        } else {
-            val active = selectedDocument
-            if (active != null) exitCurrentDocument() else {
-                showExternal = false
-                setExternalFolder(externalRoot)
-                externalQuery = ""
+    BackHandler(enabled = selectedDocument != null || showExternal || currentFolder != root || selectedFiles.isNotEmpty() || selectedExternalFiles.isNotEmpty() || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
+        when {
+            selectedFiles.isNotEmpty() -> selectedFiles.clear()
+            selectedExternalFiles.isNotEmpty() -> selectedExternalFiles.clear()
+            selectedDocument != null -> exitCurrentDocument()
+            showExternal -> {
+                val folder = externalFolder
+                if (folder != null && externalRoot != null && folder.uri != externalRoot!!.uri) {
+                    setExternalFolder(folder.parentFile ?: externalRoot)
+                    externalQuery = ""
+                } else {
+                    showExternal = false
+                    setExternalFolder(externalRoot)
+                    externalQuery = ""
+                }
+            }
+            currentFolder != root -> currentFolder = currentFolder.parentFile ?: root
+            clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty() -> {
+                clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                statusMessage = "Đã hủy thao tác sao chép/cắt"
             }
         }
     }
@@ -1354,6 +1365,7 @@ private fun MemoVaultApp(
                             DropdownMenuItem(text = { Text("Cắt") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false })
                             DropdownMenuItem(text = { Text("Dán ${clipboardFiles.size + clipboardExternalFiles.size} mục") }, enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { showActionMenu = false; pasteClipboard() })
                             DropdownMenuItem(text = { Text("Thông tin") }, enabled = selectedExternalFiles.size == 1 && selectedExternalFiles.firstOrNull()?.isFile == true, onClick = { infoExternal = selectedExternalFiles.firstOrNull(); selectedExternalFiles.clear(); showActionMenu = false })
+                            DropdownMenuItem(text = { Text("Đổi tên") }, enabled = selectedExternalFiles.size == 1 && selectedExternalFiles.firstOrNull()?.isFile == true, onClick = { renameExternalFile = selectedExternalFiles.firstOrNull(); renameExternalInput = renameExternalFile?.name.orEmpty().removeSuffix(".txt"); selectedExternalFiles.clear(); showActionMenu = false })
                             DropdownMenuItem(text = { Text("Xóa mục đã chọn") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { showExternalBulkDeleteConfirm = true; showActionMenu = false })
                             if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) DropdownMenuItem(text = { Text("Hủy cắt/sao chép") }, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false })
                         }
@@ -1387,7 +1399,7 @@ private fun MemoVaultApp(
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, onClick = {
                                 if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                            }, onLongClick = { if (item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) } })
+                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
                         }
                     }
                 } else {
@@ -1400,12 +1412,12 @@ private fun MemoVaultApp(
                                     if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
                                     else if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                     else openExternalDocument(item)
-                                }, onLongClick = { if (item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
                                 if (item.isDirectory) Icon(Icons.Default.Folder, null, tint = appThemeAccent)
-                                else Text("📝", fontSize = 18.sp)
+                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
                                 Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                             }
                             if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -1543,7 +1555,7 @@ private fun MemoVaultApp(
                                 if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
                                 else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
                                 else openFile(file)
-                            }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) })
+                            }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true })
                         }
                     }
                 } else {
@@ -1556,12 +1568,12 @@ private fun MemoVaultApp(
                                     if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
                                     else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
                                     else openFile(file)
-                                }, onLongClick = { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }).padding(horizontal = 18.dp, vertical = 7.dp),
+                                }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
                                 if (file.isDirectory) Icon(Icons.Default.Folder, contentDescription = null, tint = appThemeAccent)
-                                else Text("📝", fontSize = 18.sp)
+                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
                                 Text(file.name, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else colors.first)
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))

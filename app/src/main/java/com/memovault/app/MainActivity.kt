@@ -335,7 +335,7 @@ private fun MemoVaultApp(
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val doc = selectedDocument
-        if (uri != null && doc != null && !doc.isExternal) {
+        if (uri != null && doc != null) {
             runCatching {
                 val dir = File(context.filesDir, "themes").apply { mkdirs() }
                 val photo = File(dir, "theme_${System.currentTimeMillis()}.jpg")
@@ -848,7 +848,7 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
-                                    DropdownMenuItem(enabled = doc.savedState.value && !doc.isExternal, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
+                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
                                 }
                             }
                         }
@@ -1161,7 +1161,7 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }
@@ -1196,7 +1196,7 @@ private fun MemoVaultApp(
                         savedThemes.add(entry)
                         themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
                     }
-                }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Text("Lưu theme để dùng lại") }
+                }, enabled = activeDoc != null) { Text("Lưu theme để dùng lại") }
                 if (savedThemes.isNotEmpty()) {
                     Text("Theme của tôi", style = MaterialTheme.typography.titleSmall)
                     savedThemes.forEach { entry ->
@@ -1207,7 +1207,7 @@ private fun MemoVaultApp(
                                 doc.editorTheme.value = value
                                 themePrefs.edit().putString(doc.file.absolutePath, value).apply()
                             }
-                        }, enabled = activeDoc != null && activeDoc?.isExternal == false) { Text(parts.firstOrNull() ?: "Theme đã lưu") }
+                        }, enabled = activeDoc != null) { Text(parts.firstOrNull() ?: "Theme đã lưu") }
                     }
                 }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",

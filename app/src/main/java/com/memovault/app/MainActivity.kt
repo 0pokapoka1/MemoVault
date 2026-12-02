@@ -124,8 +124,8 @@ class MainActivity : ComponentActivity() {
             val themePrefs = remember { getSharedPreferences("document_themes", MODE_PRIVATE) }
             val lightColors = lightColorScheme(
                 primary = Color(0xFF6255A5), secondary = Color(0xFF287F78),
-                background = Color(0xFFF7F6FB), surface = Color(0xFFFFFEFF),
-                surfaceVariant = Color(0xFFECE9F5), primaryContainer = Color(0xFFE5E0FA)
+                background = Color(0xFFF4F2F8), surface = Color(0xFFFFFEFF),
+                surfaceVariant = Color(0xFFE7E4EF), primaryContainer = Color(0xFFE5E0FA)
             )
             val darkColors = darkColorScheme(
                 primary = Color(0xFFC6BDF7), secondary = Color(0xFF8DD5C9),
@@ -454,25 +454,25 @@ private fun MemoVaultApp(
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
-                    actions = {
-                        if (selectedDocument == null) {
+                if (selectedDocument == null) {
+                    TopAppBar(
+                        title = { Text("MemoVault", fontWeight = FontWeight.SemiBold) },
+                        actions = {
                             IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }) { Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị") }
                             IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt") }
                             IconButton(onClick = { gridMode = !gridMode }) { Icon(if (gridMode) Icons.Default.List else Icons.Default.GridView, contentDescription = "Đổi kiểu hiển thị") }
                             IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
                             IconButton(onClick = { createMode = CreateMode.FILE }) { Icon(Icons.Default.Add, contentDescription = "Tạo tệp") }
-                        } else {
-                            IconButton(onClick = { showExportOptions = true }) { Icon(Icons.Default.FolderOpen, contentDescription = "Xuất tệp ra bộ nhớ thiết bị") }
                         }
-                    }
-                )
+                    )
+                }
                 if (tabs.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         tabs.forEach { tab ->
                             Surface(
@@ -482,17 +482,17 @@ private fun MemoVaultApp(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 11.dp, end = 3.dp)
+                                    modifier = Modifier.padding(start = 7.dp, end = 2.dp)
                                 ) {
                                     Text(
                                         text = tab.title + if (!tab.savedState.value) " •" else "",
-                                        modifier = Modifier.width(132.dp).clickable { selectedDocument = tab }.padding(vertical = 8.dp),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.width(88.dp).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
+                                        style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(15.dp))
+                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(25.dp)) {
+                                        Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(13.dp))
                                     }
                                 }
                             }
@@ -503,9 +503,11 @@ private fun MemoVaultApp(
                 val activeDoc = selectedDocument
                 if (activeDoc != null) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 1.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 4.dp, vertical = 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         activeDoc.editorRevision.value
                         IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
@@ -514,18 +516,18 @@ private fun MemoVaultApp(
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
+                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
                         IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
                             activeDoc.editor?.redo()
                             activeDoc.editor?.text?.toString()?.let {
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
-                        if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }) {
+                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
+                        if (!activeDoc.isExternal) IconButton(onClick = { isEditing = !isEditing }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value))
                         }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
                         if (searchActive && activeDoc.searchResultCount.value > 0) {
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoPrevious()
@@ -543,8 +545,11 @@ private fun MemoVaultApp(
                                 searchResultIndex = 0
                             }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
                         }
-                        IconButton(onClick = { showSettings = true }) {
+                        IconButton(onClick = { showSettings = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
+                        }
+                        if (!activeDoc.isExternal) IconButton(onClick = { showExportOptions = true }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Xuất tệp ra bộ nhớ thiết bị")
                         }
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -564,7 +569,9 @@ private fun MemoVaultApp(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 10.dp, end = 12.dp, top = 1.dp, bottom = 1.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
@@ -735,7 +742,7 @@ private fun MemoVaultApp(
                     Text("Bộ nhớ thiết bị", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục khác") }
                 }
-                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), singleLine = true, label = { Text("Tìm TXT trong thư mục được cấp quyền") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val externalItems = remember(folder, refreshKey, externalQuery) {
                     fun collect(dir: DocumentFile, out: MutableList<DocumentFile>) {
                         dir.listFiles().forEach { child ->
@@ -782,7 +789,7 @@ private fun MemoVaultApp(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp, max = 54.dp).padding(horizontal = 14.dp, vertical = 1.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, label = { Text("Tìm file và thư mục") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)

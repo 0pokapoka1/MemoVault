@@ -1066,20 +1066,26 @@ private fun MemoVaultApp(
                     color = appBarColor,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (folder != null && folder.uri != externalRoot?.uri) externalFolder = folder.parentFile ?: externalRoot else showExternal = false }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Quay lại")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 7.dp)) {
+                            Text("Notes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        Column(Modifier.weight(1f).padding(start = 3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Notes", modifier = Modifier.clickable { showExternal = false; currentFolder = root }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                                Text(" / " + (folder?.name ?: "Bộ nhớ thiết bị"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                        Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
+                            if (folder != null && folder.uri != externalRoot?.uri) externalFolder = folder.parentFile ?: externalRoot
+                            else if (externalRoot == null) treePicker.launch(null) else externalFolder = externalRoot
+                        }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text("BỘ NHỚ THIẾT BỊ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = MaterialTheme.colorScheme.primary)
                         }
-                        IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else externalFolder = externalRoot }) { Icon(Icons.Default.FolderOpen, "Thư mục thiết bị") }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { singleFilePicker.launch(arrayOf("text/plain", "text/*")) }) { Text("Chọn tệp") }
-                        IconButton(onClick = { treePicker.launch(null) }) { Icon(Icons.Default.FolderOpen, "Chọn thư mục") }
+                        TextButton(onClick = { treePicker.launch(null) }) { Text("Chọn thư mục") }
                     }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
@@ -1175,20 +1181,27 @@ private fun MemoVaultApp(
                     color = appBarColor,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Notes", modifier = Modifier.clickable { currentFolder = root; showExternal = false }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text("Notes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 val relativePath = currentFolder.relativeTo(root).path
                                 if (relativePath != ".") Text(" / " + relativePath, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (currentFolder != root) IconButton(onClick = { currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
+                                }
                             }
                             Text(currentFolder.name.ifBlank { "MemoVault" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot } }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.FolderOpen, "Bộ nhớ thiết bị") }
-                        if (currentFolder != root) {
-                            IconButton(onClick = { currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục")
+                        Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                        Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
+                            if (externalRoot == null) treePicker.launch(null) else { showExternal = true; externalFolder = externalRoot }
+                        }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

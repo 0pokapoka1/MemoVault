@@ -1448,14 +1448,6 @@ private fun MemoVaultApp(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFiles.isNotEmpty()) {
                         Text("${selectedFiles.size} mục đã chọn", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                        IconButton(onClick = {
-                            val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear() }
-                        }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
-                        IconButton(onClick = {
-                            val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-                            if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear() }
-                        }) { Icon(Icons.Default.ContentCut, "Cắt") }
                     } else {
                         Text("${entries.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1578,7 +1570,7 @@ private fun MemoVaultApp(
     }
 
     if (showExternalBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = { val allDeleted = selectedExternalFiles.toList().all { item -> val ok = item.delete(); if (ok) themePrefs.edit().remove("external_theme:${item.uri}").apply(); ok }; selectedExternalFiles.clear(); statusMessage = if (allDeleted) "Đã xóa các mục đã chọn" else "Một số mục không thể xóa"; refreshKey++; showExternalBulkDeleteConfirm = false }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })
+        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, confirmButton = { Button(onClick = { var allDeleted = true; selectedExternalFiles.toList().forEach { item -> val ok = item.delete(); if (ok) themePrefs.edit().remove("external_theme:${item.uri}").apply() else allDeleted = false }; selectedExternalFiles.clear(); statusMessage = if (allDeleted) "Đã xóa các mục đã chọn" else "Một số mục không thể xóa"; refreshKey++; showExternalBulkDeleteConfirm = false }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
 
     if (infoFile != null) {

@@ -14,6 +14,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,7 +152,8 @@ private data class OpenDocument(
     val undoStack: MutableList<String> = mutableStateListOf(),
     val redoStack: MutableList<String> = mutableStateListOf(),
     val encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
-    val isExternal: Boolean = false
+    val isExternal: Boolean = false,
+    val cursorPosition: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)
 )
 
 private enum class CreateMode { FILE, FOLDER }
@@ -216,6 +221,19 @@ private fun MemoVaultApp(
     var showPasteConflictDialog by remember { mutableStateOf(false) }
     val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
+    val activeSearchPositions = remember(selectedDocument?.textState?.value, findQuery, findCaseSensitive, searchActive) {
+        val source = selectedDocument?.textState?.value.orEmpty()
+        if (!searchActive || findQuery.isBlank()) emptyList() else {
+            val flags = if (findCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+            Regex(Regex.escape(findQuery), flags).findAll(source).map { it.range.first }.toList()
+        }
+    }
+    fun goToSearchResult(index: Int) {
+        val doc = selectedDocument ?: return
+        if (activeSearchPositions.isEmpty()) return
+        searchResultIndex = ((index % activeSearchPositions.size) + activeSearchPositions.size) % activeSearchPositions.size
+        doc.cursorPosition.value = activeSearchPositions[searchResultIndex].coerceIn(0, doc.textState.value.length)
+    }
     val savedThemes = remember { mutableStateListOf<String>().apply { addAll(themePrefs.getString("_saved_theme_list", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
     val externalAccessPrefs = remember { context.getSharedPreferences("external_access", android.content.Context.MODE_PRIVATE) }
     var externalRoot by remember { mutableStateOf(externalAccessPrefs.getString("tree_uri", null)?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }) }
@@ -286,7 +304,7 @@ private fun MemoVaultApp(
             val decoded = decodeTextBytes(bytes)
             val text = decoded.first
             val temp = File(context.cacheDir, "external_read_${item.name?.hashCode() ?: System.nanoTime()}.txt")
-            temp.writeText(text, Charsets.UTF_8)
+            temp.writeBytes(bytes)
             val existing = tabs.firstOrNull { it.isExternal && it.title == item.name }
             selectedDocument = existing ?: OpenDocument(temp, item.name ?: "Tệp TXT", mutableStateOf(text), mutableStateOf(text), mutableStateOf(true), mutableStateOf("Default"), encoding = decoded.second, isExternal = true).also { tabs.add(it) }
             isEditing = false
@@ -455,6 +473,12 @@ private fun MemoVaultApp(
                             Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value))
                         }
                         IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
+                        if (searchActive && activeSearchPositions.isNotEmpty()) {
+                            IconButton(onClick = { goToSearchResult(searchResultIndex - 1) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước") }
+                            Text("${searchResultIndex + 1}/${activeSearchPositions.size}", style = MaterialTheme.typography.labelSmall)
+                            IconButton(onClick = { goToSearchResult(searchResultIndex + 1) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp") }
+                            IconButton(onClick = { searchActive = false; searchResultIndex = 0 }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
+                        }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value))
                         }
@@ -521,15 +545,16 @@ private fun MemoVaultApp(
                             Box(Modifier.fillMaxSize().background((if (light > 0.45f) Color.White else Color.Black).copy(alpha = 0.60f)))
                         }
                         BasicTextField(
-                        value = doc.textState.value,
+                        value = TextFieldValue(doc.textState.value, selection = TextRange(doc.cursorPosition.value.coerceIn(0, doc.textState.value.length))),
                         readOnly = !isEditing,
-                        onValueChange = {
-                            if (it != doc.textState.value) {
+                        onValueChange = { fieldValue ->
+                            doc.cursorPosition.value = fieldValue.selection.start
+                            if (fieldValue.text != doc.textState.value) {
                                 doc.undoStack.add(doc.textState.value)
                                 if (doc.undoStack.size > 100) doc.undoStack.removeAt(0)
                                 doc.redoStack.clear()
-                                doc.textState.value = it
-                                doc.savedState.value = it == doc.savedText.value
+                                doc.textState.value = fieldValue.text
+                                doc.savedState.value = fieldValue.text == doc.savedText.value
                             }
                         },
                         modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -555,7 +580,9 @@ private fun MemoVaultApp(
                         )
                     )
                         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("ENCODING · ${doc.encoding.charset.name()}", style = MaterialTheme.typography.labelSmall, color = editorColors.second)
+                            val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
+                            val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
+                            Text("$encodingLabel · $lineEnding", style = MaterialTheme.typography.labelSmall, color = editorColors.second)
                             Text("TXT", style = MaterialTheme.typography.labelSmall, color = editorColors.second)
                         }
                 }
@@ -799,6 +826,7 @@ private fun MemoVaultApp(
                 Button(enabled = findQuery.isNotBlank() && matchCount > 0, onClick = {
                     searchActive = true
                     searchResultIndex = 0
+                    selectedDocument?.cursorPosition?.value = matchRanges.firstOrNull() ?: 0
                     showFindDialog = false
                 }) { Text("Tìm và đánh dấu") }
                 TextButton(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && !doc.isExternal, onClick = {

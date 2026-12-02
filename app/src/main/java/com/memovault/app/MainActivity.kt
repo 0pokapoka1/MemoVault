@@ -1724,6 +1724,37 @@ private fun MemoVaultApp(
             }) { Text("Xác nhận") } },
             dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
     }
+    if (renameExternalFile != null) {
+        AlertDialog(
+            onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
+            title = { Text("Đổi tên tệp trong bộ nhớ thiết bị") },
+            text = { OutlinedTextField(value = renameExternalInput, onValueChange = { renameExternalInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { Text(".txt") }) },
+            confirmButton = {
+                Button(onClick = {
+                    val source = renameExternalFile
+                    val entered = renameExternalInput.trim()
+                    val newName = if (entered.endsWith(".txt", true)) entered else "$entered.txt"
+                    if (source == null || entered.isBlank()) statusMessage = "Tên tệp không hợp lệ"
+                    else if (tabs.any { it.isExternal && it.externalUri == source.uri }) statusMessage = "Hãy đóng tệp trước khi đổi tên"
+                    else {
+                        val oldUri = source.uri
+                        val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
+                        val ok = runCatching { source.renameTo(newName) }.getOrDefault(false)
+                        if (ok) {
+                            val renamed = source.parentFile?.findFile(newName)
+                            themePrefs.edit().remove("external_theme:$oldUri").apply()
+                            if (renamed != null && oldTheme != null) themePrefs.edit().putString("external_theme:${renamed.uri}", oldTheme).apply()
+                            statusMessage = "Đã đổi tên tệp"
+                            refreshKey++
+                        } else statusMessage = "Không thể đổi tên tệp tại vị trí này"
+                    }
+                    renameExternalFile = null
+                    renameExternalInput = ""
+                }) { Text("Đổi tên") }
+            },
+            dismissButton = { TextButton(onClick = { renameExternalFile = null; renameExternalInput = "" }) { Text("Hủy") } }
+        )
+    }
     if (showFindDialog && selectedDocument != null) {
         val doc = selectedDocument!!
         val editorRevision = doc.editorRevision.value
@@ -2038,30 +2069,27 @@ private fun FileTile(file: File, selected: Boolean, theme: String, onClick: () -
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = file.isFile
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
         shape = RoundedCornerShape(13.dp),
-        border = if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surface
-        )
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
+        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(start = 7.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
+                .padding(horizontal = 5.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            if (isMemo) Text("📝", fontSize = 17.sp)
-            else Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(
-                file.name,
-                modifier = Modifier.weight(1f).padding(start = 5.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(Modifier.fillMaxWidth().height(25.dp), contentAlignment = Alignment.Center) {
+                if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
+                else Icon(Icons.Default.Folder, contentDescription = "Thư mục", modifier = Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
+                if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
+            }
+            Text(file.name, modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -2072,20 +2100,27 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
     val isMemo = item.isFile
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent)
-                .padding(start = 7.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
+                .padding(horizontal = 5.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (isMemo) Text("📝", fontSize = 17.sp)
-            else Icon(Icons.Default.Folder, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(item.name ?: "(không tên)", Modifier.weight(1f).padding(start = 5.dp), style = MaterialTheme.typography.labelSmall,
-                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().height(25.dp), contentAlignment = Alignment.Center) {
+                if (isMemo) Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(22.dp))
+                else Icon(Icons.Default.Folder, contentDescription = "Thư mục", modifier = Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
+                if (selected) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
+            }
+            Text(item.name ?: "(không tên)", modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

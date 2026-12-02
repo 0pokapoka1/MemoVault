@@ -1154,7 +1154,7 @@ private fun MemoVaultApp(
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = appBarColor,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1257,7 +1257,7 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, onClick = {
-                                if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item)
+                                if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
                             }, onMore = { externalAction = item; externalActionDialog = true })
                         }
                     }
@@ -1268,7 +1268,7 @@ private fun MemoVaultApp(
                             val colors = themeTileColors(theme, appThemeAccent)
                             Row(
                                 Modifier.fillMaxWidth().clickable {
-                                    if (item.isDirectory) { externalFolder = item; externalQuery = "" } else openExternalDocument(item)
+                                    if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
                                 }.padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1308,7 +1308,7 @@ private fun MemoVaultApp(
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = appBarColor,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -394,8 +394,6 @@ private fun MemoVaultApp(
     var infoFile by remember { mutableStateOf<File?>(null) }
     var infoExternal by remember { mutableStateOf<DocumentFile?>(null) }
     var showThemeManager by remember { mutableStateOf(false) }
-    var showThemeNameDialog by remember { mutableStateOf(false) }
-    var themeNameInput by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
@@ -549,7 +547,6 @@ private fun MemoVaultApp(
     var externalIndex by remember { mutableStateOf<List<File>>(emptyList()) }
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
-    var externalAction by remember { mutableStateOf<DocumentFile?>(null) }
     val saveAsPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
         val source = pendingSaveAs
         if (uri != null && source != null) runCatching {

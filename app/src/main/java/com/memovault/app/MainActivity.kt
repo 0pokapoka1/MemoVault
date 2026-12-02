@@ -1599,10 +1599,14 @@ private fun MemoVaultApp(
                     }) { Text("Áp dụng vùng cắt") }
                 }
                 TextButton(onClick = {
-                    themeNameInput = ""
-                    showEditorSettings = false
-                    showThemeNameDialog = true
-                }, enabled = activeDoc != null) { Text("Lưu theme với tên riêng") }
+                    activeDoc?.let { doc ->
+                        if (savedThemes.none { it == doc.editorTheme.value }) {
+                            savedThemes.add(doc.editorTheme.value)
+                            themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
+                        }
+                        statusMessage = "Đã lưu theme"
+                    }
+                }, enabled = activeDoc != null) { Text("Lưu theme này") }
                 TextButton(onClick = {
                     showEditorSettings = false
                     showThemeManager = true
@@ -1611,55 +1615,37 @@ private fun MemoVaultApp(
                     style = MaterialTheme.typography.bodySmall)
             } }, confirmButton = { Button(onClick = { showEditorSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showEditorSettings = false }) { Text("Đóng") } })
     }
-    if (showThemeNameDialog) {
-        AlertDialog(
-            onDismissRequest = { showThemeNameDialog = false },
-            title = { Text("Đặt tên theme") },
-            text = {
-                OutlinedTextField(value = themeNameInput, onValueChange = { themeNameInput = it }, singleLine = true, label = { Text("Tên theme") })
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val active = selectedDocument
-                    val name = themeNameInput.trim().replace("|", " ").take(40)
-                    if (active != null && name.isNotBlank()) {
-                        savedThemes.add("$name|${active.editorTheme.value}")
-                        themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
-                        showThemeNameDialog = false
-                        statusMessage = "Đã lưu theme"
-                    }
-                }, enabled = themeNameInput.isNotBlank() && selectedDocument != null) { Text("Lưu") }
-            },
-            dismissButton = { TextButton(onClick = { showThemeNameDialog = false }) { Text("Hủy") } }
-        )
-    }
     if (showThemeManager) {
         AlertDialog(
             onDismissRequest = { showThemeManager = false },
-            title = { Text("Quản lý theme") },
+            title = { Text("Quản lý theme riêng") },
             text = {
                 if (savedThemes.isEmpty()) Text("Chưa có theme nào được lưu.")
                 else Column(Modifier.verticalScroll(rememberScrollState())) {
-                    savedThemes.forEachIndexed { index, entry ->
-                        val parts = entry.split("|", limit = 2)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = {
-                                    selectedDocument?.let { doc ->
-                                        val value = parts.getOrNull(1) ?: "Default"
-                                        doc.editorTheme.value = value
-                                        themePrefs.edit().putString(documentThemeKey(doc), value).apply()
-                                        statusMessage = "Đã áp dụng theme ${parts.firstOrNull().orEmpty()}"
+                    savedThemes.chunked(4).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            group.forEach { entry ->
+                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon")
+                                val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, onClick = {
+                                        selectedDocument?.let { doc ->
+                                            doc.editorTheme.value = value
+                                            themePrefs.edit().putString(documentThemeKey(doc), value).apply()
+                                            statusMessage = "Đã áp dụng theme"
+                                        }
+                                    })
+                                    IconButton(onClick = {
+                                        savedThemes.remove(entry)
+                                        themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
+                                    }, modifier = Modifier.align(Alignment.TopEnd).size(22.dp)) {
+                                        Icon(Icons.Default.Close, contentDescription = "Xóa theme", modifier = Modifier.size(13.dp))
                                     }
-                                },
-                                modifier = Modifier.weight(1f),
-                                enabled = selectedDocument != null
-                            ) { Text(parts.firstOrNull() ?: "Theme đã lưu", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            IconButton(onClick = {
-                                savedThemes.removeAt(index)
-                                themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
-                            }) { Icon(Icons.Default.Delete, contentDescription = "Xóa theme") }
+                                }
+                            }
+                            repeat(4 - group.size) { Spacer(Modifier.weight(1f)) }
                         }
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             },

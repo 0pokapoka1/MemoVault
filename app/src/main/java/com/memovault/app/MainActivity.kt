@@ -9,21 +9,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
@@ -57,7 +45,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,7 +53,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -83,7 +69,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
@@ -95,12 +80,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Save
@@ -168,11 +151,8 @@ private data class OpenDocument(
     val textState: androidx.compose.runtime.MutableState<String>,
     val savedState: androidx.compose.runtime.MutableState<Boolean>,
     val editorTheme: androidx.compose.runtime.MutableState<String>,
-    val undoStack: MutableList<String> = mutableStateListOf(),
-    val redoStack: MutableList<String> = mutableStateListOf(),
     var encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false,
-    val cursorPosition: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var editorContent: Content? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
@@ -182,7 +162,7 @@ private data class OpenDocument(
     var pendingReplaceText: String? = null
 )
 
-private fun memoVaultEditorColorScheme(background: Color, foreground: Color, accent: Color): EditorColorScheme {
+private fun memoVaultEditorColorScheme(foreground: Color, accent: Color): EditorColorScheme {
     return EditorColorScheme().apply {
         setColor(EditorColorScheme.WHOLE_BACKGROUND, android.graphics.Color.TRANSPARENT)
         setColor(EditorColorScheme.TEXT_NORMAL, foreground.toArgb())
@@ -639,7 +619,7 @@ private fun MemoVaultApp(
                             Box(Modifier.fillMaxSize().background((if (light > 0.55f) Color.White else Color.Black).copy(alpha = photoDim)))
                         }
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
-                            memoVaultEditorColorScheme(editorColors.first, editorColors.second, themeAccent(doc.editorTheme.value))
+                            memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value))
                         }
                         key(doc) {
                             AndroidView(

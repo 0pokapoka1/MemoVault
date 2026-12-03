@@ -237,6 +237,10 @@ private data class OpenDocument(
     var editorContent: Content? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
+    var cursorLeftLine: Int = 0,
+    var cursorLeftColumn: Int = 0,
+    var cursorRightLine: Int = 0,
+    var cursorRightColumn: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false,
@@ -1407,7 +1411,17 @@ private fun MemoVaultApp(
                                         if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        post { if (doc.scrollY > 0) scrollTo(0, doc.scrollY) }
+                                        post {
+                                            runCatching {
+                                                val lineCount = text.lineCount
+                                                val leftLine = doc.cursorLeftLine.coerceIn(0, (lineCount - 1).coerceAtLeast(0))
+                                                val rightLine = doc.cursorRightLine.coerceIn(0, (lineCount - 1).coerceAtLeast(0))
+                                                val leftColumn = doc.cursorLeftColumn.coerceIn(0, text.getColumnCount(leftLine))
+                                                val rightColumn = doc.cursorRightColumn.coerceIn(0, text.getColumnCount(rightLine))
+                                                setSelectionRegion(leftLine, leftColumn, rightLine, rightColumn, false)
+                                            }
+                                            if (doc.scrollY > 0) scrollTo(0, doc.scrollY)
+                                        }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
@@ -1472,6 +1486,13 @@ private fun MemoVaultApp(
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
                                     doc.scrollY = editor.scrollY
+                                    runCatching {
+                                        val cursor = editor.cursor
+                                        doc.cursorLeftLine = cursor.leftLine
+                                        doc.cursorLeftColumn = cursor.leftColumn
+                                        doc.cursorRightLine = cursor.rightLine
+                                        doc.cursorRightColumn = cursor.rightColumn
+                                    }
                                     doc.editorContent = content
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null

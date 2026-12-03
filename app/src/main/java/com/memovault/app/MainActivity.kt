@@ -642,7 +642,7 @@ private fun MemoVaultApp(
                 "Graphite", "Sunset", "Navy", "PaleGold",
                 "Coral", "Sky", "Mint", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose",
                 "IceBlue", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus",
-                "Lilac", "Lavender", "Sage" -> "Graphite"
+                "Lilac", "Lavender", "Sage" -> "Gray"
                 else -> themePrefs.getString("setting_app_theme", "Gray") ?: "Gray"
             }
         )

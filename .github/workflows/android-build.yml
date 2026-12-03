@@ -58,20 +58,28 @@ jobs:
         if: steps.signing.outputs.ready != 'true'
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
+      - name: Name numbered release APK
+        if: steps.signing.outputs.ready == 'true'
+        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/MemoVault-000.apk
+
       - name: Upload signed release APK
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: MemoVault-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: MemoVault-000
+          path: app/build/outputs/apk/release/MemoVault-000.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Name numbered debug APK
+        if: steps.signing.outputs.ready != 'true'
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MemoVault-000-debug.apk
 
       - name: Upload debug APK
         if: steps.signing.outputs.ready != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: MemoVault-debug-temporary
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: MemoVault-000-debug
+          path: app/build/outputs/apk/debug/MemoVault-000-debug.apk
           if-no-files-found: error
           retention-days: 14

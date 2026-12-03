@@ -1062,10 +1062,9 @@ private fun MemoVaultApp(
                             createdTarget?.uri?.let { uri -> themePrefs.edit().putString("external_theme:$uri", theme).apply() }
                         }
                         if (clipboardIsCut) {
-                            if (src.delete()) {
-                                completed.add(src)
-                                themePrefs.edit().remove(src.absolutePath).apply()
-                            } else moveDeleteFailed = true
+                            completed.add(src)
+                            if (src.delete()) themePrefs.edit().remove(src.absolutePath).apply()
+                            else moveDeleteFailed = true
                         }
                     }
                 }
@@ -1092,7 +1091,11 @@ private fun MemoVaultApp(
                     if (copied) {
                         success++
                         themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString("external_theme:${target!!.uri}", theme).apply() }
-                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else moveDeleteFailed = true }
+                        if (clipboardIsCut) {
+                            completedExternal.add(src)
+                            if (src.delete()) themePrefs.edit().remove("external_theme:${src.uri}").apply()
+                            else moveDeleteFailed = true
+                        }
                     }
                 }
             }
@@ -1115,7 +1118,11 @@ private fun MemoVaultApp(
                     if (copied) {
                         success++
                         themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString(dst.absolutePath, theme).apply() }
-                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else moveDeleteFailed = true }
+                        if (clipboardIsCut) {
+                            completedExternal.add(src)
+                            if (src.delete()) themePrefs.edit().remove("external_theme:${src.uri}").apply()
+                            else moveDeleteFailed = true
+                        }
                     }
                 }
             }

@@ -264,8 +264,8 @@ private enum class FileAction { RENAME }
 internal fun normalizeAppTheme(savedTheme: String?): String {
     val value = savedTheme ?: "Gray"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
+    if (appThemePalette.any { it.first == value }) return value
     return when (value) {
-        "Yellow", "Orange", "Red", "Green", "Teal", "Blue", "Purple", "Pink", "Brown", "Gray" -> value
         "Graphite", "Slate", "Steel", "Charcoal", "Silver", "Lavender" -> "Gray"
         "PaleGold", "Citrus" -> "Yellow"
         "Sunset", "Terracotta", "Apricot", "Amber", "Copper", "Coral" -> "Orange"
@@ -279,6 +279,24 @@ internal fun normalizeAppTheme(savedTheme: String?): String {
         else -> "Gray"
     }
 }
+
+private val appThemePalette = listOf(
+    "Yellow" to Color(0xFFC69A16),
+    "Orange" to Color(0xFFC87532),
+    "Red" to Color(0xFFC4514D),
+    "Green" to Color(0xFF56804B),
+    "Teal" to Color(0xFF32877F),
+    "Blue" to Color(0xFF477BAE),
+    "Purple" to Color(0xFF8063A8),
+    "Pink" to Color(0xFFC06D8A),
+    "Brown" to Color(0xFF8A6B52),
+    "Gray" to Color(0xFF59636D)
+)
+
+private val fileThemePresets = listOf(
+    "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
+    "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Gray"
+)
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }
 
@@ -664,18 +682,7 @@ private fun MemoVaultApp(
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
-    val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else when (appTheme) {
-        "Yellow" -> Color(0xFFC69A16)
-        "Orange" -> Color(0xFFC87532)
-        "Red" -> Color(0xFFC4514D)
-        "Green" -> Color(0xFF56804B)
-        "Teal" -> Color(0xFF32877F)
-        "Blue" -> Color(0xFF477BAE)
-        "Purple" -> Color(0xFF8063A8)
-        "Pink" -> Color(0xFFC06D8A)
-        "Brown" -> Color(0xFF8A6B52)
-        else -> Color(0xFF59636D)
-    }
+    val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else appThemePalette.firstOrNull { it.first == appTheme }?.second ?: Color(0xFF59636D)
     val appBarColor = appThemeAccent
     val editorNavigationBarColor = if (selectedDocument != null) MaterialTheme.colorScheme.surfaceVariant else appBarColor
     val appThemeOnAccent = bestOnColor(appThemeAccent)
@@ -2324,19 +2331,9 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        items(listOf("Yellow", "Orange", "Red", "Green", "Teal", "Blue", "Purple", "Pink", "Brown", "Gray")) { theme ->
-                            val tint = when (theme) {
-                                "Yellow" -> Color(0xFFC69A16)
-                                "Orange" -> Color(0xFFC87532)
-                                "Red" -> Color(0xFFC4514D)
-                                "Green" -> Color(0xFF56804B)
-                                "Teal" -> Color(0xFF32877F)
-                                "Blue" -> Color(0xFF477BAE)
-                                "Purple" -> Color(0xFF8063A8)
-                                "Pink" -> Color(0xFFC06D8A)
-                                "Brown" -> Color(0xFF8A6B52)
-                                else -> Color(0xFF59636D)
-                            }
+                        items(appThemePalette) { option ->
+                            val theme = option.first
+                            val tint = option.second
                             Column(
                                 modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -2431,7 +2428,7 @@ private fun MemoVaultApp(
                 Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
                 Text("Khi bật giao diện tối, mọi theme sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val activeDoc = selectedDocument
-                val fileThemes = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Gray")
+                val fileThemes = fileThemePresets
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     modifier = Modifier.fillMaxWidth().height(124.dp),
@@ -2519,7 +2516,7 @@ private fun MemoVaultApp(
                     savedThemes.chunked(4).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { entry ->
-                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Gray", "Custom")
+                                val known = fileThemePresets + "Custom"
                                 val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                     ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, appThemeAccent, onClick = {

@@ -430,54 +430,6 @@ private fun ColorHslPicker(title:String, selectedColor:Color, onColorChange:(Col
     }
 }
 
-@Composable
-private fun ColorWheelPicker(selectedColor: Color, onColorChange: (Color) -> Unit) {
-    val wheelColors = (0..6).map { index ->
-        Color(android.graphics.Color.HSVToColor(floatArrayOf(index * 60f, 1f, 1f)))
-    }
-    Canvas(
-        Modifier.fillMaxWidth().height(244.dp)
-            .pointerInput(Unit) {
-                fun choose(point: Offset) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val dx = point.x - center.x
-                    val dy = point.y - center.y
-                    val radius = (minOf(size.width, size.height) / 2f - 8.dp.toPx()).coerceAtLeast(1f)
-                    val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
-                    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
-                    val saturation = (distance / radius).coerceIn(0.08f, 1f)
-                    onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f))))
-                }
-                detectTapGestures { choose(it) }
-            }
-            .pointerInput(Unit) {
-                fun choose(point: Offset) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val dx = point.x - center.x
-                    val dy = point.y - center.y
-                    val radius = (minOf(size.width, size.height) / 2f - 8.dp.toPx()).coerceAtLeast(1f)
-                    val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
-                    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
-                    onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (distance / radius).coerceIn(0.08f, 1f), 1f))))
-                }
-                detectDragGestures(onDragStart = { choose(it) }, onDrag = { change, _ -> choose(change.position) })
-            }
-    ) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = minOf(size.width, size.height) / 2f - 8.dp.toPx()
-        drawCircle(Brush.sweepGradient(wheelColors), radius = radius, center = center)
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.98f), Color.Transparent), center, radius), radius = radius, center = center)
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(selectedColor.toArgb(), hsv)
-        val angle = Math.toRadians(hsv[0].toDouble())
-        val markerRadius = radius * hsv[1]
-        val marker = Offset(center.x + kotlin.math.cos(angle).toFloat() * markerRadius, center.y + kotlin.math.sin(angle).toFloat() * markerRadius)
-        drawCircle(Color.White, radius = 9.dp.toPx(), center = marker)
-        drawCircle(Color.Black, radius = 7.dp.toPx(), center = marker, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-        drawCircle(selectedColor, radius = 5.dp.toPx(), center = marker)
-    }
-}
-
 private fun extractPhotoTilePalette(bitmap: android.graphics.Bitmap, zoom: Float, panX: Float, panY: Float): Triple<String, String, String> {
     val targetAspect = 0.56f
     val imageAspect = bitmap.width.toFloat() / bitmap.height.toFloat()

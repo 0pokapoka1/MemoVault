@@ -2936,7 +2936,6 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val colors = themeTileColors(theme, folderTint)
     val isMemo = item.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
@@ -2947,14 +2946,14 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected && isMemo) Color.Transparent else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
+                .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
-                        tint = if (isMemo) colors.first else folderTint,
+                        tint = folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                     Spacer(Modifier.width(7.dp))
@@ -2975,7 +2974,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                 ) {
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
-                        tint = if (isMemo) colors.first else folderTint,
+                        tint = folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                     Spacer(Modifier.height(3.dp))
@@ -2986,7 +2985,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, colors.second) else folderTextColor,
+                        color = folderTextColor,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }

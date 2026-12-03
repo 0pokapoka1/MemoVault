@@ -261,7 +261,7 @@ private data class EditorUiConfig(
 
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
-private enum class SortMode { NAME, MODIFIED, SIZE }
+internal enum class SortMode { NAME, MODIFIED, SIZE }
 
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 

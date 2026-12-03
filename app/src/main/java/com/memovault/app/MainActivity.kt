@@ -1027,11 +1027,9 @@ private fun MemoVaultApp(
 
     fun moveRecursivelySafe(source: File, target: File): Boolean {
         if (target.exists()) return false
-        if (runCatching { source.renameTo(target) }.getOrDefault(false)) return true
-        if (!copyRecursivelySafe(source, target)) return false
-        if (runCatching { source.deleteRecursively() }.getOrDefault(false)) return true
-        target.deleteRecursively()
-        return false
+        // Internal Notes stays on one filesystem: use an atomic rename and fail safely
+        // rather than risk a partial recursive copy/delete when a move is interrupted.
+        return runCatching { source.renameTo(target) }.getOrDefault(false)
     }
 
     fun pasteClipboard() {

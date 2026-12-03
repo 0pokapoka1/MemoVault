@@ -1261,7 +1261,7 @@ private fun MemoVaultApp(
                                     }
                                 }
                             }
-                            IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
+                            if (!showExternal) IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
                         }
                     )
                 }

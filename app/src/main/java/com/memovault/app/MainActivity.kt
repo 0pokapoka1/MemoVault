@@ -289,7 +289,7 @@ internal fun normalizeAppTheme(savedTheme: String?): String {
         "SteelBlue" to "Ocean", "Charcoal" to "Ocean", "Graphite" to "Ocean",
         "Gray" to "Ocean", "Slate" to "Ocean",
         "Yellow" to "Honey", "Citron" to "Lime", "Citrus" to "Lime",
-        "Red" to "Garnet", "Ruby" to "Garnet", "Wine" to "Garnet",
+        "Red" to "Terracotta", "Ruby" to "Terracotta", "Wine" to "Terracotta", "Garnet" to "Terracotta",
         "Green" to "Moss", "Emerald" to "Pine", "Jade" to "Pine",
         "Forest" to "Pine", "Evergreen" to "Pine", "Spring" to "Lime",
         "Teal" to "Moss", "Sage" to "Olive",
@@ -326,13 +326,13 @@ internal val appThemePalette = listOf(
     "Honey" to Color(0xFFC8C36A),
     "Sand" to Color(0xFFB38E56),
     "Olive" to Color(0xFFACC987),
-    "Garnet" to Color(0xFF8D2A3E),
     "Lilac" to Color(0xFFB287C9),
 )
 
 private val fileThemePresets = listOf(
     "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
-    "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red"
+    "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
+    "Blossom", "Lagoon", "Citrine", "Carbon"
 )
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }
@@ -382,6 +382,10 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
         "Yellow" -> Color(0xFFFFF7D6)
         "Blue" -> Color(0xFFEAF2FC)
         "Gray" -> Color(0xFFEFF1F3)
+        "Blossom" -> Color(0xFFFFF0F5)
+        "Lagoon" -> Color(0xFFE5F5F4)
+        "Citrine" -> Color(0xFFFFF8D9)
+        "Carbon" -> Color(0xFFE8EAED)
         "Photo" -> {
             val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
             val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
@@ -422,6 +426,10 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
         "Yellow" -> Color(0xFFB38B16)
         "Blue" -> Color(0xFF477BBE)
         "Gray" -> Color(0xFF68737D)
+        "Blossom" -> Color(0xFFBC6F8F)
+        "Lagoon" -> Color(0xFF3E8F8A)
+        "Citrine" -> Color(0xFFB8942E)
+        "Carbon" -> Color(0xFF59636D)
         else -> fallback
     }
 }
@@ -1494,6 +1502,10 @@ private fun MemoVaultApp(
                     "Yellow" -> Color(0xFFFFF7D6) to Color(0xFF57451A)
                     "Blue" -> Color(0xFFEAF2FC) to Color(0xFF263D5C)
                     "Gray" -> Color(0xFFEFF1F3) to Color(0xFF39434B)
+                    "Blossom" -> Color(0xFFFFF0F5) to Color(0xFF583746)
+                    "Lagoon" -> Color(0xFFE5F5F4) to Color(0xFF244C4A)
+                    "Citrine" -> Color(0xFFFFF8D9) to Color(0xFF51451F)
+                    "Carbon" -> Color(0xFFE8EAED) to Color(0xFF303941)
                     "Custom" -> {
                         val colors = themeTileColors(doc.editorTheme.value, appThemeAccent)
                         colors.second to customMemoTextColor(colors.second)
@@ -2520,12 +2532,12 @@ private fun MemoVaultApp(
                     Text("Thay đổi icon cho toàn bộ mục đang dùng icon mặc định. Icon đã chọn riêng sẽ được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Thư mục", Modifier.weight(1f))
-                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultFolderIcon)
+                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon)
                         TextButton(onClick = { defaultIconPickerTarget = "folder"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("TXT / Memo", Modifier.weight(1f))
-                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultMemoIcon)
+                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon)
                         TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                     TextButton(onClick = {
@@ -2565,7 +2577,7 @@ private fun MemoVaultApp(
                                         refreshKey++
                                         showDefaultIconPicker = false
                                     }.padding(vertical = 12.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MemoVaultFileIcon(!memoTarget, MaterialTheme.colorScheme.onSurface, Modifier.size(32.dp), option.first)
+                                    MemoVaultFileIcon(!memoTarget, MaterialTheme.colorScheme.onSurface, Modifier.size(40.dp), option.first)
                                     Text(option.second, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
                                 }
                             }
@@ -3019,7 +3031,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         MemoVaultFileIcon(
                             isFolder = !isMemo,
                             tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 22.dp else 26.dp),
+                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
                             iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
                         )
                     }
@@ -3048,7 +3060,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp),
+                        modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
                         iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
                     )
                 }
@@ -3102,7 +3114,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         MemoVaultFileIcon(
                             isFolder = !isMemo,
                             tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp)
                         )
                     }
                     Spacer(Modifier.width(7.dp))
@@ -3130,7 +3142,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                        modifier = Modifier.size(if (isMemo) 28.dp else 34.dp)
                     )
                 }
                 Spacer(Modifier.height(3.dp))

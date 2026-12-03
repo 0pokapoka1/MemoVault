@@ -91,11 +91,12 @@ class SortDirectionLabelTest {
 
 class AppThemeNormalizationTest {
     @Test
-    fun selectedPaletteContainsExactlyTheApprovedTwentyOneThemes() {
+    fun selectedPaletteContainsExactlyTheApprovedTwentyThemes() {
         assertEquals(
-            listOf("Lavender", "Turquoise", "Moss", "Ocean", "Champagne", "Rose", "Pine", "Periwinkle", "Coral", "Lime", "Sapphire", "Plum", "IceBlue", "Azure", "Violet", "Terracotta", "Honey", "Sand", "Olive", "Garnet", "Lilac"),
+            listOf("Lavender", "Turquoise", "Moss", "Ocean", "Champagne", "Rose", "Pine", "Periwinkle", "Coral", "Lime", "Sapphire", "Plum", "IceBlue", "Azure", "Violet", "Terracotta", "Honey", "Sand", "Olive", "Lilac"),
             appThemePalette.map { it.first }
         )
+        assertEquals(false, appThemePalette.any { it.first == "Garnet" })
     }
 
     @Test
@@ -106,6 +107,8 @@ class AppThemeNormalizationTest {
         assertEquals("Rose", normalizeAppTheme("Rosewood"))
         assertEquals("Ocean", normalizeAppTheme("OceanDeep"))
         assertEquals("Ocean", normalizeAppTheme("Gray"))
+        assertEquals("Terracotta", normalizeAppTheme("Garnet"))
+        assertEquals("Terracotta", normalizeAppTheme("Ruby"))
     }
 
     @Test
@@ -163,5 +166,19 @@ class DefaultIconOptionsTest {
     @Test fun folderDefaultIconOptionsMatchTheApprovedFourSamples() {
         assertEquals(listOf("folder","folder_open","folder_check","folder_heart"), defaultFolderIconOptions.map { it.first })
         assertEquals("folder", defaultFolderIconOptions.first().first)
+    }
+}
+
+
+class MemoThemePresetTest {
+    @Test
+    fun memoThemePresetsContainExactlyTwentyChoices() {
+        assertEquals(20, fileThemePresets.size)
+        assertEquals(
+            listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
+                "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
+                "Blossom", "Lagoon", "Citrine", "Carbon"),
+            fileThemePresets
+        )
     }
 }

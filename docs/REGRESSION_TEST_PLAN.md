@@ -12,14 +12,22 @@
 - **Regression fix included — pending device verification:** code correction is included but still requires confirmation on-device.
 - **Not applicable:** intentionally excluded from MemoVault's scope.
 
+## Regression root-cause record
+
+The PR base commit `b5adfb37e34a153e5396cdd709d7eecf6d02c45f` used Android `windowSoftInputMode="adjustResize"`. The regression branch changed this to `adjustNothing`. That disables the window-resize behavior the editor screen previously relied on: the bottom toolbar is anchored to the bottom of the content Box, so it followed the resized window without its own IME padding. The editor also previously used the modifier order `.fillMaxSize().imePadding().padding(...)`.
+
+This update restores the original `adjustResize` manifest setting, original editor modifier order, and original bottom-toolbar anchoring. It removes the later compensating toolbar `imePadding()`, `adjustToSelectionOnResize` override, and `ensureSelectionVisible()` call. This is a restoration of the previously working mechanism, not a new keyboard implementation.
+
+The 2-column tile layout is also restored to the agreed icon-left/name-right design. The memo emoji and hollow folder icon remain supported within that layout. The photo-theme renderer itself is untouched; its interaction with the restored window resize is explicitly pending device verification.
+
 ## A. Editor, keyboard, cursor, and tabs
 
 | ID | Check | Status |
 |---|---|---|
 | ED-01 | Open an internal memo in read mode; content, line breaks, and Vietnamese characters render correctly. | Device — pending |
 | ED-02 | Enter edit mode; type at the beginning, middle, and end; save; reopen and verify exact text. | Device — pending |
-| ED-03 | Open the keyboard: encoding/status + Close/Edit/Save toolbar sits immediately above the keyboard. | Regression fix included — pending device verification |
-| ED-04 | With keyboard open, type enough lines to move the caret near the bottom; caret remains visible and editor scrolls automatically. | Regression fix included — pending device verification |
+| ED-03 | Open the keyboard: encoding/status + Close/Edit/Save toolbar sits immediately above the keyboard through the original Android window-resize behavior. | Restored known-good implementation — device pending |
+| ED-04 | With keyboard open, type enough lines to move the caret near the bottom; the original Sora editor viewport follows the resized window and keeps the caret visible. | Restored known-good implementation — device pending |
 | ED-05 | Move caret by tapping earlier text and selecting text; verify no caret/selection is hidden by keyboard. | Device — pending |
 | ED-06 | Paste a long multi-line block while keyboard is open; insertion point remains visible. | Device — pending |
 | ED-07 | Show/hide keyboard repeatedly; no viewport jump, lost cursor, or clipped final line. | Device — pending |
@@ -27,6 +35,7 @@
 | ED-09 | Switch Read/Edit repeatedly; text is not duplicated, lost, or reverted. | Device — pending |
 | ED-10 | Undo/Redo, search, replace, and replace-all still work after tab or mode changes. | Device — pending |
 | ED-11 | Save/close/reopen; saved and unsaved-change states remain correct. | Device — pending |
+| ED-12 | Verify the activity uses `adjustResize`, the editor modifier order matches the known-good baseline, and no extra IME padding or manual caret-scroll workaround is present. | Source audit — restored; device — pending |
 
 ## B. Memo creation, identity, icons, and layout
 
@@ -39,7 +48,7 @@
 | FI-05 | “Use default icon” clears only that memo's custom emoji. | Device — pending |
 | FI-06 | Folder icon is the original outlined/hollow drawing, not a filled Material folder glyph. | Regression fix included — pending device verification |
 | FI-07 | Memo filename uses its memo-theme foreground; folder name retains the folder-label color. | Regression fix included — pending device verification |
-| FI-08 | In 2-, 3-, and 4-column grids, the icon stays centered above the filename; 2-column tiles are half the 4-column height and 3-column tiles are three-quarters. | Device — pending |
+| FI-08 | 2-column tiles keep the agreed icon-left/name-right layout; 3- and 4-column layouts keep their approved arrangement; tile heights remain 48/72/96 dp. | Restored 2-column layout — device pending |
 | FI-09 | Pin/unpin, pinned-first sorting, rename, and move preserve memo identity, icon, and pin state. | Device — pending |
 | FI-10 | Emoji picker source list contains no duplicate entries. | Automated — pass; device — pending |
 
@@ -52,7 +61,7 @@
 | TH-03 | Built-in memo themes retain their approved colors and contrast. | Device — pending |
 | TH-04 | Custom memo theme dark/light colors apply to the intended elements and persist after reopen. | Device — pending |
 | TH-05 | Photo theme opens the image picker at the expected image list and selected image is retained. | Device — pending |
-| TH-06 | Photo background remains full-height when keyboard opens; IME changes must not crop or resize the photo canvas. | Preserve existing behavior — device pending |
+| TH-06 | Photo theme remains visually correct when the original Android window-resize behavior is restored; verify background crop, brightness, opacity, and blur. | Device — pending; image renderer unchanged |
 | TH-07 | Photo brightness and blur controls visibly change the background and retain selected values. | Device — pending |
 | TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |
 

@@ -722,11 +722,22 @@ private fun MemoVaultApp(
     var clipboardIsCut by remember { mutableStateOf(false) }
     var pinnedMemoKeys by remember { mutableStateOf(themePrefs.getString("pinned_memo_keys", "").orEmpty().split("\\n").filter { it.isNotBlank() }.toSet()) }
     fun isMemoPinned(key: String): Boolean = key in pinnedMemoKeys
+    fun persistPinnedMemoKeys() {
+        themePrefs.edit().putString("pinned_memo_keys", pinnedMemoKeys.joinToString("\\n")).apply()
+    }
     fun toggleMemoPin(key: String): Boolean {
         val nowPinned = key !in pinnedMemoKeys
         pinnedMemoKeys = if (nowPinned) pinnedMemoKeys + key else pinnedMemoKeys - key
-        themePrefs.edit().putString("pinned_memo_keys", pinnedMemoKeys.joinToString("\\n")).apply()
+        persistPinnedMemoKeys()
         return nowPinned
+    }
+    fun migratePinnedMemoKeys(oldKey: String, newKey: String, isDirectory: Boolean = false) {
+        val moved = pinnedMemoKeys.filter { key ->
+            key == oldKey || (isDirectory && key.startsWith(oldKey + File.separator))
+        }
+        if (moved.isEmpty()) return
+        pinnedMemoKeys = (pinnedMemoKeys - moved.toSet()) + moved.map { key -> newKey + key.removePrefix(oldKey) }
+        persistPinnedMemoKeys()
     }
     var sortMode by remember { mutableStateOf(runCatching { SortMode.valueOf(themePrefs.getString("setting_sort_mode", "NAME") ?: "NAME") }.getOrDefault(SortMode.NAME)) }
     var sortDescending by remember { mutableStateOf(themePrefs.getBoolean("setting_sort_descending", false)) }
@@ -1191,6 +1202,7 @@ private fun MemoVaultApp(
                     success++; completed.add(src)
                     if (clipboardIsCut) {
                         moveThemePrefsRecursively(src, dst)
+                        migratePinnedMemoKeys("internal:" + src.absolutePath, "internal:" + dst.absolutePath, src.isDirectory)
                         affectedDocs.forEach { doc ->
                             val relative = doc.file.relativeTo(src).path
                             val newFile = if (relative == ".") dst else File(dst, relative)
@@ -2268,6 +2280,7 @@ private fun MemoVaultApp(
                 val ok = runCatching { entered.isNotBlank() && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
                     moveThemePrefsRecursively(src, renamed)
+                    migratePinnedMemoKeys("internal:$oldRoot", "internal:" + renamed.absolutePath, sourceWasDirectory)
                     tabs.filter { doc -> doc.file.absolutePath == oldRoot || (sourceWasDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
                         val relative = doc.file.relativeTo(src).path
                         val newFile = if (relative == ".") renamed else File(renamed, relative)
@@ -2302,6 +2315,7 @@ private fun MemoVaultApp(
                             val renamed = source.parentFile?.findFile(newName)
                                 ?: source.parentFile?.listFiles()?.firstOrNull { it.name == newName }
                             if (renamed != null) {
+                                migratePinnedMemoKeys("external:$oldUri", "external:" + renamed.uri)
                                 val editor = themePrefs.edit().remove("external_theme:$oldUri")
                                 if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)
                                 editor.apply()

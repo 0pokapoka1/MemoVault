@@ -348,6 +348,9 @@ internal enum class SortMode { NAME, MODIFIED, SIZE }
 
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 
+internal fun resolveMemoTileIcon(isMemo: Boolean, customIcon: String?): String? =
+    if (isMemo) customIcon?.takeIf { it.isNotBlank() } else null
+
 internal fun resolveBrowserEntryAction(isDirectory: Boolean, selectionMode: Boolean, allowDirectorySelection: Boolean): BrowserEntryAction = when {
     selectionMode && (!isDirectory || allowDirectorySelection) -> BrowserEntryAction.SELECT
     isDirectory -> BrowserEntryAction.OPEN_FOLDER
@@ -1550,6 +1553,8 @@ private fun MemoVaultApp(
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                         setEditable(editableNow)
+                                        // Keep the caret visible when IME insets reduce the editor viewport.
+                                        getProps().adjustToSelectionOnResize = true
                                         setTextSize(fontSize.toFloat())
                                         setTypefaceText(when (fontFamily) {
                                             "Serif" -> android.graphics.Typeface.SERIF
@@ -1576,6 +1581,7 @@ private fun MemoVaultApp(
                                                 setSelectionRegion(leftLine, leftColumn, rightLine, rightColumn, false)
                                             }
                                             if (doc.scrollY > 0) scrollTo(0, doc.scrollY)
+                                            if (editableNow) ensureSelectionVisible()
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
@@ -1656,7 +1662,7 @@ private fun MemoVaultApp(
                                 }
                             )
                         }
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().imePadding()) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                             Row(Modifier.fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
@@ -2905,17 +2911,32 @@ private fun FileBrowserStatusRow(
     }
 }
 
-private val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
+internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
 
 @Composable
 private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier) {
-    if (isFolder) {
-        Icon(Icons.Rounded.Folder, contentDescription = "Thư mục", tint = tint, modifier = modifier)
-    } else {
-        Canvas(modifier) {
-            val w = size.width
-            val h = size.height
-            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
+        if (isFolder) {
+            val folder = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.10f, h * 0.28f)
+                quadraticTo(w * 0.10f, h * 0.18f, w * 0.22f, h * 0.18f)
+                lineTo(w * 0.43f, h * 0.18f)
+                lineTo(w * 0.53f, h * 0.30f)
+                lineTo(w * 0.86f, h * 0.30f)
+                quadraticTo(w * 0.94f, h * 0.30f, w * 0.94f, h * 0.40f)
+                lineTo(w * 0.88f, h * 0.80f)
+                quadraticTo(w * 0.87f, h * 0.89f, w * 0.77f, h * 0.89f)
+                lineTo(w * 0.17f, h * 0.89f)
+                quadraticTo(w * 0.07f, h * 0.89f, w * 0.08f, h * 0.78f)
+                close()
+            }
+            drawPath(folder, tint.copy(alpha = 0.18f))
+            drawPath(folder, tint, style = stroke)
+            drawLine(tint.copy(alpha = 0.72f), androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.43f), androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.43f), strokeWidth = stroke.width)
+        } else {
             val page = androidx.compose.ui.graphics.Path().apply {
                 moveTo(w * 0.22f, h * 0.09f)
                 lineTo(w * 0.61f, h * 0.09f)
@@ -2940,7 +2961,6 @@ private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier
         }
     }
 }
-
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: String?, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
@@ -2958,43 +2978,34 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                 .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
-            if (columns == 2) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    MemoVaultFileIcon(isFolder = !isMemo, tint = folderTint, modifier = Modifier.size(if (isMemo) 22.dp else 26.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        displayEntryName(file.name, !isMemo),
-                        modifier = Modifier.weight(1f),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else folderTextColor,
-                        textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                val memoIcon = resolveMemoTileIcon(isMemo, fileIcon)
+                if (memoIcon != null) {
+                    Text(memoIcon, fontSize = 21.sp, modifier = Modifier.height(26.dp))
+                } else {
+                    MemoVaultFileIcon(
+                        isFolder = !isMemo,
+                        tint = if (isMemo) colors.first else folderTint,
+                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                 }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    if (isMemo && !fileIcon.isNullOrBlank()) {
-                        Text(fileIcon, fontSize = 21.sp, modifier = Modifier.height(26.dp))
-                    } else {
-                        MemoVaultFileIcon(isFolder = !isMemo, tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 22.dp else 26.dp))
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        displayEntryName(file.name, !isMemo),
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
-                        ),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = colors.first,
-                        textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    displayEntryName(file.name, !isMemo),
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
+                    ),
+                    style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                        else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                    color = if (isMemo) colors.first else folderTextColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (columns == 4) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             if (pinned && isMemo) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             if (selected) {
@@ -3022,47 +3033,34 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                 .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
-            if (columns == 2) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    if (isMemo && !fileIcon.isNullOrBlank()) {
-                        Text(fileIcon, fontSize = 21.sp, modifier = Modifier.height(26.dp))
-                    } else {
-                        MemoVaultFileIcon(isFolder = !isMemo, tint = folderTint,
-                            modifier = Modifier.size(if (isMemo) 22.dp else 26.dp))
-                    }
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        displayEntryName(item.name, !isMemo),
-                        modifier = Modifier.weight(1f),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = folderTextColor,
-                        textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                val memoIcon = resolveMemoTileIcon(isMemo, fileIcon)
+                if (memoIcon != null) {
+                    Text(memoIcon, fontSize = 21.sp, modifier = Modifier.height(26.dp))
+                } else {
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
-                        tint = folderTint,
+                        tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        displayEntryName(item.name, !isMemo),
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
-                        ),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = colors.first,
-                        textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
-                    )
                 }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    displayEntryName(item.name, !isMemo),
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
+                    ),
+                    style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
+                        else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                    color = if (isMemo) colors.first else folderTextColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (columns == 4) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             if (pinned && isMemo) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             if (selected) {

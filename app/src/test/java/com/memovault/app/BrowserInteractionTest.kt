@@ -117,3 +117,34 @@ class AppThemeNormalizationTest {
         assertEquals("Graphite", normalizeAppTheme("UnknownLegacyTheme"))
     }
 }
+
+
+class MemoTileIconResolutionTest {
+    @Test
+    fun internalMemoUsesItsSavedCustomIcon() {
+        assertEquals("💡", resolveMemoTileIcon(isMemo = true, customIcon = "💡"))
+    }
+
+    @Test
+    fun externalMemoUsesItsSavedCustomIcon() {
+        assertEquals("📚", resolveMemoTileIcon(isMemo = true, customIcon = "📚"))
+    }
+
+    @Test
+    fun memoWithoutCustomIconUsesDefaultRenderer() {
+        assertEquals(null, resolveMemoTileIcon(isMemo = true, customIcon = null))
+        assertEquals(null, resolveMemoTileIcon(isMemo = true, customIcon = "   "))
+    }
+
+    @Test
+    fun foldersNeverUseMemoEmoji() {
+        assertEquals(null, resolveMemoTileIcon(isMemo = false, customIcon = "📚"))
+    }
+}
+
+class MemoIconSourceIntegrityTest {
+    @Test
+    fun pickerSourceContainsNoDuplicateEmojis() {
+        assertEquals(memoIconOptions.size, memoIconOptions.toSet().size)
+    }
+}

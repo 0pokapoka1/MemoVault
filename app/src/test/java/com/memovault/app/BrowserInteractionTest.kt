@@ -97,23 +97,23 @@ class AppThemeNormalizationTest {
 
     @Test
     fun legacyBasicColorsMapToVisiblePaletteChoices() {
-        assertEquals("PaleGold", normalizeAppTheme("PaleGold"))
-        assertEquals("Navy", normalizeAppTheme("Navy"))
+        assertEquals("Champagne", normalizeAppTheme("PaleGold"))
+        assertEquals("Sapphire", normalizeAppTheme("Navy"))
         assertEquals("Sage", normalizeAppTheme("Sage"))
-        assertEquals("Rosewood", normalizeAppTheme("Rosewood"))
+        assertEquals("Rose", normalizeAppTheme("Rosewood"))
     }
 
     @Test
     fun currentPaletteChoicesRemainUnchanged() {
-        listOf("Lavender", "Periwinkle", "Lilac", "Iris", "Orchid", "Mauve", "Plum", "Rose", "Blush", "Berry", "Ruby", "Wine", "Coral", "Terracotta", "Apricot", "Copper", "Amber", "PaleGold", "Citrus", "Olive", "Sage", "Moss", "Forest", "Emerald", "Jade", "Teal", "Aqua", "Lagoon", "Ocean", "Azure", "Sky", "IceBlue", "SteelBlue", "Navy", "Slate", "Graphite", "Charcoal", "Silver", "Cloud", "Sand", "Taupe", "Mocha", "Cocoa", "Yellow", "Orange", "Red", "Green", "Blue", "Pink", "Brown", "Gray").forEach {
+        listOf("Lavender", "Emerald", "Copper", "Turquoise", "Raspberry", "Moss", "OceanDeep", "Citron", "Fuchsia", "Mahogany", "Jade", "Cobalt", "Champagne", "Rose", "Mulberry", "Pine", "Periwinkle", "Vermilion", "Bronze", "Coral", "Lime", "Forest", "Sapphire", "Orchid", "Ochre", "Plum", "IceBlue", "Mint", "Amethyst", "Indigo", "Blush", "Azure", "Evergreen", "Violet", "Berry", "Sage", "Lagoon", "Terracotta", "Honey", "Sand", "Olive", "Spring", "Teal", "Garnet", "Lilac", "Sky", "RoyalBlue", "Mauve").forEach {
             assertEquals(it, normalizeAppTheme(it))
         }
     }
 
     @Test
-    fun validCustomAppThemeIsPreservedAndInvalidValuesUseGray() {
+    fun validCustomAppThemeIsPreservedAndInvalidValuesUseGraphite() {
         assertEquals("Custom:#A1B2C3", normalizeAppTheme("Custom:#A1B2C3"))
-        assertEquals("Gray", normalizeAppTheme("Custom:not-a-color"))
-        assertEquals("Gray", normalizeAppTheme("UnknownLegacyTheme"))
+        assertEquals("Graphite", normalizeAppTheme("Custom:not-a-color"))
+        assertEquals("Graphite", normalizeAppTheme("UnknownLegacyTheme"))
     }
 }

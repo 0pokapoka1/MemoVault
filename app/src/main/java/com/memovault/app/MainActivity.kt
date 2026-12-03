@@ -2347,15 +2347,17 @@ private fun MemoVaultApp(
             confirmButton = {
                 Button(onClick = {
                     val source = pendingSaveAs
-                    val baseName = saveAsName.trim().removeSuffix(".txt").removeSuffix(".TXT").trim()
+                    val typedName = saveAsName.trim()
+                    val baseName = if (typedName.endsWith(".txt", ignoreCase = true)) typedName.dropLast(4).trim() else typedName
                     if (source == null || baseName.isBlank() || baseName.contains('/') || baseName.contains('\\')) {
                         statusMessage = "Tên tệp không hợp lệ"
                     } else {
                         val fileName = "$baseName.txt"
                         runCatching {
-                            if (saveAsTarget == "device" && canSaveToDevice && deviceFolder != null) {
-                                check(deviceFolder.findFile(fileName) == null) { "Tên tệp đã tồn tại trong thư mục đích" }
-                                val destination = deviceFolder.createFile("text/plain", fileName)
+                            if (saveAsTarget == "device") {
+                                check(canSaveToDevice && deviceFolder != null) { "Không có quyền ghi vào thư mục thiết bị hiện tại" }
+                                check(deviceFolder!!.findFile(fileName) == null) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                val destination = deviceFolder!!.createFile("text/plain", fileName)
                                     ?: error("Không thể tạo tệp tại vị trí đã chọn")
                                 try {
                                     val output = context.contentResolver.openOutputStream(destination.uri, "wt")
@@ -2621,7 +2623,7 @@ private fun MemoVaultApp(
                     showEditorSettings = false
                     showThemeManager = true
                 }) { Text("Quản lý theme đã lưu (${savedThemes.size})") }
-                Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
+                Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; độ nhòe ảnh độc lập với độ sáng/tối và không làm ảnh trong suốt.",
                     style = MaterialTheme.typography.bodySmall)
             } }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showEditorSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showEditorSettings = false }) { Text("Đóng") } })

@@ -2134,7 +2134,7 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        items(listOf("Rosewood", "Terracotta", "Apricot", "Amber", "Olive", "Moss", "Emerald", "Jade", "Lagoon", "Ocean", "Azure", "Cobalt", "Periwinkle", "Iris", "Violet", "Orchid", "Berry", "Ruby", "Rose", "Lilac", "SteelBlue", "Slate", "Graphite", "Taupe", "Sandstone", "Aqua") { theme ->>
+                        items(listOf("Rosewood", "Terracotta", "Apricot", "Amber", "Olive", "Moss", "Emerald", "Jade", "Lagoon", "Ocean", "Azure", "Cobalt", "Periwinkle", "Iris", "Violet", "Orchid", "Berry", "Ruby", "Rose", "Lilac", "SteelBlue", "Slate", "Graphite", "Taupe", "Sandstone", "Aqua") { theme ->
                             val tint = when (theme) {
                                 "Rosewood" -> Color(0xFFA85D68)
                                 "Terracotta" -> Color(0xFFB96F52)

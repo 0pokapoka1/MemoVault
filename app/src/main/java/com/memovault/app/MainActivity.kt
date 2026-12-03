@@ -1531,7 +1531,7 @@ private fun MemoVaultApp(
                                 }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
+                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                                 if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = tileTextColor, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
@@ -1681,6 +1681,7 @@ private fun MemoVaultApp(
                         entries.forEachIndexed { index, file ->
                             val theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
+                            val tileTextColor = readableForeground(colors.first, MaterialTheme.colorScheme.surface)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
@@ -1690,8 +1691,8 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
-                                if (file.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = themeAccent(theme), modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = colors.first, modifier = Modifier.size(20.dp))
+                                if (file.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = readableForeground(themeAccent(theme), MaterialTheme.colorScheme.surface), modifier = Modifier.size(26.dp))
+                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = tileTextColor, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else tileTextColor)

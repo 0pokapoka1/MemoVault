@@ -634,7 +634,7 @@ private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onCli
             drawRoundRect(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()))
         } else Modifier), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
-            PhotoThemeImage(bitmap, parts.getOrNull(3)?.toFloatOrNull() ?: 1f, parts.getOrNull(4)?.toFloatOrNull() ?: 0f, parts.getOrNull(5)?.toFloatOrNull() ?: 0f, parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f, Modifier.fillMaxSize())
+            PhotoThemeImage(bitmap, parts.getOrNull(3)?.toFloatOrNull() ?: 1f, parts.getOrNull(4)?.toFloatOrNull() ?: 0f, parts.getOrNull(5)?.toFloatOrNull() ?: 0f, if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull() ?: 0f else 0f, Modifier.fillMaxSize())
             val previewBrightness = (parts.getOrNull(10)?.toFloatOrNull()
                 ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f)).coerceIn(-0.90f, 0.90f)
             if (previewBrightness < 0f) {
@@ -690,6 +690,9 @@ private fun MemoVaultApp(
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
     var pendingSaveAs by remember { mutableStateOf<File?>(null) }
+    var showSaveAsDialog by remember { mutableStateOf(false) }
+    var saveAsName by remember { mutableStateOf("") }
+    var saveAsTarget by remember { mutableStateOf("internal") }
     var showEncodingMenu by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
@@ -804,18 +807,6 @@ private fun MemoVaultApp(
         selectedExternalFiles.clear()
         showActionMenu = false
         showSortMenu = false
-    }
-    val saveAsPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
-        val source = pendingSaveAs
-        if (uri != null && source != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
-            } ?: error("Không mở được tệp đích")
-            refreshKey++
-            statusMessage = "Đã lưu thành bản sao"
-        }.onFailure { statusMessage = "Không thể lưu thành bản sao" }
-        if (uri == null && source != null) statusMessage = "Đã hủy lưu thành"
-        pendingSaveAs = null
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         val doc = selectedDocument
@@ -1681,7 +1672,13 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
-                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
+                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
+                                        pendingSaveAs = doc.file
+                                        saveAsName = doc.title
+                                        saveAsTarget = if (doc.isExternal && externalFolder?.canWrite() == true) "device" else "internal"
+                                        showSaveAsDialog = true
+                                        showEncodingMenu = false
+                                    })
                                     HorizontalDivider()
                                 }
                                 }
@@ -2309,6 +2306,89 @@ private fun MemoVaultApp(
             dismissButton = { TextButton(onClick = { renameExternalFile = null; renameExternalInput = "" }) { Text("Hủy") } }
         )
     }
+    if (showSaveAsDialog && pendingSaveAs != null) {
+        val deviceFolder = externalFolder
+        val canSaveToDevice = deviceFolder?.canWrite() == true
+        AlertDialog(
+            onDismissRequest = { showSaveAsDialog = false; pendingSaveAs = null },
+            title = { Text("Lưu bản sao TXT") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = saveAsName,
+                        onValueChange = { saveAsName = it },
+                        singleLine = true,
+                        label = { Text("Tên tệp") },
+                        suffix = { Text(".txt") }
+                    )
+                    Text("Vị trí lưu", style = MaterialTheme.typography.labelLarge)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = saveAsTarget == "internal",
+                            onClick = { saveAsTarget = "internal" },
+                            shape = SegmentedButtonDefaults.itemShape(0, if (canSaveToDevice) 2 else 1)
+                        ) { Text("MemoVault") }
+                        if (canSaveToDevice) {
+                            SegmentedButton(
+                                selected = saveAsTarget == "device",
+                                onClick = { saveAsTarget = "device" },
+                                shape = SegmentedButtonDefaults.itemShape(1, 2)
+                            ) { Text("Thiết bị") }
+                        }
+                    }
+                    val destinationLabel = if (saveAsTarget == "device" && canSaveToDevice) {
+                        "Bộ nhớ thiết bị · ${deviceFolder?.name ?: "thư mục hiện tại"}"
+                    } else {
+                        "MemoVault / Notes / ${currentFolder.relativeToOrNull(root)?.path ?: ""}"
+                    }
+                    Text(destinationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = {
+                    val source = pendingSaveAs
+                    val baseName = saveAsName.trim().removeSuffix(".txt").removeSuffix(".TXT").trim()
+                    if (source == null || baseName.isBlank() || baseName.contains('/') || baseName.contains('\\')) {
+                        statusMessage = "Tên tệp không hợp lệ"
+                    } else {
+                        val fileName = "$baseName.txt"
+                        runCatching {
+                            if (saveAsTarget == "device" && canSaveToDevice && deviceFolder != null) {
+                                check(deviceFolder.findFile(fileName) == null) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                val destination = deviceFolder.createFile("text/plain", fileName)
+                                    ?: error("Không thể tạo tệp tại vị trí đã chọn")
+                                try {
+                                    val output = context.contentResolver.openOutputStream(destination.uri, "wt")
+                                        ?: error("Không thể ghi tệp tại vị trí đã chọn")
+                                    output.use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
+                                } catch (error: Throwable) {
+                                    destination.delete()
+                                    throw error
+                                }
+                            } else {
+                                val destination = File(currentFolder, fileName)
+                                check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                source.copyTo(destination, overwrite = false)
+                            }
+                        }.onSuccess {
+                            refreshKey++
+                            statusMessage = "Đã lưu bản sao TXT"
+                        }.onFailure {
+                            statusMessage = it.message ?: "Không thể lưu bản sao TXT"
+                        }
+                    }
+                    showSaveAsDialog = false
+                    pendingSaveAs = null
+                }) { Text("Lưu bản sao") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveAsDialog = false; pendingSaveAs = null }) { Text("Hủy") }
+            }
+        )
+    }
+
     if (showFindDialog && selectedDocument != null) {
         val doc = selectedDocument!!
         val editorRevision = doc.editorRevision.value

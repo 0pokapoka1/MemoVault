@@ -672,10 +672,10 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openFile(file: File) {
-        autoEditPath = if (openInternalFilesInEdit) file.absolutePath else null
-        isEditing = openInternalFilesInEdit
+    fun openFile(file: File, editImmediately: Boolean = openInternalFilesInEdit) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
+        autoEditPath = if (editImmediately && existing != selectedDocument) file.absolutePath else null
+        isEditing = editImmediately
         selectedDocument = existing ?: run {
             val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }
             val content = decoded.first
@@ -965,8 +965,7 @@ private fun MemoVaultApp(
             if (createMode == CreateMode.FILE) {
                 target.parentFile?.mkdirs()
                 target.createNewFile()
-                autoEditPath = target.absolutePath
-                openFile(target)
+                openFile(target, editImmediately = true)
             } else {
                 target.mkdirs()
             }

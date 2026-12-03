@@ -91,21 +91,21 @@ class SortDirectionLabelTest {
 
 class AppThemeNormalizationTest {
     @Test
-    fun legacyLavenderAppThemeFallsBackToNeutralGray() {
-        assertEquals("Gray", normalizeAppTheme("Lavender"))
+    fun lavenderAppThemeRemainsAvailable() {
+        assertEquals("Lavender", normalizeAppTheme("Lavender"))
     }
 
     @Test
     fun legacyBasicColorsMapToVisiblePaletteChoices() {
-        assertEquals("Yellow", normalizeAppTheme("PaleGold"))
-        assertEquals("Blue", normalizeAppTheme("Navy"))
-        assertEquals("Green", normalizeAppTheme("Sage"))
-        assertEquals("Pink", normalizeAppTheme("Rosewood"))
+        assertEquals("PaleGold", normalizeAppTheme("PaleGold"))
+        assertEquals("Navy", normalizeAppTheme("Navy"))
+        assertEquals("Sage", normalizeAppTheme("Sage"))
+        assertEquals("Rosewood", normalizeAppTheme("Rosewood"))
     }
 
     @Test
     fun currentPaletteChoicesRemainUnchanged() {
-        listOf("Yellow", "Orange", "Red", "Green", "Teal", "Blue", "Purple", "Pink", "Brown", "Gray").forEach {
+        listOf("Lavender", "Periwinkle", "Lilac", "Iris", "Orchid", "Mauve", "Plum", "Rose", "Blush", "Berry", "Ruby", "Wine", "Coral", "Terracotta", "Apricot", "Copper", "Amber", "PaleGold", "Citrus", "Olive", "Sage", "Moss", "Forest", "Emerald", "Jade", "Teal", "Aqua", "Lagoon", "Ocean", "Azure", "Sky", "IceBlue", "SteelBlue", "Navy", "Slate", "Graphite", "Charcoal", "Silver", "Cloud", "Sand", "Taupe", "Mocha", "Cocoa", "Yellow", "Orange", "Red", "Green", "Blue", "Pink", "Brown", "Gray").forEach {
             assertEquals(it, normalizeAppTheme(it))
         }
     }

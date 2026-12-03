@@ -2907,9 +2907,8 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                    MemoVaultFileIcon(
+                        isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
@@ -2953,9 +2952,8 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
         ) {
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                    MemoVaultFileIcon(
+                        isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
@@ -2975,9 +2973,8 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
+                    MemoVaultFileIcon(
+                        isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )

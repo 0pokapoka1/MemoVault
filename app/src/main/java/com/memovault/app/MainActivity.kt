@@ -295,6 +295,9 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
         "Aqua" -> Color(0xFFE8F5F4)
         "Slate" -> Color(0xFFE9EEF2)
         "Lemon" -> Color(0xFFFFF8DE)
+        "Yellow" -> Color(0xFFFFF7D6)
+        "Blue" -> Color(0xFFEAF2FC)
+        "Gray" -> Color(0xFFEFF1F3)
         "Photo" -> {
             val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
             val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
@@ -330,6 +333,9 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
         "Aqua" -> Color(0xFF438D89)
         "Slate" -> Color(0xFF627789)
         "Lemon" -> Color(0xFF9A843E)
+        "Yellow" -> Color(0xFFB38B16)
+        "Blue" -> Color(0xFF477BBE)
+        "Gray" -> Color(0xFF68737D)
         else -> fallback
     }
 }
@@ -632,7 +638,7 @@ private fun MemoVaultApp(
     var appTheme by remember {
         mutableStateOf(
             when (themePrefs.getString("setting_app_theme", "Graphite")) {
-                "Sunset", "Blue", "Teal", "Green", "Red", "Pink", "Yellow", "Navy", "PaleGold",
+                "Sunset", "Navy", "PaleGold",
                 "Coral", "Sky", "Mint", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose",
                 "IceBlue", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus",
                 "Lilac", "Lavender", "Sage" -> "Graphite"
@@ -690,32 +696,25 @@ private fun MemoVaultApp(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
     val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else when (appTheme) {
-        "Rosewood" -> Color(0xFFA85D68)
-        "Terracotta" -> Color(0xFFB96F52)
-        "Apricot" -> Color(0xFFD18A62)
-        "Amber" -> Color(0xFFB9853D)
-        "Olive" -> Color(0xFF858B4A)
-        "Moss" -> Color(0xFF66845B)
-        "Emerald" -> Color(0xFF39856F)
-        "Jade" -> Color(0xFF3D958B)
-        "Lagoon" -> Color(0xFF3E8F9E)
-        "Ocean" -> Color(0xFF397C9D)
-        "Azure" -> Color(0xFF397FB7)
-        "Cobalt" -> Color(0xFF416BB0)
-        "Periwinkle" -> Color(0xFF6678B8)
-        "Iris" -> Color(0xFF7566A8)
-        "Violet" -> Color(0xFF8565A5)
-        "Orchid" -> Color(0xFFA06B9B)
-        "Berry" -> Color(0xFFA65379)
-        "Ruby" -> Color(0xFFB64F5B)
-        "Rose" -> Color(0xFFC07C91)
-        "Lilac" -> Color(0xFF927EBB)
-        "SteelBlue" -> Color(0xFF647F98)
-        "Slate" -> Color(0xFF647987)
-        "Graphite" -> Color(0xFF59636D)
-        "Taupe" -> Color(0xFF8A7768)
-        "Sandstone" -> Color(0xFFB39A79)
-        "Aqua" -> Color(0xFF64A6A3)
+        "Yellow" -> Color(0xFFC69A16)
+        "Orange" -> Color(0xFFC87532)
+        "Red" -> Color(0xFFC4514D)
+        "Green" -> Color(0xFF56804B)
+        "Teal" -> Color(0xFF32877F)
+        "Blue" -> Color(0xFF477BAE)
+        "Purple" -> Color(0xFF8063A8)
+        "Pink" -> Color(0xFFC06D8A)
+        "Brown" -> Color(0xFF8A6B52)
+        "Gray", "Graphite" -> Color(0xFF59636D)
+        // Legacy saved names remain supported, but are no longer separate choices.
+        "Rosewood", "Ruby", "Rose", "Berry", "SoftRose" -> Color(0xFFC06D8A)
+        "Terracotta", "Apricot", "Amber", "Copper", "Coral" -> Color(0xFFC87532)
+        "Olive", "Moss", "Emerald", "Jade", "Forest", "Sage" -> Color(0xFF56804B)
+        "Lagoon", "Ocean", "Azure", "Cobalt", "SteelBlue", "IceBlue" -> Color(0xFF477BAE)
+        "Periwinkle", "Iris", "Violet", "Orchid", "Lilac", "Lavender", "Mauve" -> Color(0xFF8063A8)
+        "Slate", "Steel", "Charcoal", "Silver" -> Color(0xFF59636D)
+        "Taupe", "Sandstone", "Sand" -> Color(0xFF8A6B52)
+        "Aqua" -> Color(0xFF32877F)
         else -> Color(0xFF59636D)
     }
     val appBarColor = appThemeAccent
@@ -1391,6 +1390,9 @@ private fun MemoVaultApp(
                     "Aqua" -> Color(0xFFE8F5F4) to Color(0xFF254B49)
                     "Slate" -> Color(0xFFE9EEF2) to Color(0xFF344653)
                     "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
+                    "Yellow" -> Color(0xFFFFF7D6) to Color(0xFF57451A)
+                    "Blue" -> Color(0xFFEAF2FC) to Color(0xFF263D5C)
+                    "Gray" -> Color(0xFFEFF1F3) to Color(0xFF39434B)
                     "Custom" -> {
                         val colors = themeTileColors(doc.editorTheme.value, appThemeAccent)
                         colors.second to customMemoTextColor(colors.second)
@@ -1592,7 +1594,7 @@ private fun MemoVaultApp(
                                 DropdownMenu(
                                     expanded = showEncodingMenu,
                                     onDismissRequest = { showEncodingMenu = false },
-                                    containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 0.dp
                                 ) {
                                     DropdownMenuItem(text = { Text("UTF-8") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf()); doc.savedState.value = false; showEncodingMenu = false })
@@ -1715,7 +1717,7 @@ private fun MemoVaultApp(
                     }
                     if (!showActionMenu) Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp) {
+                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                             DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
@@ -1863,7 +1865,7 @@ private fun MemoVaultApp(
                     }
                     if (!showActionMenu) Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp) {
+                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                             DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
                             DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
@@ -1945,7 +1947,7 @@ private fun MemoVaultApp(
             },
             title = { Text("Cho phép truy cập tệp TXT?") },
             text = { Text("MemoVault cần quyền truy cập bộ nhớ thiết bị để tìm các thư mục có chứa tệp TXT. Android sẽ mở trang quyền đặc biệt để bạn xác nhận. Bạn có thể bỏ qua và cấp quyền chọn thư mục như trước.") },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
@@ -1966,12 +1968,12 @@ private fun MemoVaultApp(
     }
 
     if (showPasteConflictDialog) {
-        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên file bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên file bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showPasteConflictDialog = false }) { Text("Đã hiểu") } })
     }
 
     if (showBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
             if (dirty != null) statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
@@ -1981,7 +1983,7 @@ private fun MemoVaultApp(
     }
 
     if (showExternalBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val hasOpen = selectedExternalFiles.any { item -> tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri } }
                 if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
@@ -2015,7 +2017,7 @@ private fun MemoVaultApp(
                     Text("Đường dẫn: ${file.absolutePath}", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { infoFile = null }) { Text("Đóng") } }
         )
     }
@@ -2037,7 +2039,7 @@ private fun MemoVaultApp(
                     Text("URI: ${item.uri}", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { infoExternal = null }) { Text("Đóng") } }
         )
     }
@@ -2053,7 +2055,7 @@ private fun MemoVaultApp(
                     label = { Text("Tên") }
                 )
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = ::createItem) { Text("Tạo") } },
             dismissButton = { TextButton(onClick = { createMode = null; newName = "" }) { Text("Hủy") } }
         )
@@ -2063,7 +2065,7 @@ private fun MemoVaultApp(
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
             title = { Text("Đổi tên") },
             text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.extension.equals("txt", true)) Text(".txt") }) },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
                 val entered = actionInput.trim()
@@ -2091,7 +2093,7 @@ private fun MemoVaultApp(
             onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
             title = { Text("Đổi tên tệp trong bộ nhớ thiết bị") },
             text = { OutlinedTextField(value = renameExternalInput, onValueChange = { renameExternalInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { Text(".txt") }) },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     val source = renameExternalFile
@@ -2132,7 +2134,7 @@ private fun MemoVaultApp(
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
                 Text("Tìm thấy $matchCount kết quả · Sora Editor sẽ đánh dấu các vị trí khớp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
-        }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2182,34 +2184,17 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        items(listOf("Rosewood", "Terracotta", "Apricot", "Amber", "Olive", "Moss", "Emerald", "Jade", "Lagoon", "Ocean", "Azure", "Cobalt", "Periwinkle", "Iris", "Violet", "Orchid", "Berry", "Ruby", "Rose", "Lilac", "SteelBlue", "Slate", "Graphite", "Taupe", "Sandstone", "Aqua")) { theme ->
+                        items(listOf("Yellow", "Orange", "Red", "Green", "Teal", "Blue", "Purple", "Pink", "Brown", "Gray")) { theme ->
                             val tint = when (theme) {
-                                "Rosewood" -> Color(0xFFA85D68)
-                                "Terracotta" -> Color(0xFFB96F52)
-                                "Apricot" -> Color(0xFFD18A62)
-                                "Amber" -> Color(0xFFB9853D)
-                                "Olive" -> Color(0xFF858B4A)
-                                "Moss" -> Color(0xFF66845B)
-                                "Emerald" -> Color(0xFF39856F)
-                                "Jade" -> Color(0xFF3D958B)
-                                "Lagoon" -> Color(0xFF3E8F9E)
-                                "Ocean" -> Color(0xFF397C9D)
-                                "Azure" -> Color(0xFF397FB7)
-                                "Cobalt" -> Color(0xFF416BB0)
-                                "Periwinkle" -> Color(0xFF6678B8)
-                                "Iris" -> Color(0xFF7566A8)
-                                "Violet" -> Color(0xFF8565A5)
-                                "Orchid" -> Color(0xFFA06B9B)
-                                "Berry" -> Color(0xFFA65379)
-                                "Ruby" -> Color(0xFFB64F5B)
-                                "Rose" -> Color(0xFFC07C91)
-                                "Lilac" -> Color(0xFF927EBB)
-                                "SteelBlue" -> Color(0xFF647F98)
-                                "Slate" -> Color(0xFF647987)
-                                "Graphite" -> Color(0xFF59636D)
-                                "Taupe" -> Color(0xFF8A7768)
-                                "Sandstone" -> Color(0xFFB39A79)
-                                "Aqua" -> Color(0xFF64A6A3)
+                                "Yellow" -> Color(0xFFC69A16)
+                                "Orange" -> Color(0xFFC87532)
+                                "Red" -> Color(0xFFC4514D)
+                                "Green" -> Color(0xFF56804B)
+                                "Teal" -> Color(0xFF32877F)
+                                "Blue" -> Color(0xFF477BAE)
+                                "Purple" -> Color(0xFF8063A8)
+                                "Pink" -> Color(0xFFC06D8A)
+                                "Brown" -> Color(0xFF8A6B52)
                                 else -> Color(0xFF59636D)
                             }
                             Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp))
@@ -2228,7 +2213,7 @@ private fun MemoVaultApp(
                     }) { Icon(Icons.Default.Palette, null); Text("  Chọn màu tùy chỉnh") }
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },
             dismissButton = { TextButton(onClick = { showAppSettings = false }) { Text("Đóng") } }
         )
@@ -2276,7 +2261,7 @@ private fun MemoVaultApp(
                 }) { Text("Áp dụng") }
             },
             dismissButton = { TextButton(onClick = { showColorPicker = false }) { Text("Hủy") } },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         )
     }
@@ -2300,7 +2285,7 @@ private fun MemoVaultApp(
                 Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
                 Text("Khi bật giao diện tối, mọi theme sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val activeDoc = selectedDocument
-                val fileThemes = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon")
+                val fileThemes = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Gray")
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     modifier = Modifier.fillMaxWidth().height(124.dp),
@@ -2376,7 +2361,7 @@ private fun MemoVaultApp(
                 }) { Text("Quản lý theme đã lưu (${savedThemes.size})") }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
                     style = MaterialTheme.typography.bodySmall)
-            } }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            } }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showEditorSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showEditorSettings = false }) { Text("Đóng") } })
     }
     if (showThemeManager) {
@@ -2389,7 +2374,7 @@ private fun MemoVaultApp(
                     savedThemes.chunked(4).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { entry ->
-                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Custom")
+                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Gray", "Custom")
                                 val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                     ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, appThemeAccent, onClick = {
@@ -2413,7 +2398,7 @@ private fun MemoVaultApp(
                     }
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showThemeManager = false }) { Text("Hoàn tất") } }
         )
     }
@@ -2426,7 +2411,7 @@ private fun MemoVaultApp(
             },
             title = { Text("Có thay đổi chưa lưu") },
             text = { Text("Bạn muốn lưu nội dung trước khi đóng tab này không?") },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     val doc = closingDoc

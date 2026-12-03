@@ -826,7 +826,7 @@ private fun MemoVaultApp(
                 context.contentResolver.openInputStream(uri)?.use { input -> photo.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh")
                 val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
                 val palette = extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.92"
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.0|0|blur-v1"
                 themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
@@ -1450,7 +1450,7 @@ private fun MemoVaultApp(
                 val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
                 val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f
                 val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
-                val photoBlur = photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0.92f
+                val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
                 val editorColors = if (darkTheme && themeId != "Photo" && themeId != "Custom") {
                     Color(0xFF171C20) to Color(0xFFE4E9EC)
@@ -2500,7 +2500,7 @@ private fun MemoVaultApp(
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1f) }
                     var cropX by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
                     var cropY by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(5)?.toFloatOrNull() ?: 0f) }
-                    var cropBlur by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f) }
+                    var cropBlur by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f) }
                     var cropBrightness by remember(activeDoc, parts.getOrNull(1)) {
                         mutableStateOf(parts.getOrNull(10)?.toFloatOrNull() ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f))
                     }
@@ -2526,7 +2526,7 @@ private fun MemoVaultApp(
                     TextButton(onClick = {
                         val cropBitmap = parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it) }
                         val palette = cropBitmap?.let { extractPhotoTilePalette(it, cropZoom, cropX, cropY) }
-                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|${parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f}|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#FFFFFF"}|$cropBlur|$cropBrightness"
+                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|${parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f}|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#FFFFFF"}|$cropBlur|$cropBrightness|blur-v1"
                         themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }
                 }

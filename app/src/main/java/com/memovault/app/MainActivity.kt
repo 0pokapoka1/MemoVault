@@ -2550,7 +2550,13 @@ private fun MemoVaultApp(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             optionRow.forEach { option ->
                                 val chosen = (if (memoTarget) defaultMemoIcon else defaultFolderIcon) == option.first
-                                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                val optionBackground = when {
+                                    chosen && darkTheme -> Color(0xFF3A4147)
+                                    chosen -> Color(0xFFE3E7EA)
+                                    darkTheme -> Color(0xFF252B30)
+                                    else -> Color(0xFFF1F3F5)
+                                }
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(optionBackground)
                                     .clickable {
                                         if (memoTarget) { defaultMemoIcon = option.first; themePrefs.edit().putString("setting_default_memo_icon", option.first).apply() }
                                         else { defaultFolderIcon = option.first; themePrefs.edit().putString("setting_default_folder_icon", option.first).apply() }

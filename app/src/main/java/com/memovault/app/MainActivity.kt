@@ -387,7 +387,7 @@ private fun ColorWheelPicker(selectedColor: Color, onColorChange: (Color) -> Uni
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val dx = point.x - center.x
                     val dy = point.y - center.y
-                    val radius = (size.minDimension / 2f - 8.dp.toPx()).coerceAtLeast(1f)
+                    val radius = (minOf(size.width, size.height) / 2f - 8.dp.toPx()).coerceAtLeast(1f)
                     val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
                     val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
                     val saturation = (distance / radius).coerceIn(0.08f, 1f)
@@ -400,7 +400,7 @@ private fun ColorWheelPicker(selectedColor: Color, onColorChange: (Color) -> Uni
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val dx = point.x - center.x
                     val dy = point.y - center.y
-                    val radius = (size.minDimension / 2f - 8.dp.toPx()).coerceAtLeast(1f)
+                    val radius = (minOf(size.width, size.height) / 2f - 8.dp.toPx()).coerceAtLeast(1f)
                     val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
                     val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
                     onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (distance / radius).coerceIn(0.08f, 1f), 1f))))
@@ -409,7 +409,7 @@ private fun ColorWheelPicker(selectedColor: Color, onColorChange: (Color) -> Uni
             }
     ) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension / 2f - 8.dp.toPx()
+        val radius = minOf(size.width, size.height) / 2f - 8.dp.toPx()
         drawCircle(Brush.sweepGradient(wheelColors), radius = radius, center = center)
         drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.98f), Color.Transparent), center, radius), radius = radius, center = center)
         val hsv = FloatArray(3)

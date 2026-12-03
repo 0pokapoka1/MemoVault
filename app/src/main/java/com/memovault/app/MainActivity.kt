@@ -449,6 +449,7 @@ private fun MemoVaultApp(
     var gridMode by remember { mutableStateOf(themePrefs.getBoolean("setting_grid_mode", true)) }
     var gridColumns by remember { mutableStateOf(themePrefs.getInt("setting_grid_columns", 3).coerceIn(2, 4)) }
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
+    var autoEditPath by remember { mutableStateOf<String?>(null) }
     var infoFile by remember { mutableStateOf<File?>(null) }
     var infoExternal by remember { mutableStateOf<DocumentFile?>(null) }
     var renameExternalFile by remember { mutableStateOf<DocumentFile?>(null) }

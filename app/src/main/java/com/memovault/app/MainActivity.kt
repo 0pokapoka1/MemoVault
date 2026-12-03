@@ -1718,7 +1718,9 @@ private fun MemoVaultApp(
                 FileBrowserToolbar(
                     itemCount = externalItems.size,
                     showActionMenu = showActionMenu,
+                    showSortMenu = showSortMenu,
                     onToggleActionMenu = { showActionMenu = !showActionMenu },
+                    onDismissSort = { showSortMenu = false },
                     accent = appThemeAccent,
                     selectAllEnabled = externalItems.any { it.isFile },
                     selectAllDescription = if (selectedExternalFiles.size == externalItems.count { it.isFile } && externalItems.any { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả",
@@ -1897,7 +1899,9 @@ private fun MemoVaultApp(
                 FileBrowserToolbar(
                     itemCount = entries.size,
                     showActionMenu = showActionMenu,
+                    showSortMenu = showSortMenu,
                     onToggleActionMenu = { showActionMenu = !showActionMenu },
+                    onDismissSort = { showSortMenu = false },
                     accent = appThemeAccent,
                     selectAllEnabled = entries.isNotEmpty(),
                     selectAllDescription = if (selectedFiles.size == entries.size && entries.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả",
@@ -2562,7 +2566,9 @@ private fun MemoSeparator(color: Color) {
 private fun FileBrowserToolbar(
     itemCount: Int,
     showActionMenu: Boolean,
+    showSortMenu: Boolean,
     onToggleActionMenu: () -> Unit,
+    onDismissSort: () -> Unit,
     accent: Color,
     selectAllEnabled: Boolean,
     selectAllDescription: String,
@@ -2602,7 +2608,12 @@ private fun FileBrowserToolbar(
             }
             Box {
                 IconButton(modifier = Modifier.size(30.dp), onClick = onOpenSort) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                DropdownMenu(expanded = false, onDismissRequest = {}, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) { }
+                DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSort, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                    DropdownMenuItem(text = { Text("Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
+                    DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
+                    DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
+                }
             }
             IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }
         }

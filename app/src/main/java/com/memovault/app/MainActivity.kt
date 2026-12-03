@@ -346,7 +346,7 @@ private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> 
         val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
         return accent to background
     }
-    val base = themeAccent(theme)
+    val base = themeAccent(theme, fallback)
     return base.copy(alpha = 0.78f).compositeOver(Color.Black) to base.copy(alpha = 0.14f).compositeOver(Color.White)
 }
 private fun relativeLuminance(color: Color): Float {

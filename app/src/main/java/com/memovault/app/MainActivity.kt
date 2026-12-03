@@ -329,7 +329,7 @@ internal val appThemePalette = listOf(
     "Lilac" to Color(0xFFB287C9),
 )
 
-private val fileThemePresets = listOf(
+internal val fileThemePresets = listOf(
     "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
     "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
     "Blossom", "Lagoon", "Citrine", "Carbon"
@@ -2566,7 +2566,7 @@ private fun MemoVaultApp(
                                 val chosen = (if (memoTarget) defaultMemoIcon else defaultFolderIcon) == option.first
                                 val optionBackground = when {
                                     chosen && darkTheme -> Color(0xFF3A4147)
-                                    chosen -> Color(0xFFE3E7EA)
+                                    chosen -> Color(0xFFDCE3E7)
                                     darkTheme -> Color(0xFF252B30)
                                     else -> Color(0xFFF1F3F5)
                                 }

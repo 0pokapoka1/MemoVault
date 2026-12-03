@@ -44,7 +44,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
-import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -234,7 +233,6 @@ private data class OpenDocument(
     val externalUri: Uri? = null,
     val externalCanWrite: Boolean = true,
     val returnExternalFolder: DocumentFile? = null,
-    var editorContent: Content? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
     var cursorLeftLine: Int = 0,
@@ -1392,8 +1390,9 @@ private fun MemoVaultApp(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
-                                        setText(doc.editorContent ?: doc.textState.value)
-                                        doc.editorContent = text
+                                        // Each CodeEditor owns its own Sora Content instance.
+                                        // Persist plain text between editor instances instead of sharing mutable Content.
+                                        setText(doc.textState.value)
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                         setEditable(editableNow)
@@ -1496,7 +1495,6 @@ private fun MemoVaultApp(
                                         doc.cursorRightLine = cursor.rightLine
                                         doc.cursorRightColumn = cursor.rightColumn
                                     }
-                                    doc.editorContent = content
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++

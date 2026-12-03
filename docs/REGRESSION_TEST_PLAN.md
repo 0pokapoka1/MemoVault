@@ -66,7 +66,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | TH-06 | Photo background retains its original full content height while the keyboard is open; editor viewport and bottom toolbar continue using the original adjustResize behavior. | Source fix separates photo-layer height from IME-resized editor viewport — device pending |
 | TH-07 | Photo brightness and blur controls visibly change the background and retain selected values. | Device — pending |
 | TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |
-| TH-09 | App theme palette contains only the 21 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated test added — CI pending |
+| TH-09 | App theme palette contains only the 20 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated test added — CI pending |
 
 ## D. Internal storage and external TXT storage
 
@@ -125,7 +125,7 @@ Release gate:
 
 - Remove automatic random emoji assignment when creating a memo; retain the manual icon picker and its “Dùng icon mặc định” action. Add global default selectors in General Settings with exactly seven approved TXT/Memo designs and four approved folder designs. Initial defaults are NotebookPen and Folder. Existing saved per-memo icon preferences remain intact, so manually chosen icons are not overwritten.
 - Keep the approved photo background at its pre-IME content height by extending only the photo layer by the current IME inset; leave the editor viewport, original adjustResize behavior, and bottom toolbar layout unchanged.
-- Reduce the App theme preset palette to the 21 approved colors and migrate retired saved names to retained equivalents. Custom HEX colors remain supported.
+- Reduce the App theme preset palette to the 20 approved colors and migrate retired saved names to retained equivalents. Custom HEX colors remain supported.
 
 
 ## I. Default icon settings added in this update

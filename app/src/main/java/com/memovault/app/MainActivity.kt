@@ -1855,7 +1855,7 @@ private fun MemoVaultApp(
                                 Text("Notes", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 val relativePath = currentFolder.relativeTo(root).path
                                 if (relativePath != ".") Text(" / " + relativePath, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (currentFolder != root) IconButton(onClick = { currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
+                                if (currentFolder != root) IconButton(onClick = { resetBrowserInteractionState(); currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
                                     Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -1894,7 +1894,7 @@ private fun MemoVaultApp(
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val hasSelection = selectedFiles.isNotEmpty()
-                val oneFile = selectedFiles.singleOrNull()?.takeIf { it.isFile }
+                val oneEntry = selectedFiles.singleOrNull()
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
                 FileBrowserToolbar(
                     itemCount = entries.size,
@@ -1911,8 +1911,8 @@ private fun MemoVaultApp(
                     },
                     hasSelection = hasSelection,
                     canPaste = hasClipboard,
-                    canShowInfo = oneFile != null,
-                    canRename = oneFile != null,
+                    canShowInfo = oneEntry != null,
+                    canRename = oneEntry != null,
                     hasClipboard = hasClipboard,
                     onCopy = {
                         val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
@@ -1933,10 +1933,10 @@ private fun MemoVaultApp(
                         }
                     },
                     onPaste = { pasteClipboard(); showActionMenu = false },
-                    onInfo = { infoFile = oneFile; selectedFiles.clear(); showActionMenu = false },
+                    onInfo = { infoFile = oneEntry; selectedFiles.clear(); showActionMenu = false },
                     onRename = {
-                        actionFile = oneFile
-                        actionInput = oneFile?.name?.let { if (it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
+                        actionFile = oneEntry
+                        actionInput = oneEntry?.name?.let { if (oneEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
                         fileAction = FileAction.RENAME
                         selectedFiles.clear(); showActionMenu = false
                     },
@@ -2149,7 +2149,7 @@ private fun MemoVaultApp(
     if (fileAction != null) {
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
             title = { Text("Đổi tên") },
-            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.extension.equals("txt", true)) Text(".txt") }) },
+            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.isFile == true && actionFile?.extension.equals("txt", true)) Text(".txt") }) },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
@@ -2609,9 +2609,9 @@ private fun FileBrowserToolbar(
             Box {
                 IconButton(modifier = Modifier.size(30.dp), onClick = onOpenSort) { Icon(Icons.Default.Sort, "Sắp xếp") }
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSort, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                    DropdownMenuItem(text = { Text("Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
-                    DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
-                    DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.NAME) "✓ Tên" else "Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.MODIFIED) "✓ Ngày sửa đổi" else "Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.SIZE) "✓ Dung lượng" else "Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
                     DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
                 }
             }

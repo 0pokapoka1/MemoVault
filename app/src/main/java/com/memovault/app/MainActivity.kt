@@ -261,6 +261,25 @@ private data class EditorUiConfig(
 
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
+internal fun normalizeAppTheme(savedTheme: String?): String {
+    val value = savedTheme ?: "Gray"
+    if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
+    return when (value) {
+        "Yellow", "Orange", "Red", "Green", "Teal", "Blue", "Purple", "Pink", "Brown", "Gray" -> value
+        "Graphite", "Slate", "Steel", "Charcoal", "Silver", "Lavender" -> "Gray"
+        "PaleGold", "Citrus" -> "Yellow"
+        "Sunset", "Terracotta", "Apricot", "Amber", "Copper", "Coral" -> "Orange"
+        "Wine" -> "Red"
+        "Rosewood", "Ruby", "Rose", "Berry", "SoftRose" -> "Pink"
+        "Mint", "Olive", "Moss", "Emerald", "Jade", "Forest", "Sage" -> "Green"
+        "Aqua" -> "Teal"
+        "Navy", "Sky", "IceBlue", "OceanDeep", "Ocean", "Lagoon", "Azure", "Cobalt", "SteelBlue" -> "Blue"
+        "Indigo", "Periwinkle", "Iris", "Violet", "Orchid", "Lilac", "Mauve" -> "Purple"
+        "Taupe", "Sandstone", "Sand" -> "Brown"
+        else -> "Gray"
+    }
+}
+
 internal enum class SortMode { NAME, MODIFIED, SIZE }
 
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
@@ -595,15 +614,7 @@ private fun MemoVaultApp(
     var showEditorSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
     var appTheme by remember {
-        mutableStateOf(
-            when (themePrefs.getString("setting_app_theme", "Gray")) {
-                "Graphite", "Sunset", "Navy", "PaleGold",
-                "Coral", "Sky", "Mint", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose",
-                "IceBlue", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus",
-                "Lilac", "Lavender", "Sage" -> "Gray"
-                else -> themePrefs.getString("setting_app_theme", "Gray") ?: "Gray"
-            }
-        )
+        mutableStateOf(normalizeAppTheme(themePrefs.getString("setting_app_theme", "Gray")))
     }
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerTarget by remember { mutableStateOf("app") }
@@ -663,16 +674,6 @@ private fun MemoVaultApp(
         "Purple" -> Color(0xFF8063A8)
         "Pink" -> Color(0xFFC06D8A)
         "Brown" -> Color(0xFF8A6B52)
-        "Gray", "Graphite" -> Color(0xFF59636D)
-        // Legacy saved names remain supported, but are no longer separate choices.
-        "Rosewood", "Ruby", "Rose", "Berry", "SoftRose" -> Color(0xFFC06D8A)
-        "Terracotta", "Apricot", "Amber", "Copper", "Coral" -> Color(0xFFC87532)
-        "Olive", "Moss", "Emerald", "Jade", "Forest", "Sage" -> Color(0xFF56804B)
-        "Lagoon", "Ocean", "Azure", "Cobalt", "SteelBlue", "IceBlue" -> Color(0xFF477BAE)
-        "Periwinkle", "Iris", "Violet", "Orchid", "Lilac", "Lavender", "Mauve" -> Color(0xFF8063A8)
-        "Slate", "Steel", "Charcoal", "Silver" -> Color(0xFF59636D)
-        "Taupe", "Sandstone", "Sand" -> Color(0xFF8A6B52)
-        "Aqua" -> Color(0xFF32877F)
         else -> Color(0xFF59636D)
     }
     val appBarColor = appThemeAccent

@@ -2181,7 +2181,7 @@ private fun MemoVaultApp(
                     Text("Chỉ áp dụng cho màn hình chờ, quản lý memo và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        modifier = Modifier.fillMaxWidth().height(132.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
@@ -2198,12 +2198,18 @@ private fun MemoVaultApp(
                                 "Brown" -> Color(0xFF8A6B52)
                                 else -> Color(0xFF59636D)
                             }
-                            Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp))
-                                .background(Color.White).clickable { appTheme = theme }
-                                .then(if (appTheme == theme) Modifier.drawBehind {
-                                    drawRoundRect(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-                                } else Modifier), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(27.dp).clip(RoundedCornerShape(7.dp)).background(tint))
+                            Column(
+                                modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { appTheme = theme }
+                                    .then(if (appTheme == theme) Modifier.drawBehind {
+                                        drawRoundRect(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+                                    } else Modifier),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(tint))
+                                Text(theme, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
                     }

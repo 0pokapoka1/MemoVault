@@ -587,7 +587,13 @@ private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onCli
         } else Modifier), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
             PhotoThemeImage(bitmap, parts.getOrNull(3)?.toFloatOrNull() ?: 1f, parts.getOrNull(4)?.toFloatOrNull() ?: 0f, parts.getOrNull(5)?.toFloatOrNull() ?: 0f, parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.65f))))
+            val previewBrightness = (parts.getOrNull(10)?.toFloatOrNull()
+                ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f)).coerceIn(-0.90f, 0.90f)
+            if (previewBrightness < 0f) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -previewBrightness)))
+            } else if (previewBrightness > 0f) {
+                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = previewBrightness)))
+            }
         } else {
             Box(Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(7.dp)).background(colors.first))
         }

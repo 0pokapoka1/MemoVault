@@ -2155,9 +2155,16 @@ private fun MemoVaultApp(
                 val hasOpen = selectedExternalFiles.any { item -> tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri } }
                 if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
                 else {
-                    var allDeleted = true
-                    selectedExternalFiles.toList().forEach { item -> val ok = item.delete(); if (ok) themePrefs.edit().remove("external_theme:${item.uri}").apply() else allDeleted = false }
-                    selectedExternalFiles.clear(); statusMessage = if (allDeleted) "Đã xóa các mục đã chọn" else "Một số mục không thể xóa"; refreshKey++
+                    val failed = mutableListOf<DocumentFile>()
+                    selectedExternalFiles.toList().forEach { item ->
+                        if (item.delete()) themePrefs.edit().remove("external_theme:${item.uri}").apply()
+                        else failed.add(item)
+                    }
+                    selectedExternalFiles.clear()
+                    selectedExternalFiles.addAll(failed)
+                    showActionMenu = failed.isNotEmpty()
+                    statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn" else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+                    refreshKey++
                 }
                 showExternalBulkDeleteConfirm = false
             }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })

@@ -2113,7 +2113,7 @@ private fun MemoVaultApp(
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
                                 val customIcon = if (file.isFile) themePrefs.getString("memo_icon:internal:${file.absolutePath}", null) else null
                                 if (!customIcon.isNullOrBlank()) Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
-                                else MemoVaultFileIcon(isFolder = file.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (file.isDirectory) 26.dp else 20.dp))
+                                else MemoVaultFileIcon(isFolder = file.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (file.isDirectory) 26.dp else 20.dp), iconStyle = if (file.isDirectory) defaultFolderIcon else defaultMemoIcon)
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)

@@ -365,14 +365,33 @@ private fun bestOnColor(background: Color): Color {
 private fun themeTileTextColor(theme: String, fallback: Color, surface: Color): Color =
     readableForeground(themeTileColors(theme, fallback).first, surface)
 
-private fun customThemePair(color: Color): Pair<Color, Color> {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
-    val hue = hsv[0]
-    val saturation = hsv[1].coerceAtLeast(0.62f)
-    val dark = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 0.48f)))
-    val light = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (saturation * 0.22f).coerceIn(0.08f, 0.24f), 0.98f)))
-    return dark to light
+private data class HslColor(val h: Float, val s: Float, val l: Float)
+private fun colorToHsl(color: Color): HslColor {
+    val r=color.red; val g=color.green; val b=color.blue
+    val max=maxOf(r,g,b); val min=minOf(r,g,b); val d=max-min; val l=(max+min)/2f
+    val sat=if(d==0f) 0f else d/(1f-kotlin.math.abs(2f*l-1f)).coerceAtLeast(0.0001f)
+    val h=when { d==0f->0f; max==r->60f*(((g-b)/d)%6f); max==g->60f*((b-r)/d+2f); else->60f*((r-g)/d+4f) }.let{if(it<0f)it+360f else it}
+    return HslColor(h,sat.coerceIn(0f,1f),l.coerceIn(0f,1f))
+}
+private fun hslToColor(h:Float,s:Float,l:Float):Color {
+    val hue=((h%360f)+360f)%360f; val sat=s.coerceIn(0f,1f); val light=l.coerceIn(0f,1f)
+    val c=(1f-kotlin.math.abs(2f*light-1f))*sat; val x=c*(1f-kotlin.math.abs((hue/60f)%2f-1f)); val m=light-c/2f
+    val (r,g,b)=when { hue<60f->Triple(c,x,0f); hue<120f->Triple(x,c,0f); hue<180f->Triple(0f,c,x); hue<240f->Triple(0f,x,c); hue<300f->Triple(x,0f,c); else->Triple(c,0f,x) }
+    return Color(r+m,g+m,b+m)
+}
+@Composable
+private fun ColorHslPicker(title:String, selectedColor:Color, onColorChange:(Color)->Unit) {
+    val hsl=colorToHsl(selectedColor)
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Text(title,style=MaterialTheme.typography.titleSmall)
+        Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(selectedColor))
+        Text("H – Sắc độ: "+hsl.h.toInt()+"°",style=MaterialTheme.typography.labelSmall)
+        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f)
+        Text("S – Độ bão hòa: "+(hsl.s*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
+        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f)
+        Text("L – Độ sáng: "+(hsl.l*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
+        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f)
+    }
 }
 
 @Composable
@@ -555,6 +574,9 @@ private fun MemoVaultApp(
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerTarget by remember { mutableStateOf("app") }
     var pickerColor by remember { mutableStateOf(Color(0xFFD0B45D)) }
+    var pickerDarkColor by remember { mutableStateOf(Color(0xFF51458E)) }
+    var pickerLightColor by remember { mutableStateOf(Color(0xFFF0EDF9)) }
+    var pickerColorSlot by remember { mutableStateOf("dark") }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
@@ -1271,7 +1293,7 @@ private fun MemoVaultApp(
                 val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
                 val photoOpacity = photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0.92f
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
-                val editorColors = if (darkTheme && themeId != "Photo") {
+                val editorColors = if (darkTheme && themeId != "Photo" && themeId != "Custom") {
                     Color(0xFF171C20) to Color(0xFFE4E9EC)
                 } else when (themeId) {
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
@@ -1292,6 +1314,10 @@ private fun MemoVaultApp(
                     "Aqua" -> Color(0xFFE8F5F4) to Color(0xFF254B49)
                     "Slate" -> Color(0xFFE9EEF2) to Color(0xFF344653)
                     "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
+                    "Custom" -> {
+                        val colors = themeTileColors(doc.editorTheme.value, appThemeAccent)
+                        colors.second to colors.first
+                    }
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background
                         val base = Color(0xFFE8E8E8)
@@ -1340,7 +1366,7 @@ private fun MemoVaultApp(
                         }
                         key(doc) {
                             AndroidView(
-                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 34.dp),
+                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
                                         setText(doc.editorContent ?: doc.textState.value)
@@ -1357,10 +1383,11 @@ private fun MemoVaultApp(
                                         setWordwrap(true)
                                         setLineNumberEnabled(showLineNumbers)
                                         setTypefaceLineNumber(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
-                                        setLineNumberMarginLeft(2f * resources.displayMetrics.density)
-                                        setDividerMargin(2f * resources.displayMetrics.density, 2f * resources.displayMetrics.density)
+                                        setLineNumberMarginLeft(1f * resources.displayMetrics.density)
+                                        setDividerMargin(1f * resources.displayMetrics.density, 1f * resources.displayMetrics.density)
                                         setDividerWidth(0.5f * resources.displayMetrics.density)
                                         setScrollBarEnabled(true)
+                                        if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                         post { if (doc.scrollY > 0) scrollTo(0, doc.scrollY) }
@@ -1417,9 +1444,10 @@ private fun MemoVaultApp(
                                     }
                                     if (previous?.lineNumbers != showLineNumbers) editor.setLineNumberEnabled(showLineNumbers)
                                     editor.setTypefaceLineNumber(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
-                                    editor.setLineNumberMarginLeft(2f * editor.resources.displayMetrics.density)
-                                    editor.setDividerMargin(2f * editor.resources.displayMetrics.density, 2f * editor.resources.displayMetrics.density)
+                                    editor.setLineNumberMarginLeft(1f * editor.resources.displayMetrics.density)
+                                    editor.setDividerMargin(1f * editor.resources.displayMetrics.density, 1f * editor.resources.displayMetrics.density)
                                     editor.setDividerWidth(0.5f * editor.resources.displayMetrics.density)
+                                    if (android.os.Build.VERSION.SDK_INT >= 29) editor.setScrollBarSize((2f * editor.resources.displayMetrics.density).toInt())
                                     if (previous?.colorScheme !== soraColorScheme) editor.setColorScheme(soraColorScheme)
                                     editor.tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                 },
@@ -2103,19 +2131,23 @@ private fun MemoVaultApp(
             title = { Text("Chọn màu theme") },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ColorWheelPicker(pickerColor) { pickerColor = it }
-                    val pair = customThemePair(pickerColor)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(pair.first))
-                            Text("Màu đậm", style = MaterialTheme.typography.labelSmall)
+                    if (colorPickerTarget == "app") {
+                        ColorHslPicker("Màu chủ đạo của ứng dụng", pickerColor) { pickerColor = it }
+                        Text("Chỉ màu chủ đạo của ứng dụng thay đổi; các vùng khác giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { pickerColorSlot = "dark" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = pickerDarkColor)) { Text("Màu đậm", color = bestOnColor(pickerDarkColor)) }
+                            Button(onClick = { pickerColorSlot = "light" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = pickerLightColor)) { Text("Màu nhạt", color = bestOnColor(pickerLightColor)) }
                         }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(pair.second))
-                            Text("Màu nhạt", style = MaterialTheme.typography.labelSmall)
+                        ColorHslPicker(if (pickerColorSlot == "dark") "Chỉnh màu đậm" else "Chỉnh màu nhạt", if (pickerColorSlot == "dark") pickerDarkColor else pickerLightColor) { color ->
+                            if (pickerColorSlot == "dark") pickerDarkColor = color else pickerLightColor = color
                         }
+                        Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerDarkColor))
+                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerLightColor))
+                        }
+                        Text("Hai màu được áp dụng đúng các vị trí tương ứng của theme mặc định.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Ứng dụng tự tạo sắc độ đậm và nhạt để giữ độ tương phản dễ đọc.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
@@ -2124,9 +2156,8 @@ private fun MemoVaultApp(
                         appTheme = "Custom:#%06X".format(pickerColor.toArgb() and 0xFFFFFF)
                     } else {
                         selectedDocument?.let { doc ->
-                            val pair = customThemePair(pickerColor)
-                            val darkHex = "#%06X".format(pair.first.toArgb() and 0xFFFFFF)
-                            val lightHex = "#%06X".format(pair.second.toArgb() and 0xFFFFFF)
+                            val darkHex = "#%06X".format(pickerDarkColor.toArgb() and 0xFFFFFF)
+                            val lightHex = "#%06X".format(pickerLightColor.toArgb() and 0xFFFFFF)
                             doc.editorTheme.value = "Custom|$darkHex|$lightHex"
                             themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
                             statusMessage = "Đã áp dụng theme màu tùy chỉnh"
@@ -2178,7 +2209,10 @@ private fun MemoVaultApp(
                 }
                 TextButton(onClick = {
                     colorPickerTarget = "memo"
-                    pickerColor = activeDoc?.let { themeAccent(it.editorTheme.value) } ?: Color(0xFF8067B7)
+                    val initialColors = activeDoc?.let { themeTileColors(it.editorTheme.value, appThemeAccent) }
+                    pickerDarkColor = initialColors?.first ?: Color(0xFF51458E)
+                    pickerLightColor = initialColors?.second ?: Color(0xFFF0EDF9)
+                    pickerColorSlot = "dark"
                     showColorPicker = true
                 }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo theme từ màu") }
                 TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }

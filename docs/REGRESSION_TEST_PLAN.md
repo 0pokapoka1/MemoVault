@@ -46,11 +46,13 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | FI-03 | Manually selected icon on an external TXT appears in 2-, 3-, and 4-column grids. | Manual picker retained — pending device verification |
 | FI-04 | Custom emoji persists after closing/reopening the app and switching grid/list views. | Device — pending |
 | FI-05 | “Use default icon” clears only that memo's custom emoji. | Device — pending |
-| FI-06 | Folder icon uses the previously approved upright Material FolderOpen design; no slanted custom-drawn folder. | Restored from known-good history — pending device verification |
+| FI-06 | Folder default icon starts at Folder and can be changed only among Folder, FolderOpen, FolderCheck, and FolderHeart. | New setting and renderer — CI/device verification pending |
 | FI-07 | Memo filename uses its memo-theme foreground; folder name retains the folder-label color. | Regression fix included — pending device verification |
 | FI-08 | 2-column tiles keep the agreed icon-left/name-right layout; 3- and 4-column layouts keep their approved arrangement; tile heights remain 48/72/96 dp. | Restored 2-column layout — device pending |
 | FI-09 | Pin/unpin, pinned-first sorting, rename, and move preserve memo identity, icon, and pin state. | Device — pending |
 | FI-10 | Emoji picker source list contains no duplicate entries. | Automated — pass; device — pending |
+| FI-11 | General settings show exactly 7 approved TXT/Memo icon designs and 4 approved folder icon designs; defaults are NotebookPen and Folder. | Automated option-list tests — CI pending; device — pending |
+| FI-12 | Changing a default icon updates internal/external TXT and folder entries that use defaults; manually chosen memo icons remain unchanged. | Implementation included — CI/device verification pending |
 
 ## C. Memo themes, app themes, and photo backgrounds
 
@@ -125,3 +127,12 @@ Release gate:
 - Restore the prior upright Material FolderOpen icon from the known-good file-browser implementation.
 - Keep the approved photo background at its pre-IME content height by extending only the photo layer by the current IME inset; leave the editor viewport, original adjustResize behavior, and bottom toolbar layout unchanged.
 - Reduce the App theme preset palette to the 21 approved colors and migrate retired saved names to retained equivalents. Custom HEX colors remain supported.
+
+
+## I. Default icon settings added in this update
+
+- General settings include separate default-icon selectors for TXT/Memo and folders.
+- TXT/Memo options are limited to the approved image-1 selections 1, 2, 4, 5, 6, 7, and 8: file-with-lines, blank-file, notebook-with-pen, notebook, clipboard, sticky-note, and file-with-pen. Folder options are limited to image-2 selections 1, 2, 5, and 6: Folder, FolderOpen, FolderCheck, FolderHeart.
+- Initial defaults: NotebookPen for TXT/Memo and Folder for folders. Settings persist in app preferences.
+- Default changes apply to internal and external browser entries without overriding saved per-memo custom emoji icons. Manual “Dùng icon mặc định” continues to remove only that memo's custom override.
+- The icon artwork is drawn in a single tint color; only the approved compatible designs are selectable in each category.

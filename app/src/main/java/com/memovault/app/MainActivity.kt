@@ -674,6 +674,10 @@ private fun MemoVaultApp(
     var showEditorSettings by remember { mutableStateOf(false) }
     var showMemoIconPicker by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
+    var showDefaultIconPicker by remember { mutableStateOf(false) }
+    var defaultIconPickerTarget by remember { mutableStateOf("memo") }
+    var defaultMemoIcon by remember { mutableStateOf(themePrefs.getString("setting_default_memo_icon", "notebook_pen") ?: "notebook_pen") }
+    var defaultFolderIcon by remember { mutableStateOf(themePrefs.getString("setting_default_folder_icon", "folder") ?: "folder") }
     var appTheme by remember {
         mutableStateOf(normalizeAppTheme(themePrefs.getString("setting_app_theme", "Gray")))
     }
@@ -1874,7 +1878,7 @@ private fun MemoVaultApp(
                     ) {
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
-                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
+                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
                                 when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = false)) {
                                     BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
@@ -1902,7 +1906,7 @@ private fun MemoVaultApp(
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
                                 val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null
                                 if (!customIcon.isNullOrBlank()) Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
-                                else MemoVaultFileIcon(isFolder = item.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (item.isDirectory) 26.dp else 20.dp))
+                                else MemoVaultFileIcon(isFolder = item.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (item.isDirectory) 26.dp else 20.dp), iconStyle = if (item.isDirectory) defaultFolderIcon else defaultMemoIcon)
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else colors.first)
@@ -2081,7 +2085,7 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, selected = file in selectedFiles, fileIcon = themePrefs.getString("memo_icon:internal:${file.absolutePath}", null), pinned = isMemoPinned("internal:${file.absolutePath}"), theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
+                            FileTile(file = file, selected = file in selectedFiles, fileIcon = themePrefs.getString("memo_icon:internal:${file.absolutePath}", null), pinned = isMemoPinned("internal:${file.absolutePath}"), theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
                                 when (resolveBrowserEntryAction(file.isDirectory, showActionMenu || selectedFiles.isNotEmpty(), allowDirectorySelection = true)) {
                                     BrowserEntryAction.SELECT -> if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file)
                                     BrowserEntryAction.OPEN_FOLDER -> currentFolder = file
@@ -2509,6 +2513,19 @@ private fun MemoVaultApp(
                             }
                         }
                     }
+                    HorizontalDivider()
+                    Text("Icon mặc định", style = MaterialTheme.typography.titleSmall)
+                    Text("Thay đổi icon cho toàn bộ mục đang dùng icon mặc định. Icon đã chọn riêng sẽ được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("TXT / Memo", Modifier.weight(1f))
+                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultMemoIcon)
+                        TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Thư mục", Modifier.weight(1f))
+                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultFolderIcon)
+                        TextButton(onClick = { defaultIconPickerTarget = "folder"; showDefaultIconPicker = true }) { Text("Thay đổi") }
+                    }
                     TextButton(onClick = {
                         colorPickerTarget = "app"
                         pickerColor = appThemeAccent
@@ -2519,6 +2536,36 @@ private fun MemoVaultApp(
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },
             dismissButton = { TextButton(onClick = { showAppSettings = false }) { Text("Đóng") } }
+        )
+    }
+
+    if (showDefaultIconPicker) {
+        val memoTarget = defaultIconPickerTarget == "memo"
+        val options = if (memoTarget) defaultMemoIconOptions else defaultFolderIconOptions
+        AlertDialog(onDismissRequest = { showDefaultIconPicker = false },
+            title = { Text(if (memoTarget) "Icon mặc định cho TXT / Memo" else "Icon mặc định cho thư mục") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.chunked(3).forEach { optionRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            optionRow.forEach { option ->
+                                val chosen = (if (memoTarget) defaultMemoIcon else defaultFolderIcon) == option.first
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable {
+                                        if (memoTarget) { defaultMemoIcon = option.first; themePrefs.edit().putString("setting_default_memo_icon", option.first).apply() }
+                                        else { defaultFolderIcon = option.first; themePrefs.edit().putString("setting_default_folder_icon", option.first).apply() }
+                                        refreshKey++
+                                        showDefaultIconPicker = false
+                                    }.padding(vertical = 12.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    MemoVaultFileIcon(!memoTarget, MaterialTheme.colorScheme.onSurface, Modifier.size(32.dp), option.first)
+                                    Text(option.second, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
+                                }
+                            }
+                            repeat(3-optionRow.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { showDefaultIconPicker = false }) { Text("Đóng") } }
         )
     }
 
@@ -2901,44 +2948,46 @@ private fun FileBrowserStatusRow(
     }
 }
 
+internal val defaultMemoIconOptions = listOf(
+    "file_text" to "Tờ giấy có dòng", "file_blank" to "Tờ giấy trơn",
+    "notebook_pen" to "Sổ ghi chú", "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép",
+    "sticky_note" to "Giấy ghi chú", "file_pen" to "Tờ giấy có bút"
+)
+internal val defaultFolderIconOptions = listOf(
+    "folder" to "Folder", "folder_open" to "FolderOpen", "folder_check" to "FolderCheck", "folder_heart" to "FolderHeart"
+)
+
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
 
 @Composable
-private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier) {
-    if (isFolder) {
-        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = tint, modifier = modifier)
-    } else {
-        Canvas(modifier) {
-            val w = size.width
-            val h = size.height
-            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
-            val page = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * 0.22f, h * 0.09f)
-                lineTo(w * 0.61f, h * 0.09f)
-                lineTo(w * 0.82f, h * 0.30f)
-                lineTo(w * 0.82f, h * 0.88f)
-                quadraticTo(w * 0.82f, h * 0.94f, w * 0.75f, h * 0.94f)
-                lineTo(w * 0.22f, h * 0.94f)
-                quadraticTo(w * 0.15f, h * 0.94f, w * 0.15f, h * 0.87f)
-                lineTo(w * 0.15f, h * 0.16f)
-                quadraticTo(w * 0.15f, h * 0.09f, w * 0.22f, h * 0.09f)
-                close()
+private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier, iconStyle: String = if (isFolder) "folder" else "notebook_pen") {
+    Canvas(modifier) {
+        val w=size.width; val h=size.height; val sw=(w*.075f).coerceAtLeast(1.4.dp.toPx())
+        val stroke=androidx.compose.ui.graphics.drawscope.Stroke(width=sw,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
+        fun line(x1:Float,y1:Float,x2:Float,y2:Float,width:Float=sw){drawLine(tint,androidx.compose.ui.geometry.Offset(w*x1,h*y1),androidx.compose.ui.geometry.Offset(w*x2,h*y2),width)}
+        if(isFolder){
+            val folder=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.30f);lineTo(w*.42f,h*.30f);lineTo(w*.52f,h*.42f);lineTo(w*.88f,h*.42f);lineTo(w*.88f,h*.80f);quadraticTo(w*.88f,h*.88f,w*.80f,h*.88f);lineTo(w*.18f,h*.88f);quadraticTo(w*.11f,h*.88f,w*.11f,h*.80f);lineTo(w*.11f,h*.38f);quadraticTo(w*.11f,h*.30f,w*.19f,h*.30f);close()}
+            if(iconStyle=="folder_open"){
+                val back=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.35f);lineTo(w*.43f,h*.35f);lineTo(w*.53f,h*.46f);lineTo(w*.88f,h*.46f);lineTo(w*.78f,h*.86f);lineTo(w*.15f,h*.86f);close()};drawPath(back,tint,style=stroke)
+                val front=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.49f);lineTo(w*.89f,h*.49f);lineTo(w*.77f,h*.86f);lineTo(w*.12f,h*.86f);close()};drawPath(front,tint,style=stroke)
+            }else{drawPath(folder,tint,style=stroke)
+                if(iconStyle=="folder_check"){line(.38f,.62f,.48f,.72f);line(.48f,.72f,.68f,.51f)}
+                if(iconStyle=="folder_heart"){val heart=androidx.compose.ui.graphics.Path().apply{moveTo(w*.62f,h*.57f);cubicTo(w*.48f,h*.45f,w*.36f,h*.62f,w*.62f,h*.79f);cubicTo(w*.88f,h*.62f,w*.76f,h*.45f,w*.62f,h*.57f)};drawPath(heart,tint,style=stroke)}
             }
-            drawPath(page, tint.copy(alpha = 0.13f))
-            drawPath(page, tint, style = stroke)
-            drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.61f, h * 0.10f), androidx.compose.ui.geometry.Offset(w * 0.61f, h * 0.31f), strokeWidth = stroke.width)
-            drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.61f, h * 0.31f), androidx.compose.ui.geometry.Offset(w * 0.81f, h * 0.31f), strokeWidth = stroke.width)
-            for (i in 0..2) {
-                val y = h * (0.49f + i * 0.12f)
-                drawLine(tint.copy(alpha = 0.78f), androidx.compose.ui.geometry.Offset(w * 0.29f, y), androidx.compose.ui.geometry.Offset(w * 0.67f, y), strokeWidth = stroke.width * 0.72f)
+        }else{
+            val page=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.09f);lineTo(w*.61f,h*.09f);lineTo(w*.82f,h*.30f);lineTo(w*.82f,h*.88f);quadraticTo(w*.82f,h*.94f,w*.75f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.15f,h*.94f,w*.15f,h*.87f);lineTo(w*.15f,h*.16f);quadraticTo(w*.15f,h*.09f,w*.22f,h*.09f);close()}
+            when(iconStyle){
+                "notebook_pen","notebook"->{val book=androidx.compose.ui.graphics.Path().apply{moveTo(w*.25f,h*.12f);lineTo(w*.73f,h*.12f);quadraticTo(w*.82f,h*.12f,w*.82f,h*.22f);lineTo(w*.82f,h*.86f);quadraticTo(w*.82f,h*.93f,w*.73f,h*.93f);lineTo(w*.25f,h*.93f);quadraticTo(w*.18f,h*.93f,w*.18f,h*.84f);lineTo(w*.18f,h*.21f);quadraticTo(w*.18f,h*.12f,w*.25f,h*.12f);close()};drawPath(book,tint,style=stroke);for(i in 0..2)line(.32f,.37f+i*.16f,.67f,.37f+i*.16f,sw*.8f);if(iconStyle=="notebook_pen"){line(.56f,.78f,.83f,.51f,sw*1.25f);line(.54f,.81f,.61f,.78f,sw)}else{for(i in 0..3)line(.13f,.28f+i*.17f,.23f,.28f+i*.17f,sw)}}
+                "clipboard"->{drawPath(page,tint,style=stroke);line(.40f,.10f,.40f,.22f);line(.40f,.10f,.62f,.10f);line(.62f,.10f,.62f,.22f);for(i in 0..2)line(.30f,.43f+i*.16f,.68f,.43f+i*.16f,sw*.8f)}
+                "sticky_note"->{val note=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.12f);lineTo(w*.70f,h*.12f);lineTo(w*.86f,h*.28f);lineTo(w*.86f,h*.78f);lineTo(w*.70f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.14f,h*.94f,w*.14f,h*.86f);lineTo(w*.14f,h*.20f);quadraticTo(w*.14f,h*.12f,w*.22f,h*.12f);close()};drawPath(note,tint,style=stroke);line(.70f,.12f,.70f,.29f);line(.70f,.29f,.86f,.29f)}
+                else->{drawPath(page,tint,style=stroke);line(.61f,.10f,.61f,.31f);line(.61f,.31f,.81f,.31f);when(iconStyle){"file_text"->for(i in 0..2)line(.30f,.48f+i*.14f,.68f,.48f+i*.14f,sw*.8f);"file_type"->{line(.38f,.53f,.68f,.53f);line(.53f,.53f,.53f,.78f);line(.44f,.78f,.62f,.78f)};"file_pen"->{line(.38f,.73f,.72f,.40f,sw*1.3f);line(.34f,.78f,.43f,.76f,sw)}}}
             }
-            drawCircle(tint, radius = w * 0.045f, center = androidx.compose.ui.geometry.Offset(w * 0.29f, h * 0.79f))
         }
     }
 }
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: String?, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: String?, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, defaultMemoIcon: String, defaultFolderIcon: String, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, folderTint)
     val isMemo = file.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
@@ -2962,7 +3011,8 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         MemoVaultFileIcon(
                             isFolder = !isMemo,
                             tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                            modifier = Modifier.size(if (isMemo) 22.dp else 26.dp),
+                            iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
                         )
                     }
                     Spacer(Modifier.width(7.dp))
@@ -2990,7 +3040,8 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp),
+                        iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
                     )
                 }
                 Spacer(Modifier.height(3.dp))
@@ -3019,7 +3070,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, pinned: Boolean, fileIcon: String?, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, pinned: Boolean, fileIcon: String?, columns: Int, folderTint: Color, folderTextColor: Color, defaultMemoIcon: String, defaultFolderIcon: String, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, folderTint)
     val isMemo = item.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }

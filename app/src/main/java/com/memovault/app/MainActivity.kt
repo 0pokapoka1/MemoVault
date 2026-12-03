@@ -1,6 +1,8 @@
 package com.memovault.app
 
 import kotlin.math.pow
+import kotlin.math.atan2
+import kotlin.math.sqrt
 
 import android.os.Bundle
 import android.os.Build
@@ -11,6 +13,12 @@ import android.provider.Settings
 import android.app.Activity
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
@@ -262,6 +270,7 @@ private enum class SortMode { NAME, MODIFIED, SIZE }
 private fun themeStatusBarColor(theme: String, fallback: Color): Color {
     val parts = theme.split("|")
     return when (parts.firstOrNull()) {
+        "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#F0EDF9")) }.getOrDefault(fallback)
         "Paper" -> Color(0xFFFFF8E9)
         "Mint" -> Color(0xFFECF8F2)
         "Lavender" -> Color(0xFFF2EEFC)
@@ -292,6 +301,9 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
 
 private fun themeAccent(theme: String): Color {
     val parts = theme.split("|")
+    if (parts.firstOrNull() == "Custom") {
+        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
+    }
     if (parts.firstOrNull() == "Photo") {
         return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
     }
@@ -318,6 +330,11 @@ private fun themeAccent(theme: String): Color {
 
 private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> {
     val parts = theme.split("|")
+    if (parts.firstOrNull() == "Custom") {
+        val dark = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "#51458E")) }.getOrDefault(Color(0xFF51458E))
+        val light = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
+        return dark to light
+    }
     if (parts.firstOrNull() == "Photo") {
         val accent = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF51458E))
         val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
@@ -346,6 +363,64 @@ private fun bestOnColor(background: Color): Color {
 }
 private fun themeTileTextColor(theme: String, fallback: Color, surface: Color): Color =
     readableForeground(themeTileColors(theme, fallback).first, surface)
+
+private fun customThemePair(color: Color): Pair<Color, Color> {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    val hue = hsv[0]
+    val saturation = hsv[1].coerceAtLeast(0.62f)
+    val dark = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 0.48f)))
+    val light = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (saturation * 0.22f).coerceIn(0.08f, 0.24f), 0.98f)))
+    return dark to light
+}
+
+@Composable
+private fun ColorWheelPicker(selectedColor: Color, onColorChange: (Color) -> Unit) {
+    val wheelColors = (0..6).map { index ->
+        Color(android.graphics.Color.HSVToColor(floatArrayOf(index * 60f, 1f, 1f)))
+    }
+    Canvas(
+        Modifier.fillMaxWidth().height(244.dp)
+            .pointerInput(Unit) {
+                fun choose(point: Offset) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val dx = point.x - center.x
+                    val dy = point.y - center.y
+                    val radius = (size.minDimension / 2f - 8.dp.toPx()).coerceAtLeast(1f)
+                    val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
+                    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
+                    val saturation = (distance / radius).coerceIn(0.08f, 1f)
+                    onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f))))
+                }
+                detectTapGestures { choose(it) }
+            }
+            .pointerInput(Unit) {
+                fun choose(point: Offset) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val dx = point.x - center.x
+                    val dy = point.y - center.y
+                    val radius = (size.minDimension / 2f - 8.dp.toPx()).coerceAtLeast(1f)
+                    val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
+                    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
+                    onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (distance / radius).coerceIn(0.08f, 1f), 1f))))
+                }
+                detectDragGestures(onDragStart = { choose(it) }, onDrag = { change, _ -> choose(change.position) })
+            }
+    ) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension / 2f - 8.dp.toPx()
+        drawCircle(Brush.sweepGradient(wheelColors), radius = radius, center = center)
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.98f), Color.Transparent), center, radius), radius = radius, center = center)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(selectedColor.toArgb(), hsv)
+        val angle = Math.toRadians(hsv[0].toDouble())
+        val markerRadius = radius * hsv[1]
+        val marker = Offset(center.x + kotlin.math.cos(angle).toFloat() * markerRadius, center.y + kotlin.math.sin(angle).toFloat() * markerRadius)
+        drawCircle(Color.White, radius = 9.dp.toPx(), center = marker)
+        drawCircle(Color.Black, radius = 7.dp.toPx(), center = marker, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        drawCircle(selectedColor, radius = 5.dp.toPx(), center = marker)
+    }
+}
 
 private fun extractPhotoTilePalette(bitmap: android.graphics.Bitmap, zoom: Float, panX: Float, panY: Float): Triple<String, String, String> {
     val targetAspect = 0.56f
@@ -476,6 +551,9 @@ private fun MemoVaultApp(
         )
     }
     var customThemeHex by remember { mutableStateOf("#D0B45D") }
+    var showColorPicker by remember { mutableStateOf(false) }
+    var colorPickerTarget by remember { mutableStateOf("app") }
+    var pickerColor by remember { mutableStateOf(Color(0xFFD0B45D)) }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
@@ -1365,7 +1443,7 @@ private fun MemoVaultApp(
                                 Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
                                 Text(
                                     if (isEditing) "Save" else "Edit",
-                                    modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
+                                    modifier = Modifier.offset(x = (-5).dp).clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
                                         if (isEditing) {
                                             val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                                             scope.launch {
@@ -1378,6 +1456,7 @@ private fun MemoVaultApp(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = editorColors.second
                                 )
+                                Spacer(Modifier.width(7.dp))
                                 Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
                                 Box {
                                     IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorColors.second) }
@@ -2004,18 +2083,60 @@ private fun MemoVaultApp(
                             }
                         }
                     }
-                    Text("Màu tùy chỉnh (HEX)")
-                    OutlinedTextField(value = customThemeHex, onValueChange = { customThemeHex = it }, singleLine = true, label = { Text("#RRGGBB") }, modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = {
-                        val normalized = customThemeHex.trim().let { if (it.startsWith("#")) it else "#$it" }
-                        if (normalized.matches(Regex("#[0-9a-fA-F]{6}"))) appTheme = "Custom:$normalized"
-                        else statusMessage = "Mã màu không hợp lệ. Hãy nhập dạng #RRGGBB"
-                    }) { Text("Áp dụng màu tùy chỉnh") }
+                        colorPickerTarget = "app"
+                        pickerColor = appThemeAccent
+                        showColorPicker = true
+                    }) { Icon(Icons.Default.Palette, null); Text("  Chọn màu tùy chỉnh") }
                 }
             },
             containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },
             dismissButton = { TextButton(onClick = { showAppSettings = false }) { Text("Đóng") } }
+        )
+    }
+
+    if (showColorPicker) {
+        AlertDialog(
+            onDismissRequest = { showColorPicker = false },
+            title = { Text("Chọn màu theme") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ColorWheelPicker(pickerColor) { pickerColor = it }
+                    val pair = customThemePair(pickerColor)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(pair.first))
+                            Text("Màu đậm", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(pair.second))
+                            Text("Màu nhạt", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Text("Ứng dụng tự tạo sắc độ đậm và nhạt để giữ độ tương phản dễ đọc.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (colorPickerTarget == "app") {
+                        appTheme = "Custom:#%06X".format(pickerColor.toArgb() and 0xFFFFFF)
+                    } else {
+                        selectedDocument?.let { doc ->
+                            val pair = customThemePair(pickerColor)
+                            val darkHex = "#%06X".format(pair.first.toArgb() and 0xFFFFFF)
+                            val lightHex = "#%06X".format(pair.second.toArgb() and 0xFFFFFF)
+                            doc.editorTheme.value = "Custom|$darkHex|$lightHex"
+                            themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
+                            statusMessage = "Đã áp dụng theme màu tùy chỉnh"
+                        }
+                    }
+                    showColorPicker = false
+                }) { Text("Áp dụng") }
+            },
+            dismissButton = { TextButton(onClick = { showColorPicker = false }) { Text("Hủy") } },
+            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+            tonalElevation = 0.dp
         )
     }
 
@@ -2054,6 +2175,11 @@ private fun MemoVaultApp(
                         })
                     }
                 }
+                TextButton(onClick = {
+                    colorPickerTarget = "memo"
+                    pickerColor = activeDoc?.let { themeAccent(it.editorTheme.value) } ?: Color(0xFF8067B7)
+                    showColorPicker = true
+                }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo theme từ màu") }
                 TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
@@ -2124,7 +2250,7 @@ private fun MemoVaultApp(
                     savedThemes.chunked(4).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { entry ->
-                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon")
+                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Custom")
                                 val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                     ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, onClick = {

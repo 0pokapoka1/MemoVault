@@ -1141,7 +1141,7 @@ private fun MemoVaultApp(
                             val relative = doc.file.relativeTo(src).path
                             val newFile = if (relative == ".") dst else File(dst, relative)
                             doc.file = newFile
-                            doc.title = newFile.name
+                            doc.title = displayEntryName(newFile.name, false)
                         }
                     } else copyThemePrefsRecursively(src, dst)
                 }
@@ -2211,7 +2211,7 @@ private fun MemoVaultApp(
                         val relative = doc.file.relativeTo(src).path
                         val newFile = if (relative == ".") renamed else File(renamed, relative)
                         doc.file = newFile
-                        doc.title = newFile.name
+                        doc.title = displayEntryName(newFile.name, false)
                     }
                     refreshKey++
                 }

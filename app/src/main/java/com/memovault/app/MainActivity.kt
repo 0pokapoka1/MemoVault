@@ -2459,7 +2459,7 @@ private fun MemoVaultApp(
                     Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF59636D), checkedTrackColor = Color(0xFFCFD6DA), uncheckedThumbColor = Color(0xFF89939B), uncheckedTrackColor = Color(0xFFE6E9EB)))
                 }
                 Text("Cỡ chữ: $fontSize sp")
-                Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt().coerceIn(10, 20) }, valueRange = 10f..20f, steps = 9)
+                Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt().coerceIn(10, 20) }, valueRange = 10f..20f, steps = 9, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                 Text("Phông chữ")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f ->
@@ -2514,15 +2514,15 @@ private fun MemoVaultApp(
                     }
                     Text("Điều chỉnh vùng ảnh nền", style = MaterialTheme.typography.titleSmall)
                     Text("Thu phóng: ${"%.1f".format(cropZoom)}×")
-                    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..2.5f)
+                    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..2.5f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Dịch ngang")
-                    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f)
+                    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Dịch dọc")
-                    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f)
+                    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Độ sáng / tối: ${(50 + cropBrightness * 50 / 0.90f).toInt().coerceIn(0, 100)}%")
-                    Slider(value = cropBrightness, onValueChange = { cropBrightness = it }, valueRange = -0.90f..0.90f)
+                    Slider(value = cropBrightness, onValueChange = { cropBrightness = it }, valueRange = -0.90f..0.90f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Độ nhòe ảnh: ${"%.1f".format(cropBlur)} dp")
-                    Slider(value = cropBlur, onValueChange = { cropBlur = it }, valueRange = 0f..24f)
+                    Slider(value = cropBlur, onValueChange = { cropBlur = it }, valueRange = 0f..24f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     TextButton(onClick = {
                         val cropBitmap = parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it) }
                         val palette = cropBitmap?.let { extractPhotoTilePalette(it, cropZoom, cropX, cropY) }

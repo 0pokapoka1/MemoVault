@@ -64,3 +64,27 @@ class BrowserInteractionTest {
         )
     }
 }
+
+class SortDirectionLabelTest {
+    @Test
+    fun nameSortOffersDescendingWhenCurrentlyAscending() {
+        assertEquals("Giảm dần", nextSortDirectionLabel(SortMode.NAME, false))
+    }
+
+    @Test
+    fun nameSortOffersAscendingWhenCurrentlyDescending() {
+        assertEquals("Tăng dần", nextSortDirectionLabel(SortMode.NAME, true))
+    }
+
+    @Test
+    fun dateAndSizeSortOfferAscendingWhenCurrentlyDescending() {
+        assertEquals("Tăng dần", nextSortDirectionLabel(SortMode.MODIFIED, false))
+        assertEquals("Tăng dần", nextSortDirectionLabel(SortMode.SIZE, false))
+    }
+
+    @Test
+    fun dateAndSizeSortOfferDescendingWhenCurrentlyAscending() {
+        assertEquals("Giảm dần", nextSortDirectionLabel(SortMode.MODIFIED, true))
+        assertEquals("Giảm dần", nextSortDirectionLabel(SortMode.SIZE, true))
+    }
+}

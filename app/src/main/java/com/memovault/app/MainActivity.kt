@@ -526,6 +526,54 @@ private fun formatFileSize(bytes: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
+
+@Composable
+private fun PhotoThemeImage(
+    bitmap: androidx.compose.ui.graphics.ImageBitmap,
+    zoom: Float,
+    panX: Float,
+    panY: Float,
+    opacity: Float,
+    modifier: Modifier = Modifier,
+    onPanChange: ((Float, Float) -> Unit)? = null
+) {
+    val safeZoom = zoom.coerceIn(1f, 2.5f)
+    val safeX = panX.coerceIn(-1f, 1f)
+    val safeY = panY.coerceIn(-1f, 1f)
+    val dragModifier = if (onPanChange != null) {
+        Modifier.pointerInput(bitmap, safeZoom, safeX, safeY) {
+            detectDragGestures { change, dragAmount ->
+                change.consume()
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                val height = size.height.toFloat().coerceAtLeast(1f)
+                val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+                val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
+                val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
+                val nextX = if (maxPanX > 0.5f) (safeX + dragAmount.x / maxPanX).coerceIn(-1f, 1f) else safeX
+                val nextY = if (maxPanY > 0.5f) (safeY + dragAmount.y / maxPanY).coerceIn(-1f, 1f) else safeY
+                onPanChange(nextX, nextY)
+            }
+        }
+    } else Modifier
+    Image(
+        bitmap = bitmap,
+        contentDescription = "Ảnh nền theme",
+        contentScale = ContentScale.Crop,
+        modifier = modifier.then(dragModifier).graphicsLayer {
+            val width = size.width.coerceAtLeast(1f)
+            val height = size.height.coerceAtLeast(1f)
+            val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+            val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
+            val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
+            scaleX = safeZoom
+            scaleY = safeZoom
+            translationX = safeX * maxPanX
+            translationY = safeY * maxPanY
+            alpha = opacity.coerceIn(0f, 1f)
+        }
+    )
+}
+
 @Composable
 private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onClick: () -> Unit) {
     val parts = theme.split("|")
@@ -538,13 +586,7 @@ private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onCli
             drawRoundRect(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()))
         } else Modifier), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
-            Image(bitmap, contentDescription = "Ảnh đại diện theme", modifier = Modifier.fillMaxSize().graphicsLayer {
-                val zoom = parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f
-                scaleX = zoom; scaleY = zoom
-                translationX = (parts.getOrNull(4)?.toFloatOrNull() ?: 0f) * size.width * 0.35f
-                translationY = (parts.getOrNull(5)?.toFloatOrNull() ?: 0f) * size.height * 0.35f
-                alpha = parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f
-            }, contentScale = ContentScale.Crop)
+            PhotoThemeImage(bitmap, parts.getOrNull(3)?.toFloatOrNull() ?: 1f, parts.getOrNull(4)?.toFloatOrNull() ?: 0f, parts.getOrNull(5)?.toFloatOrNull() ?: 0f, parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.65f))))
         } else {
             Box(Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(7.dp)).background(colors.first))
@@ -760,7 +802,7 @@ private fun MemoVaultApp(
                 context.contentResolver.openInputStream(uri)?.use { input -> photo.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh")
                 val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
                 val palette = extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.2|0|0|0.18|${palette.second}|${palette.third}|0.92"
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.92"
                 themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
@@ -1379,11 +1421,7 @@ private fun MemoVaultApp(
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
-                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = photoScale; scaleY = photoScale
-                                translationX = photoPanX * size.width * 0.35f
-                                translationY = photoPanY * size.height * 0.35f
-                            }, contentScale = ContentScale.Crop, alpha = photoOpacity)
+                            PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoOpacity, Modifier.fillMaxSize())
                             if (photoBrightness < 0f) {
                                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
                             } else if (photoBrightness > 0f) {
@@ -1395,7 +1433,7 @@ private fun MemoVaultApp(
                         }
                         key(doc, isEditing) {
                             AndroidView(
-                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
+                                modifier = Modifier.fillMaxSize().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp).imePadding(),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
                                         // Each CodeEditor owns its own Sora Content instance.
@@ -1715,9 +1753,9 @@ private fun MemoVaultApp(
                                 }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
+                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
                                 if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
+                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = themeAccent(theme, appThemeAccent), modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
@@ -1878,9 +1916,9 @@ private fun MemoVaultApp(
                                 }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
+                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
                                 if (file.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
+                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = themeAccent(theme, appThemeAccent), modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
@@ -2283,7 +2321,7 @@ private fun MemoVaultApp(
                 TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
-                    var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }
+                    var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1f) }
                     var cropX by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
                     var cropY by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(5)?.toFloatOrNull() ?: 0f) }
                     var cropDim by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f) }
@@ -2294,12 +2332,7 @@ private fun MemoVaultApp(
                     val cropPreview = remember(parts.getOrNull(1)) { parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                     if (cropPreview != null) {
                         Box(Modifier.width(112.dp).height(196.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp))) {
-                            Image(cropPreview, contentDescription = "Xem trước vùng ảnh đã cắt", modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = cropZoom; scaleY = cropZoom
-                                translationX = cropX * size.width * 0.35f
-                                translationY = cropY * size.height * 0.35f
-                                alpha = cropOpacity
-                            }, contentScale = ContentScale.Crop)
+                            PhotoThemeImage(cropPreview, cropZoom, cropX, cropY, cropOpacity, Modifier.fillMaxSize(), onPanChange = { x, y -> cropX = x; cropY = y })
                             if (cropBrightness < 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -cropBrightness)))
                             else if (cropBrightness > 0f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = cropBrightness)))
                         }
@@ -2457,12 +2490,12 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
     Card(
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
-        border = if (selected) BorderStroke(2.dp, folderTint) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
+        border = if (selected) BorderStroke(2.dp, if (isMemo) colors.first else folderTint) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
+        colors = CardDefaults.cardColors(containerColor = if (selected && isMemo) colors.second else if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
+                .background(if (selected && isMemo) colors.second.copy(alpha = 0.35f) else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
@@ -2470,7 +2503,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                     Icon(
                         if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
+                        tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                     Spacer(Modifier.width(7.dp))
@@ -2492,7 +2525,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                     Icon(
                         if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
+                        tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                     Spacer(Modifier.height(3.dp))
@@ -2509,7 +2542,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                 }
             }
             if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = folderTint,
+                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
                     modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
             }
         }
@@ -2525,12 +2558,12 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     Card(
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
-        border = if (selected) BorderStroke(2.dp, folderTint) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
+        border = if (selected) BorderStroke(2.dp, if (isMemo) colors.first else folderTint) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
+        colors = CardDefaults.cardColors(containerColor = if (selected && isMemo) colors.second else if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
+                .background(if (selected && isMemo) colors.second.copy(alpha = 0.35f) else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
@@ -2538,7 +2571,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     Icon(
                         if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
+                        tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                     Spacer(Modifier.width(7.dp))
@@ -2560,7 +2593,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     Icon(
                         if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
+                        tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
                     )
                     Spacer(Modifier.height(3.dp))
@@ -2577,7 +2610,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                 }
             }
             if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = folderTint,
+                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
                     modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
             }
         }

@@ -1870,8 +1870,7 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
-                                if (item.isDirectory) Icon(Icons.Rounded.Folder, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Rounded.StickyNote2, contentDescription = "Memo", tint = themeAccent(theme, appThemeAccent), modifier = Modifier.size(20.dp))
+                                MemoVaultFileIcon(isFolder = item.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (item.isDirectory) 26.dp else 20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
@@ -2073,8 +2072,7 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
-                                if (file.isDirectory) Icon(Icons.Rounded.Folder, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Rounded.StickyNote2, contentDescription = "Memo", tint = themeAccent(theme, appThemeAccent), modifier = Modifier.size(20.dp))
+                                MemoVaultFileIcon(isFolder = file.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (file.isDirectory) 26.dp else 20.dp))
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
@@ -2883,7 +2881,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, if (isMemo) colors.first else folderTint) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = if (isMemo) colors.second else if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -2946,7 +2944,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, folderTint) else null,
-        colors = CardDefaults.cardColors(containerColor = if (isMemo) colors.second else if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -2967,7 +2965,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, colors.second) else folderTextColor,
+                        color = folderTextColor,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }

@@ -91,30 +91,35 @@ class SortDirectionLabelTest {
 
 class AppThemeNormalizationTest {
     @Test
-    fun lavenderAppThemeRemainsAvailable() {
-        assertEquals("Lavender", normalizeAppTheme("Lavender"))
+    fun selectedPaletteContainsExactlyTheApprovedTwentyOneThemes() {
+        assertEquals(
+            listOf("Lavender", "Turquoise", "Moss", "Ocean", "Champagne", "Rose", "Pine", "Periwinkle", "Coral", "Lime", "Sapphire", "Plum", "IceBlue", "Azure", "Violet", "Terracotta", "Honey", "Sand", "Olive", "Garnet", "Lilac"),
+            appThemePalette.map { it.first }
+        )
     }
 
     @Test
-    fun legacyBasicColorsMapToVisiblePaletteChoices() {
+    fun legacyColorsMigrateToRetainedPaletteChoices() {
         assertEquals("Champagne", normalizeAppTheme("PaleGold"))
         assertEquals("Sapphire", normalizeAppTheme("Navy"))
-        assertEquals("Sage", normalizeAppTheme("Sage"))
+        assertEquals("Olive", normalizeAppTheme("Sage"))
         assertEquals("Rose", normalizeAppTheme("Rosewood"))
+        assertEquals("Ocean", normalizeAppTheme("OceanDeep"))
+        assertEquals("Ocean", normalizeAppTheme("Gray"))
     }
 
     @Test
-    fun currentPaletteChoicesRemainUnchanged() {
-        listOf("Lavender", "Emerald", "Copper", "Turquoise", "Raspberry", "Moss", "OceanDeep", "Citron", "Fuchsia", "Mahogany", "Jade", "Cobalt", "Champagne", "Rose", "Mulberry", "Pine", "Periwinkle", "Vermilion", "Bronze", "Coral", "Lime", "Forest", "Sapphire", "Orchid", "Ochre", "Plum", "IceBlue", "Mint", "Amethyst", "Indigo", "Blush", "Azure", "Evergreen", "Violet", "Berry", "Sage", "Lagoon", "Terracotta", "Honey", "Sand", "Olive", "Spring", "Teal", "Garnet", "Lilac", "Sky", "RoyalBlue", "Mauve").forEach {
+    fun retainedPaletteChoicesRemainUnchanged() {
+        appThemePalette.map { it.first }.forEach {
             assertEquals(it, normalizeAppTheme(it))
         }
     }
 
     @Test
-    fun validCustomAppThemeIsPreservedAndInvalidValuesUseGraphite() {
+    fun validCustomAppThemeIsPreservedAndUnknownValuesUseOceanFallback() {
         assertEquals("Custom:#A1B2C3", normalizeAppTheme("Custom:#A1B2C3"))
-        assertEquals("Graphite", normalizeAppTheme("Custom:not-a-color"))
-        assertEquals("Graphite", normalizeAppTheme("UnknownLegacyTheme"))
+        assertEquals("Ocean", normalizeAppTheme("Custom:not-a-color"))
+        assertEquals("Ocean", normalizeAppTheme("UnknownLegacyTheme"))
     }
 }
 

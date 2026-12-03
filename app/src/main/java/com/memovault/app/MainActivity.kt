@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
@@ -53,6 +54,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,7 +80,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
@@ -269,74 +274,59 @@ private data class EditorUiConfig(
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
 internal fun normalizeAppTheme(savedTheme: String?): String {
-    val value = savedTheme ?: "Graphite"
+    val value = savedTheme ?: "Ocean"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
     val legacyAliases = mapOf(
-        "SoftRose" to "Rose", "Rosewood" to "Rose", "Sunset" to "Terracotta",
-        "DeepOcean" to "OceanDeep", "Steel" to "OceanDeep", "Sandstone" to "Sand",
-        "SteelBlue" to "OceanDeep", "Charcoal" to "OceanDeep", "Graphite" to "OceanDeep",
-        "Yellow" to "Honey", "Orange" to "Copper", "Red" to "Vermilion",
-        "Green" to "Emerald", "Blue" to "Azure", "Pink" to "Rose",
-        "Brown" to "Bronze", "Gray" to "OceanDeep", "Ocean" to "OceanDeep",
-        "Cloud" to "IceBlue", "Silver" to "IceBlue", "Taupe" to "Sand",
-        "Mocha" to "Bronze", "Cocoa" to "Bronze", "Aqua" to "Turquoise",
-        "Navy" to "Sapphire", "Slate" to "OceanDeep", "Iris" to "Amethyst",
-        "Ruby" to "Garnet", "Wine" to "Garnet", "Apricot" to "Coral",
-        "PaleGold" to "Champagne", "Citrus" to "Citron"
+        "SoftRose" to "Rose", "Rosewood" to "Rose", "Pink" to "Rose",
+        "Blush" to "Rose", "Raspberry" to "Rose", "Fuchsia" to "Rose",
+        "Mulberry" to "Plum", "Berry" to "Plum", "Orchid" to "Lilac",
+        "Mauve" to "Lilac", "Sky" to "Periwinkle",
+        "Sunset" to "Terracotta", "Copper" to "Terracotta",
+        "Orange" to "Terracotta", "Vermilion" to "Terracotta",
+        "Mahogany" to "Terracotta", "Ochre" to "Honey", "Bronze" to "Sand",
+        "DeepOcean" to "Ocean", "OceanDeep" to "Ocean", "Steel" to "Ocean",
+        "SteelBlue" to "Ocean", "Charcoal" to "Ocean", "Graphite" to "Ocean",
+        "Gray" to "Ocean", "Slate" to "Ocean",
+        "Yellow" to "Honey", "Citron" to "Lime", "Citrus" to "Lime",
+        "Red" to "Garnet", "Ruby" to "Garnet", "Wine" to "Garnet",
+        "Green" to "Moss", "Emerald" to "Pine", "Jade" to "Pine",
+        "Forest" to "Pine", "Evergreen" to "Pine", "Spring" to "Lime",
+        "Teal" to "Moss", "Sage" to "Olive",
+        "Blue" to "Azure", "Navy" to "Sapphire", "Cobalt" to "Sapphire",
+        "Indigo" to "Sapphire", "RoyalBlue" to "Azure",
+        "Brown" to "Sand", "Sandstone" to "Sand", "Taupe" to "Sand",
+        "Mocha" to "Sand", "Cocoa" to "Sand",
+        "Cloud" to "IceBlue", "Silver" to "IceBlue", "Mint" to "IceBlue",
+        "Aqua" to "Turquoise", "Lagoon" to "Turquoise",
+        "Iris" to "Violet", "Amethyst" to "Violet",
+        "Apricot" to "Coral", "PaleGold" to "Champagne"
     )
     val normalized = legacyAliases[value] ?: value
-    return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Graphite"
+    return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Ocean"
 }
 
-private val appThemePalette = listOf(
+internal val appThemePalette = listOf(
     "Lavender" to Color(0xFF8067B7),
-    "Emerald" to Color(0xFF43C743),
-    "Copper" to Color(0xFFC77E43),
     "Turquoise" to Color(0xFF62D0D0),
-    "Raspberry" to Color(0xFFC74371),
     "Moss" to Color(0xFF5F7F39),
-    "OceanDeep" to Color(0xFF396A7F),
-    "Citron" to Color(0xFFC0C743),
-    "Fuchsia" to Color(0xFFC743C7),
-    "Mahogany" to Color(0xFF7F4039),
-    "Jade" to Color(0xFF43C78B),
-    "Cobalt" to Color(0xFF4343C7),
+    "Ocean" to Color(0xFF396A7F),
     "Champagne" to Color(0xFFC9BC87),
     "Rose" to Color(0xFFC987AF),
-    "Mulberry" to Color(0xFF8D2A7A),
     "Pine" to Color(0xFF328671),
     "Periwinkle" to Color(0xFF799FD7),
-    "Vermilion" to Color(0xFFC74943),
-    "Bronze" to Color(0xFF7F6639),
     "Coral" to Color(0xFFC99187),
     "Lime" to Color(0xFF90C86A),
-    "Forest" to Color(0xFF2A8D2A),
     "Sapphire" to Color(0xFF324F86),
-    "Orchid" to Color(0xFFD779D2),
-    "Ochre" to Color(0xFFAD9534),
     "Plum" to Color(0xFF7F395C),
     "IceBlue" to Color(0xFF87B5C9),
-    "Mint" to Color(0xFF87C9A2),
-    "Amethyst" to Color(0xFF7B3DA4),
-    "Indigo" to Color(0xFF344CAD),
-    "Blush" to Color(0xFFC86A73),
     "Azure" to Color(0xFF4377C7),
-    "Evergreen" to Color(0xFF2A8D52),
     "Violet" to Color(0xFF55397F),
-    "Berry" to Color(0xFFC74392),
-    "Sage" to Color(0xFF8FA43D),
-    "Lagoon" to Color(0xFF3D99A4),
     "Terracotta" to Color(0xFFA45C3D),
     "Honey" to Color(0xFFC8C36A),
     "Sand" to Color(0xFFB38E56),
     "Olive" to Color(0xFFACC987),
-    "Spring" to Color(0xFF85C743),
-    "Teal" to Color(0xFF43C76A),
     "Garnet" to Color(0xFF8D2A3E),
     "Lilac" to Color(0xFFB287C9),
-    "Sky" to Color(0xFFB35685),
-    "RoyalBlue" to Color(0xFF439FC7),
-    "Mauve" to Color(0xFF7862D0),
 )
 
 private val fileThemePresets = listOf(
@@ -1245,8 +1235,6 @@ private fun MemoVaultApp(
             if (createMode == CreateMode.FILE) {
                 target.parentFile?.mkdirs()
                 if (target.createNewFile()) {
-                    val randomIcon = memoIconOptions.random()
-                    themePrefs.edit().putString("memo_icon:internal:${target.absolutePath}", randomIcon).apply()
                     openFile(target, editImmediately = true)
                 }
             } else {
@@ -1530,13 +1518,18 @@ private fun MemoVaultApp(
                 }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
-                    Box(Modifier.fillMaxSize()) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val density = LocalDensity.current
+                        val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+                        val photoLayerHeight = maxHeight + imeBottom
                         if (photoBitmap != null) {
-                            PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
-                            if (photoBrightness < 0f) {
-                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
-                            } else if (photoBrightness > 0f) {
-                                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBrightness)))
+                            Box(Modifier.fillMaxWidth().requiredHeight(photoLayerHeight)) {
+                                PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
+                                if (photoBrightness < 0f) {
+                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
+                                } else if (photoBrightness > 0f) {
+                                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBrightness)))
+                                }
                             }
                         }
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
@@ -1742,12 +1735,12 @@ private fun MemoVaultApp(
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Rounded.Folder, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface)
+                                Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface)
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Folder, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                             Text(
                                 folder?.uri?.let { if (it.scheme == "file") it.path else folder.name } ?: "Chưa chọn thư mục",
                                 modifier = Modifier.weight(1f).padding(start = 8.dp),
@@ -1926,7 +1919,7 @@ private fun MemoVaultApp(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
                             Text("Thư mục đang trống", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text("Không tìm thấy tệp TXT hoặc thư mục con trong vị trí này.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1987,7 +1980,7 @@ private fun MemoVaultApp(
                                 Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Icon(Icons.Rounded.Folder, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent)
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent)
                         }
                     }
                 }
@@ -2912,28 +2905,13 @@ internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "�
 
 @Composable
 private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
-        if (isFolder) {
-            val folder = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * 0.10f, h * 0.28f)
-                quadraticTo(w * 0.10f, h * 0.18f, w * 0.22f, h * 0.18f)
-                lineTo(w * 0.43f, h * 0.18f)
-                lineTo(w * 0.53f, h * 0.30f)
-                lineTo(w * 0.86f, h * 0.30f)
-                quadraticTo(w * 0.94f, h * 0.30f, w * 0.94f, h * 0.40f)
-                lineTo(w * 0.88f, h * 0.80f)
-                quadraticTo(w * 0.87f, h * 0.89f, w * 0.77f, h * 0.89f)
-                lineTo(w * 0.17f, h * 0.89f)
-                quadraticTo(w * 0.07f, h * 0.89f, w * 0.08f, h * 0.78f)
-                close()
-            }
-            drawPath(folder, tint.copy(alpha = 0.18f))
-            drawPath(folder, tint, style = stroke)
-            drawLine(tint.copy(alpha = 0.72f), androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.43f), androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.43f), strokeWidth = stroke.width)
-        } else {
+    if (isFolder) {
+        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = tint, modifier = modifier)
+    } else {
+        Canvas(modifier) {
+            val w = size.width
+            val h = size.height
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
             val page = androidx.compose.ui.graphics.Path().apply {
                 moveTo(w * 0.22f, h * 0.09f)
                 lineTo(w * 0.61f, h * 0.09f)

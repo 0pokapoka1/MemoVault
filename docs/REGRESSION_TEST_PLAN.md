@@ -42,11 +42,11 @@ The 2-column tile layout is also restored to the agreed icon-left/name-right des
 | ID | Check | Status |
 |---|---|---|
 | FI-01 | Create a memo; it opens directly in edit mode and receives a saved random icon. | Regression fix included — pending device verification |
-| FI-02 | Set a custom emoji on an internal memo; it appears in 2-, 3-, and 4-column grids. | Regression fix included — pending device verification |
-| FI-03 | Set a custom emoji on an external TXT; it appears in 2-, 3-, and 4-column grids. | Regression fix included — pending device verification |
+| FI-02 | Manually selected memo icon appears in 2-, 3-, and 4-column grids; newly created memos do not receive random icons. | Manual picker retained; random assignment removed — pending device verification |
+| FI-03 | Manually selected icon on an external TXT appears in 2-, 3-, and 4-column grids. | Manual picker retained — pending device verification |
 | FI-04 | Custom emoji persists after closing/reopening the app and switching grid/list views. | Device — pending |
 | FI-05 | “Use default icon” clears only that memo's custom emoji. | Device — pending |
-| FI-06 | Folder icon is the original outlined/hollow drawing, not a filled Material folder glyph. | Regression fix included — pending device verification |
+| FI-06 | Folder icon uses the previously approved upright Material FolderOpen design; no slanted custom-drawn folder. | Restored from known-good history — pending device verification |
 | FI-07 | Memo filename uses its memo-theme foreground; folder name retains the folder-label color. | Regression fix included — pending device verification |
 | FI-08 | 2-column tiles keep the agreed icon-left/name-right layout; 3- and 4-column layouts keep their approved arrangement; tile heights remain 48/72/96 dp. | Restored 2-column layout — device pending |
 | FI-09 | Pin/unpin, pinned-first sorting, rename, and move preserve memo identity, icon, and pin state. | Device — pending |
@@ -61,9 +61,9 @@ The 2-column tile layout is also restored to the agreed icon-left/name-right des
 | TH-03 | Built-in memo themes retain their approved colors and contrast. | Device — pending |
 | TH-04 | Custom memo theme dark/light colors apply to the intended elements and persist after reopen. | Device — pending |
 | TH-05 | Photo theme opens the image picker at the expected image list and selected image is retained. | Device — pending |
-| TH-06 | Photo theme remains visually correct when the original Android window-resize behavior is restored; verify background crop, brightness, opacity, and blur. | Device — pending; image renderer unchanged |
+| TH-06 | Photo background retains its original full content height while the keyboard is open; editor viewport and bottom toolbar continue using the original adjustResize behavior. | Source fix separates photo-layer height from IME-resized editor viewport — device pending |
 | TH-07 | Photo brightness and blur controls visibly change the background and retain selected values. | Device — pending |
-| TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |
+| TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |\n| TH-09 | App theme palette contains only the 21 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated test added — CI pending |
 
 ## D. Internal storage and external TXT storage
 
@@ -104,7 +104,7 @@ The 2-column tile layout is also restored to the agreed icon-left/name-right des
 
 ## G. Automated coverage and release gate
 
-Latest confirmed CI run for the code in this update: [run 47164800465](https://github.com/0pokapoka1/MemoVault/actions/runs/47164800465) — unit tests and signed Release APK build passed. This does not substitute for device verification.
+Latest confirmed CI run before this update: [run 47165933484](https://github.com/0pokapoka1/MemoVault/actions/runs/47165933484) — unit tests and signed Release APK build passed. The current update requires a new CI run; this does not substitute for device verification.
 
 Current automated test files:
 - `BrowserInteractionTest.kt`: browser entry behavior, sort-direction labels, app-theme normalization, memo tile icon resolution, and uniqueness of the source emoji list.
@@ -116,3 +116,11 @@ Release gate:
 3. Review the full commit diff against the last accepted baseline; explain every changed or deleted behavior.
 4. Complete relevant device checks above. If device testing has not happened, leave those checks pending and do not call the update fully verified.
 5. Preserve the full-height photo-theme background while testing keyboard/IME changes.
+
+
+## H. Changes in the current maintenance batch
+
+- Remove automatic random emoji assignment when creating a memo; retain the manual icon picker and its “Dùng icon mặc định” action. Do not alter the undecided default TXT/memo icon artwork. Existing saved icon preferences are preserved to avoid deleting manually selected icons; because legacy values share the same preference key, old random and manually selected values cannot be distinguished automatically.
+- Restore the prior upright Material FolderOpen icon from the known-good file-browser implementation.
+- Keep the approved photo background at its pre-IME content height by extending only the photo layer by the current IME inset; leave the editor viewport, original adjustResize behavior, and bottom toolbar layout unchanged.
+- Reduce the App theme preset palette to the 21 approved colors and migrate retired saved names to retained equivalents. Custom HEX colors remain supported.

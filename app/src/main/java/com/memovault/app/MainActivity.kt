@@ -1038,6 +1038,52 @@ private fun MemoVaultApp(
         else themePrefs.getString(source.absolutePath, null)?.let { themePrefs.edit().putString(target.absolutePath, it).apply() }
     }
 
+    fun moveThemePrefsRecursively(source: File, target: File) {
+        val mappings = mutableListOf<Triple<String, String, String>>()
+        fun visit(oldPath: File, newPath: File) {
+            themePrefs.getString(oldPath.absolutePath, null)?.let { value ->
+                mappings.add(Triple(oldPath.absolutePath, newPath.absolutePath, value))
+            }
+            if (newPath.isDirectory) {
+                newPath.listFiles().orEmpty().forEach { child ->
+                    visit(File(oldPath, child.name), child)
+                }
+            }
+        }
+        visit(source, target)
+        if (mappings.isNotEmpty()) {
+            val editor = themePrefs.edit()
+            mappings.forEach { (oldKey, newKey, value) ->
+                editor.remove(oldKey).putString(newKey, value)
+            }
+            editor.apply()
+        }
+    }
+
+    fun collectThemeKeysRecursively(source: File): List<String> {
+        val keys = mutableListOf(source.absolutePath)
+        if (source.isDirectory) source.listFiles().orEmpty().forEach { child ->
+            keys.addAll(collectThemeKeysRecursively(child))
+        }
+        return keys
+    }
+
+    fun removeThemePrefs(keys: List<String>) {
+        if (keys.isEmpty()) return
+        val editor = themePrefs.edit()
+        keys.forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    fun moveRecursivelySafe(source: File, target: File): Boolean {
+        if (target.exists()) return false
+        if (runCatching { source.renameTo(target) }.getOrDefault(false)) return true
+        if (!copyRecursivelySafe(source, target)) return false
+        if (runCatching { source.deleteRecursively() }.getOrDefault(false)) return true
+        target.deleteRecursively()
+        return false
+    }
+
     fun pasteClipboard() {
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
         var success = 0
@@ -1061,7 +1107,19 @@ private fun MemoVaultApp(
                         context.contentResolver.openOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
                         true
                     }.getOrElse { createdTarget?.delete(); false }
-                    if (copied) { success++; if (clipboardIsCut) { if (src.delete()) completed.add(src) else moveDeleteFailed = true } }
+                    if (copied) {
+                        success++
+                        val sourceTheme = themePrefs.getString(src.absolutePath, null)
+                        sourceTheme?.let { theme ->
+                            createdTarget?.uri?.let { uri -> themePrefs.edit().putString("external_theme:$uri", theme).apply() }
+                        }
+                        if (clipboardIsCut) {
+                            if (src.delete()) {
+                                completed.add(src)
+                                themePrefs.edit().remove(src.absolutePath).apply()
+                            } else moveDeleteFailed = true
+                        }
+                    }
                 }
             }
             clipboardFiles.removeAll(completed.toSet())
@@ -1122,16 +1180,17 @@ private fun MemoVaultApp(
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
                 if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
-                else if ((if (clipboardIsCut) runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false) else copyRecursivelySafe(src, dst))) {
+                else if ((if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyRecursivelySafe(src, dst))) {
                     success++; completed.add(src)
-                    if (!clipboardIsCut) copyThemePrefsRecursively(src, dst)
-                    if (clipboardIsCut) affectedDocs.forEach { doc ->
-                        val oldKey = doc.file.absolutePath
-                        val relative = doc.file.relativeTo(src).path
-                        val newFile = if (relative == ".") dst else File(dst, relative)
-                        doc.file = newFile; doc.title = newFile.name
-                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
-                    }
+                    if (clipboardIsCut) {
+                        moveThemePrefsRecursively(src, dst)
+                        affectedDocs.forEach { doc ->
+                            val relative = doc.file.relativeTo(src).path
+                            val newFile = if (relative == ".") dst else File(dst, relative)
+                            doc.file = newFile
+                            doc.title = newFile.name
+                        }
+                    } else copyThemePrefsRecursively(src, dst)
                 }
             }
             if (clipboardIsCut) clipboardFiles.removeAll(completed.toSet())
@@ -2061,8 +2120,31 @@ private fun MemoVaultApp(
         AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-            if (dirty != null) statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
-            else { selectedFiles.toList().forEach { file -> file.deleteRecursively(); tabs.filter { doc -> doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator)) }.forEach { doc -> tabs.remove(doc); if (selectedDocument == doc) selectedDocument = null; themePrefs.edit().remove(doc.file.absolutePath).apply() }; themePrefs.edit().remove(file.absolutePath).apply() }; selectedFiles.clear(); refreshKey++ }
+            if (dirty != null) {
+                statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
+            } else {
+                val failed = mutableListOf<File>()
+                selectedFiles.toList().forEach { file ->
+                    val rootPath = file.absolutePath
+                    val wasDirectory = file.isDirectory
+                    val themeKeys = collectThemeKeysRecursively(file)
+                    val deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
+                    removeThemePrefs(themeKeys.filter { !File(it).exists() })
+                    tabs.filter { doc ->
+                        (doc.file.absolutePath == rootPath || (wasDirectory && doc.file.absolutePath.startsWith(rootPath + File.separator))) &&
+                            !doc.file.exists()
+                    }.forEach { doc ->
+                        tabs.remove(doc)
+                        if (selectedDocument == doc) selectedDocument = null
+                    }
+                    if (!deleted && file.exists()) failed.add(file)
+                }
+                selectedFiles.clear()
+                selectedFiles.addAll(failed)
+                showActionMenu = failed.isNotEmpty()
+                statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn" else "Không thể xóa hoàn toàn: ${failed.joinToString { it.name }}"
+                refreshKey++
+            }
             showBulkDeleteConfirm = false
         }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
@@ -2156,15 +2238,16 @@ private fun MemoVaultApp(
                 val entered = actionInput.trim()
                 val baseName = if (src.isFile && src.extension.equals("txt", true) && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
                 val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true)) "$baseName.txt" else entered)
+                val sourceWasDirectory = src.isDirectory
+                val oldRoot = src.absolutePath
                 val ok = runCatching { entered.isNotBlank() && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
-                    val oldRoot = src.absolutePath
-                    tabs.filter { doc -> doc.file.absolutePath == oldRoot || (src.isDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
-                        val oldKey = doc.file.absolutePath
+                    moveThemePrefsRecursively(src, renamed)
+                    tabs.filter { doc -> doc.file.absolutePath == oldRoot || (sourceWasDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
                         val relative = doc.file.relativeTo(src).path
                         val newFile = if (relative == ".") renamed else File(renamed, relative)
-                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
-                        doc.file = newFile; doc.title = newFile.name
+                        doc.file = newFile
+                        doc.title = newFile.name
                     }
                     refreshKey++
                 }

@@ -2499,6 +2499,7 @@ private fun MemoVaultApp(
                         items(appThemePalette) { option ->
                             val theme = option.first
                             val tint = option.second
+                            val selectionOutline = MaterialTheme.colorScheme.onSurface
                             Box(
                                 modifier = Modifier.fillMaxWidth().height(40.dp),
                                 contentAlignment = Alignment.Center
@@ -2507,7 +2508,7 @@ private fun MemoVaultApp(
                                     modifier = Modifier.size(30.dp).clip(CircleShape).background(tint)
                                         .clickable { appTheme = theme }
                                         .then(if (appTheme == theme) Modifier.drawBehind {
-                                            drawCircle(MaterialTheme.colorScheme.onSurface, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                                            drawCircle(selectionOutline, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
                                             drawCircle(tint, radius = size.minDimension / 2f - 2.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
                                         } else Modifier)
                                 )

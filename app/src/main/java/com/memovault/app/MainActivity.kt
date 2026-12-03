@@ -1954,7 +1954,7 @@ private fun MemoVaultApp(
                     onInfo = { infoFile = oneEntry; selectedFiles.clear(); showActionMenu = false },
                     onRename = {
                         actionFile = oneEntry
-                        actionInput = oneEntry?.name?.let { if (oneEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
+                        actionInput = oneEntry?.let { entry -> if (entry.isFile && entry.name.endsWith(".txt", true)) entry.name.dropLast(4) else entry.name }.orEmpty()
                         fileAction = FileAction.RENAME
                         selectedFiles.clear(); showActionMenu = false
                     },

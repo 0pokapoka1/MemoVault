@@ -268,25 +268,17 @@ internal fun normalizeAppTheme(savedTheme: String?): String {
     val value = savedTheme ?: "Graphite"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
     val legacyAliases = mapOf(
-        "SoftRose" to "Rose", "Blush" to "Blush", "Sunset" to "Terracotta",
+        "SoftRose" to "Rose", "Rosewood" to "Rose", "Sunset" to "Terracotta",
         "DeepOcean" to "OceanDeep", "Steel" to "OceanDeep", "Sandstone" to "Sand",
         "SteelBlue" to "OceanDeep", "Charcoal" to "OceanDeep", "Graphite" to "OceanDeep",
         "Yellow" to "Honey", "Orange" to "Copper", "Red" to "Vermilion",
         "Green" to "Emerald", "Blue" to "Azure", "Pink" to "Rose",
-        "Brown" to "Bronze", "Gray" to "OceanDeep", "SoftRose" to "Rose",
-        "Sunset" to "Terracotta", "Ocean" to "OceanDeep", "SteelBlue" to "OceanDeep",
+        "Brown" to "Bronze", "Gray" to "OceanDeep", "Ocean" to "OceanDeep",
         "Cloud" to "IceBlue", "Silver" to "IceBlue", "Taupe" to "Sand",
         "Mocha" to "Bronze", "Cocoa" to "Bronze", "Aqua" to "Turquoise",
-        "Lagoon" to "Lagoon", "Sky" to "Sky", "Navy" to "Sapphire",
-        "Slate" to "OceanDeep", "Sage" to "Sage", "Olive" to "Olive",
-        "Mauve" to "Mauve", "Indigo" to "Indigo", "Cobalt" to "Cobalt",
-        "Periwinkle" to "Periwinkle", "Lilac" to "Lilac", "Iris" to "Amethyst",
-        "Violet" to "Violet", "Orchid" to "Orchid", "Plum" to "Plum",
-        "Berry" to "Berry", "Ruby" to "Garnet", "Wine" to "Garnet",
-        "Apricot" to "Coral", "PaleGold" to "Champagne", "Citrus" to "Citron",
-        "Moss" to "Moss", "Jade" to "Jade", "Mint" to "Mint",
-        "Teal" to "Teal", "Aqua" to "Turquoise", "Azure" to "Azure",
-        "IceBlue" to "IceBlue", "Navy" to "Sapphire"
+        "Navy" to "Sapphire", "Slate" to "OceanDeep", "Iris" to "Amethyst",
+        "Ruby" to "Garnet", "Wine" to "Garnet", "Apricot" to "Coral",
+        "PaleGold" to "Champagne", "Citrus" to "Citron"
     )
     val normalized = legacyAliases[value] ?: value
     return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Graphite"

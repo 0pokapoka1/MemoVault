@@ -596,8 +596,8 @@ private fun MemoVaultApp(
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerTarget by remember { mutableStateOf("app") }
     var pickerColor by remember { mutableStateOf(Color(0xFFD0B45D)) }
-    var pickerDarkColor by remember { mutableStateOf(Color(0xFF51458E)) }
-    var pickerLightColor by remember { mutableStateOf(Color(0xFFF0EDF9)) }
+    var pickerDarkColor by remember { mutableStateOf(Color(0xFF59636D)) }
+    var pickerLightColor by remember { mutableStateOf(Color(0xFFEFF1F2)) }
     var pickerColorSlot by remember { mutableStateOf("dark") }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
@@ -1706,7 +1706,7 @@ private fun MemoVaultApp(
                         externalItems.forEachIndexed { index, item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
-                            val tileTextColor = readableForeground(colors.first, appSurfaceColor)
+                            val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
@@ -1869,7 +1869,7 @@ private fun MemoVaultApp(
                         entries.forEachIndexed { index, file ->
                             val theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
-                            val tileTextColor = readableForeground(colors.first, appSurfaceColor)
+                            val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
@@ -2275,8 +2275,8 @@ private fun MemoVaultApp(
                 TextButton(onClick = {
                     colorPickerTarget = "memo"
                     val initialColors = activeDoc?.let { themeTileColors(it.editorTheme.value, appThemeAccent) }
-                    pickerDarkColor = initialColors?.first ?: Color(0xFF51458E)
-                    pickerLightColor = initialColors?.second ?: Color(0xFFF0EDF9)
+                    pickerDarkColor = initialColors?.first ?: appThemeAccent
+                    pickerLightColor = initialColors?.second ?: appThemeAccent.copy(alpha = 0.14f).compositeOver(Color.White)
                     pickerColorSlot = "dark"
                     showColorPicker = true
                 }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo theme từ màu") }
@@ -2318,7 +2318,7 @@ private fun MemoVaultApp(
                     TextButton(onClick = {
                         val cropBitmap = parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it) }
                         val palette = cropBitmap?.let { extractPhotoTilePalette(it, cropZoom, cropX, cropY) }
-                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#F0EDF9"}|$cropOpacity|$cropBrightness"
+                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#FFFFFF"}|$cropOpacity|$cropBrightness"
                         themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }
                 }
@@ -2479,7 +2479,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2503,7 +2503,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2547,7 +2547,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2571,7 +2571,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }

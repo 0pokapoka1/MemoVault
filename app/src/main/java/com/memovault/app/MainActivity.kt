@@ -1718,6 +1718,8 @@ private fun MemoVaultApp(
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
                 FileBrowserToolbar(
                     itemCount = externalItems.size,
+                    horizontalPadding = 14,
+                    verticalPadding = 2,
                     showActionMenu = showActionMenu,
                     showSortMenu = showSortMenu,
                     onToggleActionMenu = { showActionMenu = !showActionMenu },
@@ -1899,6 +1901,8 @@ private fun MemoVaultApp(
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
                 FileBrowserToolbar(
                     itemCount = entries.size,
+                    horizontalPadding = 12,
+                    verticalPadding = 4,
                     showActionMenu = showActionMenu,
                     showSortMenu = showSortMenu,
                     onToggleActionMenu = { showActionMenu = !showActionMenu },
@@ -2597,6 +2601,8 @@ private fun MemoSeparator(color: Color) {
 @Composable
 private fun FileBrowserToolbar(
     itemCount: Int,
+    horizontalPadding: Int,
+    verticalPadding: Int,
     showActionMenu: Boolean,
     showSortMenu: Boolean,
     onToggleActionMenu: () -> Unit,
@@ -2623,7 +2629,7 @@ private fun FileBrowserToolbar(
     onSortModeChange: (SortMode) -> Unit,
     onSortDescendingChange: (Boolean) -> Unit
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding.dp, vertical = verticalPadding.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!showActionMenu) Text("$itemCount mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             if (showActionMenu) {

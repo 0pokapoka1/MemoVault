@@ -317,6 +317,7 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
         return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
     }
     return when (parts.firstOrNull()) {
+        "Default" -> Color(0xFF59636D)
         "Paper" -> Color(0xFFB58A46)
         "Mint", "Emerald" -> Color(0xFF34856A)
         "Lavender" -> Color(0xFF8067B7)
@@ -637,12 +638,12 @@ private fun MemoVaultApp(
     var showAppSettings by remember { mutableStateOf(false) }
     var appTheme by remember {
         mutableStateOf(
-            when (themePrefs.getString("setting_app_theme", "Graphite")) {
-                "Sunset", "Navy", "PaleGold",
+            when (themePrefs.getString("setting_app_theme", "Gray")) {
+                "Graphite", "Sunset", "Navy", "PaleGold",
                 "Coral", "Sky", "Mint", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose",
                 "IceBlue", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus",
                 "Lilac", "Lavender", "Sage" -> "Graphite"
-                else -> themePrefs.getString("setting_app_theme", "Graphite") ?: "Graphite"
+                else -> themePrefs.getString("setting_app_theme", "Gray") ?: "Gray"
             }
         )
     }

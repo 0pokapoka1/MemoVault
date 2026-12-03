@@ -2858,28 +2858,13 @@ private fun FileBrowserStatusRow(
 
 @Composable
 private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
-        if (isFolder) {
-            val folder = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * 0.10f, h * 0.28f)
-                quadraticTo(w * 0.10f, h * 0.18f, w * 0.22f, h * 0.18f)
-                lineTo(w * 0.43f, h * 0.18f)
-                lineTo(w * 0.53f, h * 0.30f)
-                lineTo(w * 0.86f, h * 0.30f)
-                quadraticTo(w * 0.94f, h * 0.30f, w * 0.94f, h * 0.40f)
-                lineTo(w * 0.88f, h * 0.80f)
-                quadraticTo(w * 0.87f, h * 0.89f, w * 0.77f, h * 0.89f)
-                lineTo(w * 0.17f, h * 0.89f)
-                quadraticTo(w * 0.07f, h * 0.89f, w * 0.08f, h * 0.78f)
-                close()
-            }
-            drawPath(folder, tint.copy(alpha = 0.18f))
-            drawPath(folder, tint, style = stroke)
-            drawLine(tint.copy(alpha = 0.72f), androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.43f), androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.43f), strokeWidth = stroke.width)
-        } else {
+    if (isFolder) {
+        Icon(Icons.Rounded.Folder, contentDescription = "Thư mục", tint = tint, modifier = modifier)
+    } else {
+        Canvas(modifier) {
+            val w = size.width
+            val h = size.height
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.075f).coerceAtLeast(1.4.dp.toPx()))
             val page = androidx.compose.ui.graphics.Path().apply {
                 moveTo(w * 0.22f, h * 0.09f)
                 lineTo(w * 0.61f, h * 0.09f)
@@ -2915,7 +2900,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, theme: Stri
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, if (isMemo) colors.first else folderTint) else null,
-        colors = CardDefaults.cardColors(containerColor = if (isMemo) colors.second else if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -2954,7 +2939,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, theme: Stri
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, colors.second) else folderTextColor,
+                        color = folderTextColor,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }

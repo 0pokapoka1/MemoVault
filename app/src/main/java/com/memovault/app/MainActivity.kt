@@ -74,7 +74,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.rounded.FolderRounded
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
@@ -1707,12 +1707,12 @@ private fun MemoVaultApp(
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Rounded.FolderRounded, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface)
+                                Icon(Icons.Rounded.Folder, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface)
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.FolderRounded, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Folder, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                             Text(
                                 folder?.uri?.let { if (it.scheme == "file") it.path else folder.name } ?: "Chưa chọn thư mục",
                                 modifier = Modifier.weight(1f).padding(start = 8.dp),
@@ -1869,7 +1869,7 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
-                                if (item.isDirectory) Icon(Icons.Rounded.FolderRounded, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
+                                if (item.isDirectory) Icon(Icons.Rounded.Folder, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Rounded.StickyNote2, contentDescription = "Memo", tint = themeAccent(theme, appThemeAccent), modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
@@ -1887,7 +1887,7 @@ private fun MemoVaultApp(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Icon(Icons.Rounded.FolderRounded, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
                             Text("Thư mục đang trống", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text("Không tìm thấy tệp TXT hoặc thư mục con trong vị trí này.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1948,7 +1948,7 @@ private fun MemoVaultApp(
                                 Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Icon(Icons.Rounded.FolderRounded, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent)
+                            Icon(Icons.Rounded.Folder, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent)
                         }
                     }
                 }
@@ -2072,7 +2072,7 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
-                                if (file.isDirectory) Icon(Icons.Rounded.FolderRounded, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
+                                if (file.isDirectory) Icon(Icons.Rounded.Folder, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
                                 else Icon(Icons.Rounded.StickyNote2, contentDescription = "Memo", tint = themeAccent(theme, appThemeAccent), modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
@@ -2843,7 +2843,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.FolderRounded,
+                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
@@ -2865,7 +2865,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.FolderRounded,
+                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
@@ -2911,7 +2911,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.FolderRounded,
+                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
@@ -2933,7 +2933,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.FolderRounded,
+                        if (isMemo) Icons.Rounded.StickyNote2 else Icons.Rounded.Folder,
                         contentDescription = if (isMemo) "Memo" else "Thư mục",
                         tint = if (isMemo) colors.first else folderTint,
                         modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)

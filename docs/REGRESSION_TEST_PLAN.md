@@ -18,7 +18,7 @@ The PR base commit `b5adfb37e34a153e5396cdd709d7eecf6d02c45f` used Android `wind
 
 This update restores the original `adjustResize` manifest setting, original editor modifier order, and original bottom-toolbar anchoring. It removes the later compensating toolbar `imePadding()`, `adjustToSelectionOnResize` override, and `ensureSelectionVisible()` call. This is a restoration of the previously working mechanism, not a new keyboard implementation.
 
-The 2-column tile layout is restored to the agreed icon-left/name-right design. Automatic random memo-icon assignment is removed while the manual icon picker remains. The undecided default TXT/memo icon artwork is unchanged. The folder icon is restored to the earlier upright Material `FolderOpen` design. The photo layer now retains its pre-IME content height independently of the editor viewport; the editor and bottom toolbar continue to use the restored Android `adjustResize` mechanism.
+The 2-column tile layout is restored to the agreed icon-left/name-right design. Automatic random memo-icon assignment is removed while the manual icon picker remains. Global defaults are now configurable in General Settings: seven approved single-color TXT/Memo designs (initially NotebookPen) and four approved single-color folder designs (initially Folder). Manually selected memo icons are preserved when defaults change. The photo layer retains its pre-IME content height independently of the editor viewport; the editor and bottom toolbar continue to use the restored Android `adjustResize` mechanism.
 
 ## A. Editor, keyboard, cursor, and tabs
 
@@ -123,8 +123,7 @@ Release gate:
 
 ## H. Changes in the current maintenance batch
 
-- Remove automatic random emoji assignment when creating a memo; retain the manual icon picker and its “Dùng icon mặc định” action. Do not alter the undecided default TXT/memo icon artwork. Existing saved icon preferences are preserved to avoid deleting manually selected icons; because legacy values share the same preference key, old random and manually selected values cannot be distinguished automatically.
-- Restore the prior upright Material FolderOpen icon from the known-good file-browser implementation.
+- Remove automatic random emoji assignment when creating a memo; retain the manual icon picker and its “Dùng icon mặc định” action. Add global default selectors in General Settings with exactly seven approved TXT/Memo designs and four approved folder designs. Initial defaults are NotebookPen and Folder. Existing saved per-memo icon preferences remain intact, so manually chosen icons are not overwritten.
 - Keep the approved photo background at its pre-IME content height by extending only the photo layer by the current IME inset; leave the editor viewport, original adjustResize behavior, and bottom toolbar layout unchanged.
 - Reduce the App theme preset palette to the 21 approved colors and migrate retired saved names to retained equivalents. Custom HEX colors remain supported.
 

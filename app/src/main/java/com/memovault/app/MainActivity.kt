@@ -81,6 +81,8 @@ import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
@@ -718,6 +720,14 @@ private fun MemoVaultApp(
     val clipboardFiles = remember { mutableStateListOf<File>() }
     val clipboardExternalFiles = remember { mutableStateListOf<DocumentFile>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
+    var pinnedMemoKeys by remember { mutableStateOf(themePrefs.getString("pinned_memo_keys", "").orEmpty().split("\\n").filter { it.isNotBlank() }.toSet()) }
+    fun isMemoPinned(key: String): Boolean = key in pinnedMemoKeys
+    fun toggleMemoPin(key: String): Boolean {
+        val nowPinned = key !in pinnedMemoKeys
+        pinnedMemoKeys = if (nowPinned) pinnedMemoKeys + key else pinnedMemoKeys - key
+        themePrefs.edit().putString("pinned_memo_keys", pinnedMemoKeys.joinToString("\\n")).apply()
+        return nowPinned
+    }
     var sortMode by remember { mutableStateOf(runCatching { SortMode.valueOf(themePrefs.getString("setting_sort_mode", "NAME") ?: "NAME") }.getOrDefault(SortMode.NAME)) }
     var sortDescending by remember { mutableStateOf(themePrefs.getBoolean("setting_sort_descending", false)) }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -1731,7 +1741,7 @@ private fun MemoVaultApp(
                     }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                val externalItems = remember(folder, externalIndex, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending) {
+                val externalItems = remember(folder, externalIndex, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
                     val found = mutableListOf<DocumentFile>()
                     if (folder != null && hasAllFilesAccess && folder.uri.scheme == "file") {
                         val currentPath = File(folder.uri.path ?: "/").absoluteFile
@@ -1769,7 +1779,7 @@ private fun MemoVaultApp(
                         SortMode.MODIFIED -> filtered.sortedByDescending { it.lastModified() }
                         SortMode.SIZE -> filtered.sortedByDescending { it.length() }
                     }
-                    if (sortDescending) sorted.reversed() else sorted
+                    (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
                 }
                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
                 val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
@@ -1793,6 +1803,9 @@ private fun MemoVaultApp(
                     canPaste = hasClipboard,
                     canShowInfo = oneExternalFile != null,
                     canRename = oneExternalFile != null,
+                    canTogglePin = oneExternalFile != null,
+                    isPinned = oneExternalFile?.let { isMemoPinned("external:${it.uri}") } == true,
+                    onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim memo" else "Đã bỏ ghim memo" }; selectedExternalFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
                         clipboardFiles.clear(); clipboardExternalFiles.clear()
@@ -1844,7 +1857,7 @@ private fun MemoVaultApp(
                     ) {
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
-                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
+                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
                                 when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = false)) {
                                     BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
@@ -1894,14 +1907,14 @@ private fun MemoVaultApp(
                     }
                 }
             } else {
-                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery) {
+                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery, pinnedMemoKeys) {
                     val base = currentFolder.listFiles()?.toList().orEmpty()
                     val sorted = when (sortMode) {
                         SortMode.NAME -> base.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
                         SortMode.MODIFIED -> base.sortedByDescending { it.lastModified() }
                         SortMode.SIZE -> base.sortedByDescending { it.length() }
                     }
-                    (if (sortDescending) sorted.reversed() else sorted).filter { internalQuery.isBlank() || it.name.contains(internalQuery, true) }
+                    (if (sortDescending) sorted.reversed() else sorted).filter { internalQuery.isBlank() || it.name.contains(internalQuery, true) }.sortedByDescending { it.isFile && isMemoPinned("internal:${it.absolutePath}") }
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -1974,7 +1987,10 @@ private fun MemoVaultApp(
                     hasSelection = hasSelection,
                     canPaste = hasClipboard,
                     canShowInfo = oneEntry != null,
-                    canRename = oneEntry != null,
+                    canRename = oneEntry?.isFile == true,
+                    canTogglePin = oneEntry?.isFile == true,
+                    isPinned = oneEntry?.let { isMemoPinned("internal:${it.absolutePath}") } == true,
+                    onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim memo" else "Đã bỏ ghim memo" }; selectedFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
                         val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
@@ -2046,7 +2062,7 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
+                            FileTile(file = file, selected = file in selectedFiles, pinned = isMemoPinned("internal:${file.absolutePath}"), theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
                                 when (resolveBrowserEntryAction(file.isDirectory, showActionMenu || selectedFiles.isNotEmpty(), allowDirectorySelection = true)) {
                                     BrowserEntryAction.SELECT -> if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file)
                                     BrowserEntryAction.OPEN_FOLDER -> currentFolder = file
@@ -2752,6 +2768,9 @@ private fun FileBrowserToolbar(
     canPaste: Boolean,
     canShowInfo: Boolean,
     canRename: Boolean,
+    canTogglePin: Boolean,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
     hasClipboard: Boolean,
     onCopy: () -> Unit,
     onCut: () -> Unit,
@@ -2776,6 +2795,7 @@ private fun FileBrowserToolbar(
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCut) { Icon(Icons.Default.ContentCut, "Cắt") }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canPaste, onClick = onPaste) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (canPaste) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canShowInfo, onClick = onInfo) { Icon(Icons.Rounded.StickyNote2, "Thông tin", tint = if (canShowInfo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = canTogglePin, onClick = onTogglePin) { Icon(if (isPinned) Icons.Default.Star else Icons.Default.StarBorder, if (isPinned) "Bỏ ghim memo" else "Ghim memo", tint = if (canTogglePin) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canRename, onClick = onRename) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (canRename) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onDelete) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     if (hasClipboard) IconButton(modifier = Modifier.size(30.dp), onClick = onCancelClipboard) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
@@ -2873,7 +2893,7 @@ private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileTile(file: File, selected: Boolean, pinned: Boolean, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, folderTint)
     val isMemo = file.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
@@ -2925,6 +2945,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                     )
                 }
             }
+            if (pinned && isMemo) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             if (selected) {
                 Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
                     modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
@@ -2935,7 +2956,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, pinned: Boolean, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val isMemo = item.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
@@ -2990,6 +3011,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     )
                 }
             }
+            if (pinned && isMemo) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             if (selected) {
                 Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
                     modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))

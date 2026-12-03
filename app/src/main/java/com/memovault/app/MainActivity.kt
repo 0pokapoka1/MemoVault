@@ -813,7 +813,7 @@ private fun MemoVaultApp(
 
     fun openFile(file: File, editImmediately: Boolean = false) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
-        autoEditPath = if (editImmediately && existing != selectedDocument) file.absolutePath else null
+        autoEditPath = if (editImmediately) file.absolutePath else null
         isEditing = editImmediately
         selectedDocument = existing ?: run {
             val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }

@@ -244,7 +244,8 @@ private data class OpenDocument(
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false,
-    var pendingReplaceText: String? = null
+    var pendingReplaceText: String? = null,
+    var pendingReplaceAll: Boolean = false
 )
 
 private fun memoVaultEditorColorScheme(foreground: Color, accent: Color): EditorColorScheme {
@@ -1435,9 +1436,10 @@ private fun MemoVaultApp(
                                                 val count = runCatching { searcher.matchedPositionCount }.getOrDefault(0)
                                                 doc.searchResultCount.value = count
                                                 val replacement = doc.pendingReplaceText
-                                                if (replacement != null) {
+                                                if (doc.pendingReplaceAll) {
+                                                    doc.pendingReplaceAll = false
                                                     doc.pendingReplaceText = null
-                                                    if (count > 0) {
+                                                    if (count > 0 && replacement != null) {
                                                         searcher.replaceAll(replacement, Runnable {
                                                             doc.savedState.value = false
                                                             doc.editorRevision.value++
@@ -2063,24 +2065,33 @@ private fun MemoVaultApp(
             }
         }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
             confirmButton = {
-            Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && (!doc.isExternal || doc.externalCanWrite),
+                    onClick = {
+                        val editor = doc.editor
+                        if (editor != null) {
+                            doc.pendingReplaceText = replaceQuery
+                            doc.pendingReplaceAll = true
+                            doc.pendingSearchJump = false
+                            editor.searcher.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
+                        }
+                        showFindDialog = false
+                    }
+                ) { Text("Thay tất cả") }
                 Button(enabled = findQuery.isNotBlank() && matchCount > 0, onClick = {
                     searchActive = true
                     searchResultIndex = 0
                     doc.pendingSearchJump = true
                     doc.pendingReplaceText = null
+                    doc.pendingReplaceAll = false
                     doc.editor?.searcher?.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
                     showFindDialog = false
                 }) { Text("Tìm và đánh dấu") }
-                TextButton(enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && (!doc.isExternal || doc.externalCanWrite), onClick = {
-                    val editor = doc.editor
-                    if (editor != null) {
-                        doc.pendingReplaceText = replaceQuery
-                        doc.pendingSearchJump = false
-                        editor.searcher.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
-                    }
-                    showFindDialog = false
-                }) { Text("Thay tất cả") }
             }
         }, dismissButton = { TextButton(onClick = { showFindDialog = false }) { Text("Đóng") } })
     }

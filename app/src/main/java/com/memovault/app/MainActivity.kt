@@ -2971,6 +2971,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, theme: Stri
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, pinned: Boolean, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val colors = themeTileColors(theme, folderTint)
     val isMemo = item.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(

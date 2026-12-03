@@ -2501,7 +2501,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected && isMemo) colors.second.copy(alpha = 0.35f) else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
+                .background(if (selected && isMemo) Color.Transparent else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
@@ -2518,7 +2518,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, if (selected && isMemo) colors.second else MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2542,7 +2542,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, if (selected && isMemo) colors.second else MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2569,7 +2569,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected && isMemo) colors.second.copy(alpha = 0.35f) else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
+                .background(if (selected && isMemo) Color.Transparent else if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
@@ -2586,7 +2586,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, if (selected && isMemo) colors.second else MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2610,7 +2610,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, if (selected && isMemo) colors.second else MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }

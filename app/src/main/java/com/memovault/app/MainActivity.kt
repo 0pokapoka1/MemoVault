@@ -91,6 +91,8 @@ import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
@@ -272,6 +274,16 @@ internal fun normalizeAppTheme(savedTheme: String?): String {
 
 private val appThemePalette = listOf(
     "Lavender" to Color(0xFF8067B7),
+    "SoftRose" to Color(0xFFD18B9D),
+    "Rosewood" to Color(0xFF98576D),
+    "Sunset" to Color(0xFFB96B50),
+    "OceanDeep" to Color(0xFF315E7B),
+    "Cobalt" to Color(0xFF426CA0),
+    "Indigo" to Color(0xFF575C9A),
+    "Violet" to Color(0xFF8062A6),
+    "Mint" to Color(0xFF68A18B),
+    "Steel" to Color(0xFF74818D),
+    "Sandstone" to Color(0xFFA88B70),
     "Periwinkle" to Color(0xFF7186C5),
     "Lilac" to Color(0xFFA184C6),
     "Iris" to Color(0xFF7561A8),
@@ -490,11 +502,11 @@ private fun ColorHslPicker(title:String, selectedColor:Color, onColorChange:(Col
         Text(title,style=MaterialTheme.typography.titleSmall)
         Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(selectedColor))
         Text("H – Sắc độ: "+hsl.h.toInt()+"°",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f)
+        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
         Text("S – Độ bão hòa: "+(hsl.s*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f)
+        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
         Text("L – Độ sáng: "+(hsl.l*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f)
+        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
     }
 }
 
@@ -2690,9 +2702,8 @@ private fun FileBrowserToolbar(
                     if (hasClipboard) IconButton(modifier = Modifier.size(30.dp), onClick = onCancelClipboard) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
                 }
             }
+            IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }
             Box {
-                IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                Box {
                 IconButton(modifier = Modifier.size(30.dp), onClick = onOpenSort) { Icon(Icons.Default.Sort, "Sắp xếp") }
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSort, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.NAME) "✓ Tên" else "Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
@@ -2700,7 +2711,6 @@ private fun FileBrowserToolbar(
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.SIZE) "✓ Dung lượng" else "Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
                     DropdownMenuItem(text = { Text(nextSortDirectionLabel(sortMode, sortDescending)) }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
                 }
-            }
             }
         }
     }

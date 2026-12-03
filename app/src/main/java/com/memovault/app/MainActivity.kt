@@ -1495,7 +1495,7 @@ private fun MemoVaultApp(
                 }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
-                    Box(Modifier.fillMaxSize().imePadding()) {
+                    Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
                             PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
                             if (photoBrightness < 0f) {
@@ -1509,7 +1509,7 @@ private fun MemoVaultApp(
                         }
                         key(doc, isEditing) {
                             AndroidView(
-                                modifier = Modifier.fillMaxSize().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
+                                modifier = Modifier.fillMaxSize().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp).imePadding(),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
                                         // Each CodeEditor owns its own Sora Content instance.

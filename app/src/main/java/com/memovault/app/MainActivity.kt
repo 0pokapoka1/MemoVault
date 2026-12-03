@@ -1,5 +1,7 @@
 package com.memovault.app
 
+import kotlin.math.pow
+
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment

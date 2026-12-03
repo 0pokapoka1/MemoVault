@@ -88,3 +88,32 @@ class SortDirectionLabelTest {
         assertEquals("Giảm dần", nextSortDirectionLabel(SortMode.SIZE, true))
     }
 }
+
+class AppThemeNormalizationTest {
+    @Test
+    fun legacyLavenderAppThemeFallsBackToNeutralGray() {
+        assertEquals("Gray", normalizeAppTheme("Lavender"))
+    }
+
+    @Test
+    fun legacyBasicColorsMapToVisiblePaletteChoices() {
+        assertEquals("Yellow", normalizeAppTheme("PaleGold"))
+        assertEquals("Blue", normalizeAppTheme("Navy"))
+        assertEquals("Green", normalizeAppTheme("Sage"))
+        assertEquals("Pink", normalizeAppTheme("Rosewood"))
+    }
+
+    @Test
+    fun currentPaletteChoicesRemainUnchanged() {
+        listOf("Yellow", "Orange", "Red", "Green", "Teal", "Blue", "Purple", "Pink", "Brown", "Gray").forEach {
+            assertEquals(it, normalizeAppTheme(it))
+        }
+    }
+
+    @Test
+    fun validCustomAppThemeIsPreservedAndInvalidValuesUseGray() {
+        assertEquals("Custom:#A1B2C3", normalizeAppTheme("Custom:#A1B2C3"))
+        assertEquals("Gray", normalizeAppTheme("Custom:not-a-color"))
+        assertEquals("Gray", normalizeAppTheme("UnknownLegacyTheme"))
+    }
+}

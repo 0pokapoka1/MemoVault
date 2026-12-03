@@ -1706,7 +1706,7 @@ private fun MemoVaultApp(
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
                                 val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = externalItems.isNotEmpty(), onClick = { if (selectedExternalFiles.size == externalItems.size) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems) } }) { Icon(Icons.Default.CheckCircle, if (selectedExternalFiles.size == externalItems.size && externalItems.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
+                                IconButton(modifier = Modifier.size(30.dp), enabled = externalItems.any { it.isFile }, onClick = { if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) } }) { Icon(Icons.Default.CheckCircle, if (selectedExternalFiles.size == externalItems.count { it.isFile } && externalItems.any { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
                                 IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = false; selectedExternalFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
                                 IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCut, "Cắt") }
                                 IconButton(modifier = Modifier.size(30.dp), enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { pasteClipboard(); showActionMenu = false }) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) appThemeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
@@ -1745,9 +1745,9 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
-                                if (showActionMenu || selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
+                                if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                            }, onLongClick = { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true })
+                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
                         }
                     }
                 } else {
@@ -1758,9 +1758,10 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (showActionMenu || selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
-                                    else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                                }, onLongClick = { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                    if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
+                                    else if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
+                                    else openExternalDocument(item)
+                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))

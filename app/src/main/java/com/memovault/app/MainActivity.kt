@@ -1100,7 +1100,6 @@ private fun MemoVaultApp(
                 }
             }
             clipboardExternalFiles.removeAll(completedExternal.toSet())
-            completedExternal.forEach { themePrefs.edit().remove("external_theme:${it.uri}").apply() }
         } else if (!showExternal && clipboardExternalFiles.isNotEmpty()) {
             clipboardExternalFiles.toList().forEach { src ->
                 val name = src.name ?: "Memo.txt"
@@ -1127,7 +1126,6 @@ private fun MemoVaultApp(
                 }
             }
             clipboardExternalFiles.removeAll(completedExternal.toSet())
-            completedExternal.forEach { themePrefs.edit().remove("external_theme:${it.uri}").apply() }
         } else if (!showExternal && clipboardFiles.isNotEmpty()) {
             clipboardFiles.toList().forEach { src ->
                 val dst = File(currentFolder, src.name)

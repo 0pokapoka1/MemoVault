@@ -354,6 +354,22 @@ private fun contrastRatio(first: Color, second: Color): Float {
     val l2 = relativeLuminance(second)
     return (maxOf(l1, l2) + 0.05f) / (minOf(l1, l2) + 0.05f)
 }
+private fun customMemoTextColor(background: Color): Color {
+    // Dark backgrounds use white text, independent of the background hue.
+    if (contrastRatio(Color.White, background) >= 4.5f) return Color.White
+
+    // For lighter backgrounds, retain the background hue and deepen it
+    // until the text reaches readable contrast.
+    val hsl = colorToHsl(background)
+    val saturation = if (hsl.s < 0.08f) hsl.s else hsl.s.coerceIn(0.28f, 0.85f)
+    var lightness = minOf(hsl.l * 0.55f, 0.38f)
+    repeat(50) {
+        val candidate = hslToColor(hsl.h, saturation, lightness)
+        if (contrastRatio(candidate, background) >= 4.5f) return candidate
+        lightness = (lightness - 0.01f).coerceAtLeast(0f)
+    }
+    return Color(0xFF202020)
+}
 private fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color {
     if (contrastRatio(preferred, background) >= minimumContrast) return preferred
     val dark = Color(0xFF202020)
@@ -1317,7 +1333,7 @@ private fun MemoVaultApp(
                     "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
                     "Custom" -> {
                         val colors = themeTileColors(doc.editorTheme.value, appThemeAccent)
-                        colors.second to colors.first
+                        colors.second to customMemoTextColor(colors.second)
                     }
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background

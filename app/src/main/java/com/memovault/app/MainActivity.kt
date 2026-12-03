@@ -73,6 +73,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -624,10 +625,10 @@ private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onCli
     val photo = parts.firstOrNull() == "Photo"
     val bitmap = remember(theme) { if (photo) parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } else null }
     val colors = themeTileColors(theme, fallback)
-    Box(Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)).background(colors.second)
+    Box(Modifier.size(46.dp).clip(CircleShape).background(colors.second)
         .clickable(onClick = onClick)
         .then(if (selected) Modifier.drawBehind {
-            drawRoundRect(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()))
+            drawCircle(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
         } else Modifier), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
             PhotoThemeImage(bitmap, parts.getOrNull(3)?.toFloatOrNull() ?: 1f, parts.getOrNull(4)?.toFloatOrNull() ?: 0f, parts.getOrNull(5)?.toFloatOrNull() ?: 0f, if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull() ?: 0f else 0f, Modifier.fillMaxSize())
@@ -639,7 +640,7 @@ private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onCli
                 Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = previewBrightness)))
             }
         } else {
-            Box(Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(7.dp)).background(colors.first))
+            Box(Modifier.fillMaxSize().padding(5.dp).clip(CircleShape).background(colors.first))
         }
     }
 }
@@ -2490,7 +2491,7 @@ private fun MemoVaultApp(
                     Text("App theme")
                     Text("Chỉ áp dụng cho màn hình chờ, quản lý memo và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                        columns = GridCells.Fixed(6),
+                        columns = GridCells.Fixed(5),
                         modifier = Modifier.fillMaxWidth().height(196.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -2498,18 +2499,18 @@ private fun MemoVaultApp(
                         items(appThemePalette) { option ->
                             val theme = option.first
                             val tint = option.second
-                            Column(
-                                modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { appTheme = theme }
-                                    .then(if (appTheme == theme) Modifier.drawBehind {
-                                        drawRoundRect(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-                                    } else Modifier),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(tint))
-                                Text(theme, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Box(
+                                    modifier = Modifier.size(30.dp).clip(CircleShape).background(tint)
+                                        .clickable { appTheme = theme }
+                                        .then(if (appTheme == theme) Modifier.drawBehind {
+                                            drawCircle(MaterialTheme.colorScheme.onSurface, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                                            drawCircle(tint, radius = size.minDimension / 2f - 2.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                                        } else Modifier)
+                                )
                             }
                         }
                     }
@@ -2679,7 +2680,7 @@ private fun MemoVaultApp(
                 val activeDoc = selectedDocument
                 val fileThemes = fileThemePresets
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
+                    columns = GridCells.Fixed(5),
                     modifier = Modifier.fillMaxWidth().height(124.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)

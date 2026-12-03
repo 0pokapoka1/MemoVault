@@ -96,6 +96,7 @@ import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Switch
 import androidx.compose.material3.DropdownMenu
@@ -1509,6 +1510,15 @@ private fun MemoVaultApp(
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
                                 Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
+                                if (!isEditing) {
+                                    Text(
+                                        "Close",
+                                        modifier = Modifier.clickable { closeTab(doc) }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = editorColors.second
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                }
                                 Text(
                                     if (isEditing) "Save" else "Edit",
                                     modifier = Modifier.offset(x = (-5).dp).clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
@@ -1635,18 +1645,22 @@ private fun MemoVaultApp(
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${externalItems.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Box {
-                        IconButton(onClick = { showActionMenu = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                        DropdownMenu(expanded = showActionMenu, onDismissRequest = { showActionMenu = false }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp) {
-                            DropdownMenuItem(text = { Text(if (selectedExternalFiles.size == externalItems.count { it.isFile } && externalItems.any { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả") }, enabled = externalItems.any { it.isFile }, onClick = { if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) }; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Sao chép") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = false; selectedExternalFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Cắt") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Dán ${clipboardFiles.size + clipboardExternalFiles.size} mục") }, enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { showActionMenu = false; pasteClipboard() })
-                            DropdownMenuItem(text = { Text("Thông tin") }, enabled = selectedExternalFiles.size == 1 && selectedExternalFiles.firstOrNull()?.isFile == true, onClick = { infoExternal = selectedExternalFiles.firstOrNull(); selectedExternalFiles.clear(); showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Đổi tên") }, enabled = selectedExternalFiles.size == 1 && selectedExternalFiles.firstOrNull()?.isFile == true, onClick = { renameExternalFile = selectedExternalFiles.firstOrNull(); renameExternalInput = renameExternalFile?.name.orEmpty().let { name -> if (name.endsWith(".txt", true)) name.dropLast(4) else name }; selectedExternalFiles.clear(); showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Xóa mục đã chọn") }, enabled = selectedExternalFiles.isNotEmpty(), onClick = { showExternalBulkDeleteConfirm = true; showActionMenu = false })
-                            if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) DropdownMenuItem(text = { Text("Hủy cắt/sao chép") }, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false })
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                        if (showActionMenu) {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                val hasExternalSelection = selectedExternalFiles.isNotEmpty()
+                                val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
+                                IconButton(enabled = externalItems.any { it.isFile }, onClick = { if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) } }) { Icon(Icons.Default.CheckCircle, if (selectedExternalFiles.size == externalItems.count { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
+                                IconButton(enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = false; selectedExternalFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
+                                IconButton(enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCut, "Cắt") }
+                                IconButton(enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { pasteClipboard(); showActionMenu = false }) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) appThemeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                IconButton(enabled = oneExternalFile != null, onClick = { infoExternal = oneExternalFile; selectedExternalFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Description, "Thông tin", tint = if (oneExternalFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                IconButton(enabled = oneExternalFile != null, onClick = { renameExternalFile = oneExternalFile; renameExternalInput = oneExternalFile?.name?.let { if (it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty(); selectedExternalFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (oneExternalFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                IconButton(enabled = hasExternalSelection, onClick = { showExternalBulkDeleteConfirm = true; showActionMenu = false }) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasExternalSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) IconButton(onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false }) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
+                            }
                         }
+                        IconButton(onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                     }
                     Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
@@ -1779,18 +1793,22 @@ private fun MemoVaultApp(
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${entries.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Box {
-                        IconButton(onClick = { showActionMenu = true }) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                        DropdownMenu(expanded = showActionMenu, onDismissRequest = { showActionMenu = false }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp) {
-                            DropdownMenuItem(text = { Text(if (selectedFiles.size == entries.size && entries.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả") }, enabled = entries.isNotEmpty(), onClick = { if (selectedFiles.size == entries.size) selectedFiles.clear() else { selectedFiles.clear(); selectedFiles.addAll(entries) }; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Sao chép") }, enabled = selectedFiles.isNotEmpty(), onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm" }; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Cắt") }, enabled = selectedFiles.isNotEmpty(), onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm" }; showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Dán ${clipboardFiles.size + clipboardExternalFiles.size} mục") }, enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { showActionMenu = false; pasteClipboard() })
-                            DropdownMenuItem(text = { Text("Thông tin") }, enabled = selectedFiles.size == 1 && selectedFiles.first().isFile, onClick = { infoFile = selectedFiles.first(); selectedFiles.clear(); showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Đổi tên") }, enabled = selectedFiles.size == 1 && !selectedFiles.first().isDirectory, onClick = { actionFile = selectedFiles.first(); actionInput = selectedFiles.first().name; fileAction = FileAction.RENAME; selectedFiles.clear(); showActionMenu = false })
-                            DropdownMenuItem(text = { Text("Xóa mục đã chọn") }, enabled = selectedFiles.isNotEmpty(), onClick = { showBulkDeleteConfirm = true; showActionMenu = false })
-                            if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) DropdownMenuItem(text = { Text("Hủy cắt/sao chép") }, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false })
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                        if (showActionMenu) {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                                val hasSelection = selectedFiles.isNotEmpty()
+                                val oneFile = selectedFiles.singleOrNull()?.takeIf { it.isFile }
+                                IconButton(onClick = { if (selectedFiles.size == entries.size && entries.isNotEmpty()) selectedFiles.clear() else { selectedFiles.clear(); selectedFiles.addAll(entries) } }) { Icon(Icons.Default.CheckCircle, if (selectedFiles.size == entries.size && entries.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
+                                IconButton(enabled = hasSelection, onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false } }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
+                                IconButton(enabled = hasSelection, onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false } }) { Icon(Icons.Default.ContentCut, "Cắt") }
+                                IconButton(enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { pasteClipboard(); showActionMenu = false }) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) appThemeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                IconButton(enabled = oneFile != null, onClick = { infoFile = oneFile; selectedFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Description, "Thông tin", tint = if (oneFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                IconButton(enabled = oneFile != null, onClick = { actionFile = oneFile; actionInput = oneFile?.name?.let { if (it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty(); fileAction = FileAction.RENAME; selectedFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (oneFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                IconButton(enabled = hasSelection, onClick = { showBulkDeleteConfirm = true; showActionMenu = false }) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) IconButton(onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false }) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
+                            }
                         }
+                        IconButton(onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                     }
                     Box {
                         IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
@@ -1993,12 +2011,13 @@ private fun MemoVaultApp(
     if (fileAction != null) {
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
             title = { Text("Đổi tên") },
-            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }) },
+            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.extension.equals("txt", true)) Text(".txt") }) },
             containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
                 val entered = actionInput.trim()
-                val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true) && !entered.endsWith(".txt", true)) "$entered.txt" else entered)
+                val baseName = if (src.isFile && src.extension.equals("txt", true) && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
+                val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true)) "$baseName.txt" else entered)
                 val ok = runCatching { entered.isNotBlank() && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
                     val oldRoot = src.absolutePath

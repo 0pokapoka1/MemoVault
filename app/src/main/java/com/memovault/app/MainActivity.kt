@@ -555,23 +555,23 @@ private fun PhotoThemeImage(
             }
         }
     } else Modifier
-    Image(
-        bitmap = bitmap,
-        contentDescription = "Ảnh nền theme",
-        contentScale = ContentScale.Crop,
-        modifier = modifier.then(dragModifier).graphicsLayer {
-            val width = size.width.coerceAtLeast(1f)
-            val height = size.height.coerceAtLeast(1f)
-            val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
-            val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
-            val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
-            scaleX = safeZoom
-            scaleY = safeZoom
-            translationX = safeX * maxPanX
-            translationY = safeY * maxPanY
+    Canvas(modifier = modifier.then(dragModifier)) {
+        val width = size.width.coerceAtLeast(1f)
+        val height = size.height.coerceAtLeast(1f)
+        val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+        val renderedWidth = bitmap.width * baseScale * safeZoom
+        val renderedHeight = bitmap.height * baseScale * safeZoom
+        val maxPanX = ((renderedWidth - width) / 2f).coerceAtLeast(0f)
+        val maxPanY = ((renderedHeight - height) / 2f).coerceAtLeast(0f)
+        val left = (width - renderedWidth) / 2f + safeX * maxPanX
+        val top = (height - renderedHeight) / 2f + safeY * maxPanY
+        drawImage(
+            image = bitmap,
+            dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), top.toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize(renderedWidth.toInt().coerceAtLeast(1), renderedHeight.toInt().coerceAtLeast(1)),
             alpha = opacity.coerceIn(0f, 1f)
-        }
-    )
+        )
+    }
 }
 
 @Composable

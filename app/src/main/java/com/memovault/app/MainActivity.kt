@@ -276,7 +276,7 @@ private enum class SortMode { NAME, MODIFIED, SIZE }
 private fun themeStatusBarColor(theme: String, fallback: Color): Color {
     val parts = theme.split("|")
     return when (parts.firstOrNull()) {
-        "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#F0EDF9")) }.getOrDefault(fallback)
+        "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
         "Paper" -> Color(0xFFFFF8E9)
         "Mint" -> Color(0xFFECF8F2)
         "Lavender" -> Color(0xFFF2EEFC)
@@ -296,7 +296,7 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
         "Slate" -> Color(0xFFE9EEF2)
         "Lemon" -> Color(0xFFFFF8DE)
         "Photo" -> {
-            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(fallback)
+            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
             val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
             val luminance = 0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue
             (if (luminance > 0.55f) Color.White else Color.Black).copy(alpha = dim).compositeOver(base)
@@ -308,10 +308,10 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
 private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Color {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Custom") {
-        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
+        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "")) }.getOrDefault(fallback)
     }
     if (parts.firstOrNull() == "Photo") {
-        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
+        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
     }
     return when (parts.firstOrNull()) {
         "Paper" -> Color(0xFFB58A46)
@@ -337,13 +337,13 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
 private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Custom") {
-        val dark = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "#51458E")) }.getOrDefault(Color(0xFF51458E))
-        val light = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
+        val dark = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "")) }.getOrDefault(fallback)
+        val light = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback.copy(alpha = 0.14f).compositeOver(Color.White))
         return dark to light
     }
     if (parts.firstOrNull() == "Photo") {
-        val accent = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF51458E))
-        val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
+        val accent = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
+        val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "")) }.getOrDefault(fallback.copy(alpha = 0.14f).compositeOver(Color.White))
         return accent to background
     }
     val base = themeAccent(theme, fallback)
@@ -527,11 +527,11 @@ private fun formatFileSize(bytes: Long): String {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 @Composable
-private fun ThemeSwatch(theme: String, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onClick: () -> Unit) {
     val parts = theme.split("|")
     val photo = parts.firstOrNull() == "Photo"
     val bitmap = remember(theme) { if (photo) parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } else null }
-    val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
+    val colors = themeTileColors(theme, fallback)
     Box(Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)).background(colors.second)
         .clickable(onClick = onClick)
         .then(if (selected) Modifier.drawBehind {
@@ -1706,7 +1706,7 @@ private fun MemoVaultApp(
                         externalItems.forEachIndexed { index, item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
-                            val tileTextColor = colors.first
+                            val tileTextColor = readableForeground(colors.first, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
@@ -1720,7 +1720,7 @@ private fun MemoVaultApp(
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else tileTextColor)
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) Color.Black else tileTextColor)
                             }
                             if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
@@ -1869,7 +1869,7 @@ private fun MemoVaultApp(
                         entries.forEachIndexed { index, file ->
                             val theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
-                            val tileTextColor = colors.first
+                            val tileTextColor = readableForeground(colors.first, appSurfaceColor)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
@@ -1883,7 +1883,7 @@ private fun MemoVaultApp(
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else tileTextColor)
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) Color.Black else tileTextColor)
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
@@ -2264,7 +2264,7 @@ private fun MemoVaultApp(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(fileThemes) { theme ->
-                        ThemeSwatch(theme, activeDoc?.editorTheme?.value == theme, onClick = {
+                        ThemeSwatch(theme, activeDoc?.editorTheme?.value == theme, appThemeAccent, onClick = {
                             activeDoc?.let { doc ->
                                 doc.editorTheme.value = theme
                                 themePrefs.edit().putString(documentThemeKey(doc), theme).apply()
@@ -2353,7 +2353,7 @@ private fun MemoVaultApp(
                                 val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Custom")
                                 val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, onClick = {
+                                    ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, appThemeAccent, onClick = {
                                         selectedDocument?.let { doc ->
                                             doc.editorTheme.value = value
                                             themePrefs.edit().putString(documentThemeKey(doc), value).apply()
@@ -2457,12 +2457,12 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
     Card(
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+        border = if (selected) BorderStroke(2.dp, folderTint) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
+        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
+                .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
@@ -2479,7 +2479,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2503,13 +2503,13 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
+                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = folderTint,
                     modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
             }
         }
@@ -2525,12 +2525,12 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     Card(
         modifier = Modifier.fillMaxWidth().height(tileHeight),
         shape = RoundedCornerShape(13.dp),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+        border = if (selected) BorderStroke(2.dp, folderTint) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
+        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
+                .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
@@ -2547,7 +2547,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2571,13 +2571,13 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
+                        color = if (isMemo) readableForeground(colors.first, MaterialTheme.colorScheme.surface) else Color.Black,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
+                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = folderTint,
                     modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
             }
         }

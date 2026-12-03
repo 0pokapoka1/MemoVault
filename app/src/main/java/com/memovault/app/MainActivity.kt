@@ -265,40 +265,42 @@ private data class EditorUiConfig(
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
 internal fun normalizeAppTheme(savedTheme: String?): String {
-    val value = savedTheme ?: "Gray"
+    val value = savedTheme ?: "Graphite"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
-    return value.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Gray"
+    val legacyAliases = mapOf(
+        "SoftRose" to "Rose", "Blush" to "Rose", "Sunset" to "Terracotta",
+        "Terracotta" to "Terracotta", "OceanDeep" to "DeepOcean", "Steel" to "Slate",
+        "Sandstone" to "Sand", "SteelBlue" to "Slate", "Charcoal" to "Graphite",
+        "Yellow" to "Amber", "Orange" to "Coral", "Red" to "Ruby",
+        "Green" to "Forest", "Blue" to "Azure", "Pink" to "Rose",
+        "Brown" to "Mocha", "Gray" to "Graphite"
+    )
+    val normalized = legacyAliases[value] ?: value
+    return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Graphite"
 }
 
 private val appThemePalette = listOf(
     "Lavender" to Color(0xFF8067B7),
-    "SoftRose" to Color(0xFFD18B9D),
-    "Rosewood" to Color(0xFF98576D),
-    "Sunset" to Color(0xFFB96B50),
-    "OceanDeep" to Color(0xFF315E7B),
-    "Cobalt" to Color(0xFF426CA0),
-    "Indigo" to Color(0xFF575C9A),
-    "Violet" to Color(0xFF8062A6),
-    "Mint" to Color(0xFF68A18B),
-    "Steel" to Color(0xFF74818D),
-    "Sandstone" to Color(0xFFA88B70),
-    "Periwinkle" to Color(0xFF7186C5),
     "Lilac" to Color(0xFFA184C6),
+    "Periwinkle" to Color(0xFF7186C5),
     "Iris" to Color(0xFF7561A8),
+    "Violet" to Color(0xFF8062A6),
     "Orchid" to Color(0xFFA45F9B),
     "Mauve" to Color(0xFF9B718B),
     "Plum" to Color(0xFF775A78),
+    "Rosewood" to Color(0xFF98576D),
     "Rose" to Color(0xFFC56F8E),
-    "Blush" to Color(0xFFD18B9D),
     "Berry" to Color(0xFFA84D75),
     "Ruby" to Color(0xFFB34B5A),
     "Wine" to Color(0xFF82445A),
     "Coral" to Color(0xFFCF705F),
     "Terracotta" to Color(0xFFB96B50),
     "Apricot" to Color(0xFFD18A62),
+    "Peach" to Color(0xFFDCA17F),
     "Copper" to Color(0xFFA76C4C),
     "Amber" to Color(0xFFC38A3A),
     "PaleGold" to Color(0xFFB79A57),
+    "Honey" to Color(0xFFD0A34A),
     "Citrus" to Color(0xFFA1A95A),
     "Olive" to Color(0xFF7C8451),
     "Sage" to Color(0xFF7C9476),
@@ -306,32 +308,26 @@ private val appThemePalette = listOf(
     "Forest" to Color(0xFF426C58),
     "Emerald" to Color(0xFF39836C),
     "Jade" to Color(0xFF4D9587),
+    "Mint" to Color(0xFF68A18B),
     "Teal" to Color(0xFF397F82),
     "Aqua" to Color(0xFF438D89),
     "Lagoon" to Color(0xFF4B929D),
     "Ocean" to Color(0xFF397D9C),
+    "DeepOcean" to Color(0xFF315E7B),
     "Azure" to Color(0xFF4C86B7),
     "Sky" to Color(0xFF78A3C7),
     "IceBlue" to Color(0xFF83AFC5),
-    "SteelBlue" to Color(0xFF617F9C),
+    "Cobalt" to Color(0xFF426CA0),
     "Navy" to Color(0xFF405779),
     "Slate" to Color(0xFF687A8A),
     "Graphite" to Color(0xFF59636D),
-    "Charcoal" to Color(0xFF515A63),
     "Silver" to Color(0xFF89939B),
-    "Cloud" to Color(0xFF8A969F),
+    "Cloud" to Color(0xFFA5ADB4),
     "Sand" to Color(0xFFB49A79),
     "Taupe" to Color(0xFF8E796A),
     "Mocha" to Color(0xFF8A6858),
     "Cocoa" to Color(0xFF9A7565),
-    "Yellow" to Color(0xFFB38B16),
-    "Orange" to Color(0xFFC87532),
-    "Red" to Color(0xFFC4514D),
-    "Green" to Color(0xFF56804B),
-    "Blue" to Color(0xFF477BBE),
-    "Pink" to Color(0xFFC06D8A),
-    "Brown" to Color(0xFF8A6B52),
-    "Gray" to Color(0xFF59636D)
+    "Indigo" to Color(0xFF575C9A),
 )
 
 private val fileThemePresets = listOf(
@@ -2448,7 +2444,7 @@ private fun MemoVaultApp(
                     Text("App theme")
                     Text("Chỉ áp dụng cho màn hình chờ, quản lý memo và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                        columns = GridCells.Fixed(5),
+                        columns = GridCells.Fixed(6),
                         modifier = Modifier.fillMaxWidth().height(196.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)

@@ -449,7 +449,6 @@ private fun MemoVaultApp(
     var gridMode by remember { mutableStateOf(themePrefs.getBoolean("setting_grid_mode", true)) }
     var gridColumns by remember { mutableStateOf(themePrefs.getInt("setting_grid_columns", 3).coerceIn(2, 4)) }
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
-    var autoEditPath by remember { mutableStateOf<String?>(null) }
     var infoFile by remember { mutableStateOf<File?>(null) }
     var infoExternal by remember { mutableStateOf<DocumentFile?>(null) }
     var renameExternalFile by remember { mutableStateOf<DocumentFile?>(null) }
@@ -465,9 +464,6 @@ private fun MemoVaultApp(
     var actionInput by remember { mutableStateOf("") }
     var showEditorSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
-    var showAdvancedSettings by remember { mutableStateOf(false) }
-    var openInternalFilesInEdit by remember { mutableStateOf(themePrefs.getBoolean("setting_open_internal_edit", false)) }
-    var openIncomingFilesInEdit by remember { mutableStateOf(themePrefs.getBoolean("setting_open_incoming_edit", false)) }
     var appTheme by remember {
         mutableStateOf(
             when (themePrefs.getString("setting_app_theme", "Graphite")) {
@@ -696,7 +692,7 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openFile(file: File, editImmediately: Boolean = openInternalFilesInEdit) {
+    fun openFile(file: File, editImmediately: Boolean = false) {
         val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
         autoEditPath = if (editImmediately && existing != selectedDocument) file.absolutePath else null
         isEditing = editImmediately
@@ -715,14 +711,15 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
+    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null) {
+        autoEditPath = null
+        isEditing = false
         val uriKey = item.uri.toString()
         if (pendingExternalOpen == uriKey) return
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
         if (alreadyOpen != null) {
-            if (editImmediately && alreadyOpen.externalCanWrite) autoEditPath = alreadyOpen.file.absolutePath
             selectedDocument = alreadyOpen
-            isEditing = editImmediately && alreadyOpen.externalCanWrite
+            isEditing = false
             return
         }
         pendingExternalOpen = uriKey
@@ -749,9 +746,8 @@ private fun MemoVaultApp(
                     externalCanWrite = canWrite,
                     returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
-                if (editImmediately && canWrite) autoEditPath = loaded.first.absolutePath
                 if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
-                isEditing = editImmediately && canWrite
+                isEditing = false
             } catch (error: Throwable) {
                 statusMessage = error.message ?: "Không thể đọc tệp này"
             } finally {
@@ -787,7 +783,7 @@ private fun MemoVaultApp(
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val canWrite = writeFlag || writePermission || (uri.scheme == "file" && item.canWrite())
-            openExternalDocument(item, canWrite, editImmediately = openIncomingFilesInEdit)
+            openExternalDocument(item, canWrite)
         }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
     }
 
@@ -1156,11 +1152,11 @@ private fun MemoVaultApp(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
-                        IconButton(enabled = (!activeDoc.isExternal || activeDoc.externalCanWrite) && !activeDoc.savedState.value, onClick = {
+                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
                             val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
                             scope.launch {
                                 runCatching { saveDocument(activeDoc, currentText) }
-                                    .onSuccess { statusMessage = "Đã lưu" }
+                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
                         }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value)) }
@@ -1359,12 +1355,31 @@ private fun MemoVaultApp(
                                 }
                             )
                         }
-                        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
-                            val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
-                            Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
-                            Box {
-                                IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorColors.second) }
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                            Row(Modifier.fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
+                                val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
+                                Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
+                                Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
+                                Text(
+                                    if (isEditing) "Save" else "Edit",
+                                    modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
+                                        if (isEditing) {
+                                            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+                                            scope.launch {
+                                                runCatching { saveDocument(doc, currentText) }
+                                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
+                                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                            }
+                                        } else isEditing = true
+                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = editorColors.second
+                                )
+                                Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
+                                Box {
+                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorColors.second) }
                                 DropdownMenu(
                                     expanded = showEncodingMenu,
                                     onDismissRequest = { showEncodingMenu = false },
@@ -1378,7 +1393,7 @@ private fun MemoVaultApp(
                                     HorizontalDivider()
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
                                     HorizontalDivider()
-                                    DropdownMenuItem(text = { Text("Nâng cao") }, onClick = { showEncodingMenu = false; showAdvancedSettings = true })
+                                }
                                 }
                             }
                         }
@@ -1923,47 +1938,6 @@ private fun MemoVaultApp(
         }, dismissButton = { TextButton(onClick = { showFindDialog = false }) { Text("Đóng") } })
     }
 
-
-    if (showAdvancedSettings) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showAdvancedSettings = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(0.70f),
-                shape = RoundedCornerShape(20.dp),
-                color = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("Nâng cao", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("File mở trong app ở Edit", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp))
-                        Switch(
-                            checked = openInternalFilesInEdit,
-                            onCheckedChange = {
-                                openInternalFilesInEdit = it
-                                themePrefs.edit().putBoolean("setting_open_internal_edit", it).apply()
-                            }
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("File gọi từ app khác ở Edit", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp))
-                        Switch(
-                            checked = openIncomingFilesInEdit,
-                            onCheckedChange = {
-                                openIncomingFilesInEdit = it
-                                themePrefs.edit().putBoolean("setting_open_incoming_edit", it).apply()
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     if (showAppSettings) {
         AlertDialog(onDismissRequest = { showAppSettings = false }, title = { Text("Cài đặt MemoVault") },

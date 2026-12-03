@@ -1241,8 +1241,11 @@ private fun MemoVaultApp(
         if (!target.exists()) {
             if (createMode == CreateMode.FILE) {
                 target.parentFile?.mkdirs()
-                target.createNewFile()
-                openFile(target, editImmediately = true)
+                if (target.createNewFile()) {
+                    val randomIcon = memoIconOptions.random()
+                    themePrefs.edit().putString("memo_icon:internal:${target.absolutePath}", randomIcon).apply()
+                    openFile(target, editImmediately = true)
+                }
             } else {
                 target.mkdirs()
             }

@@ -1685,7 +1685,7 @@ private fun MemoVaultApp(
                     ) {
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
-                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccentOnSurface, onClick = {
+                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, onClick = {
                                 if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
                             }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
@@ -2134,7 +2134,7 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        items(listOf("Rosewood", "Terracotta", "Apricot", "Amber", "Olive", "Moss", "Emerald", "Jade", "Lagoon", "Ocean", "Azure", "Cobalt", "Periwinkle", "Iris", "Violet", "Orchid", "Berry", "Ruby", "Rose", "Lilac", "SteelBlue", "Slate", "Graphite", "Taupe", "Sandstone", "Aqua") { theme ->
+                        items(listOf("Rosewood", "Terracotta", "Apricot", "Amber", "Olive", "Moss", "Emerald", "Jade", "Lagoon", "Ocean", "Azure", "Cobalt", "Periwinkle", "Iris", "Violet", "Orchid", "Berry", "Ruby", "Rose", "Lilac", "SteelBlue", "Slate", "Graphite", "Taupe", "Sandstone", "Aqua")) { theme ->
                             val tint = when (theme) {
                                 "Rosewood" -> Color(0xFFA85D68)
                                 "Terracotta" -> Color(0xFFB96F52)

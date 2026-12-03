@@ -1229,7 +1229,9 @@ private fun MemoVaultApp(
                             }) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(if (gridMode) Icons.Default.GridView else Icons.Default.List, contentDescription = if (!gridMode) "Danh sách; chạm để chuyển sang lưới 2 cột" else "Lưới $gridColumns cột; chạm để chuyển chế độ")
-                                    if (gridMode) Text(gridColumns.toString(), modifier = Modifier.align(Alignment.BottomEnd), style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    if (gridMode) Box(modifier = Modifier.align(Alignment.BottomEnd).size(11.dp).background(appBarColor), contentAlignment = Alignment.Center) {
+                                        Text(gridColumns.toString(), style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = appThemeOnAccent)
+                                    }
                                 }
                             }
                             IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
@@ -1704,7 +1706,7 @@ private fun MemoVaultApp(
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
                                 val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = externalItems.any { it.isFile }, onClick = { if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) } }) { Icon(Icons.Default.CheckCircle, if (selectedExternalFiles.size == externalItems.count { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
+                                IconButton(modifier = Modifier.size(30.dp), enabled = externalItems.isNotEmpty(), onClick = { if (selectedExternalFiles.size == externalItems.size) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems) } }) { Icon(Icons.Default.CheckCircle, if (selectedExternalFiles.size == externalItems.size && externalItems.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
                                 IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = false; selectedExternalFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
                                 IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCut, "Cắt") }
                                 IconButton(modifier = Modifier.size(30.dp), enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { pasteClipboard(); showActionMenu = false }) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) appThemeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
@@ -1714,16 +1716,16 @@ private fun MemoVaultApp(
                                 if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) IconButton(modifier = Modifier.size(30.dp), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false }) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
                             }
                         }
-                        IconButton(modifier = Modifier.size(30.dp), onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                    }
-                    if (!showActionMenu) Box {
-                        IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                            DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
+                        Box {
+                            IconButton(modifier = Modifier.size(30.dp), onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
+                            DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                                DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
+                                DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
+                                DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
+                                DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
+                            }
                         }
+                        IconButton(modifier = Modifier.size(30.dp), onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                     }
                 }
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
@@ -1743,9 +1745,9 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
-                                if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
+                                if (showActionMenu || selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
+                            }, onLongClick = { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true })
                         }
                     }
                 } else {
@@ -1756,10 +1758,9 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
-                                    else if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
-                                    else openExternalDocument(item)
-                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                    if (showActionMenu || selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
+                                    else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
+                                }, onLongClick = { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
@@ -1862,16 +1863,16 @@ private fun MemoVaultApp(
                                 if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) IconButton(modifier = Modifier.size(30.dp), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false }) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
                             }
                         }
-                        IconButton(modifier = Modifier.size(30.dp), onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                    }
-                    if (!showActionMenu) Box {
-                        IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                            DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
+                        Box {
+                            IconButton(modifier = Modifier.size(30.dp), onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
+                            DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                                DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
+                                DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
+                                DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
+                                DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
+                            }
                         }
+                        IconButton(modifier = Modifier.size(30.dp), onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
                     }
                     
                 }
@@ -1905,9 +1906,8 @@ private fun MemoVaultApp(
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
                             FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
-                                if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
-                                else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                else openFile(file)
+                                if (showActionMenu || selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
+                                else if (file.isDirectory) { currentFolder = file } else openFile(file)
                             }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true })
                         }
                     }
@@ -1919,9 +1919,8 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
-                                    else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                    else openFile(file)
+                                    if (showActionMenu || selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
+                                    else if (file.isDirectory) { currentFolder = file } else openFile(file)
                                 }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

@@ -748,6 +748,7 @@ private fun MemoVaultApp(
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 source.inputStream().use { input -> input.copyTo(output) }
             } ?: error("Không mở được tệp đích")
+            refreshKey++
             statusMessage = "Đã lưu thành bản sao"
         }.onFailure { statusMessage = "Không thể lưu thành bản sao" }
         if (uri == null && source != null) statusMessage = "Đã hủy lưu thành"

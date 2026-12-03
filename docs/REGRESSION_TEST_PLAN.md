@@ -2,7 +2,7 @@
 
 **Purpose:** preserve every approved behavior across updates. This register is not a claim that every item has passed.
 
-**Baseline source:** PR #2, branch `audit/theme-system-unified`, commit `378296213ec54b6d39db7b18b391c0aa17e5294d`.
+**Baseline source:** PR #2, branch `audit/theme-system-unified`, commit `1ebdb12cf207019909194367e01de208bb9668b3`.
 **Execution status:** automated unit tests run in CI; physical-device scenarios remain **pending** until tested on the Android device. A successful APK build is not a UI/device-test pass.
 
 ## Status definitions
@@ -18,7 +18,7 @@ The PR base commit `b5adfb37e34a153e5396cdd709d7eecf6d02c45f` used Android `wind
 
 This update restores the original `adjustResize` manifest setting, original editor modifier order, and original bottom-toolbar anchoring. It removes the later compensating toolbar `imePadding()`, `adjustToSelectionOnResize` override, and `ensureSelectionVisible()` call. This is a restoration of the previously working mechanism, not a new keyboard implementation.
 
-The 2-column tile layout is also restored to the agreed icon-left/name-right design. The memo emoji and hollow folder icon remain supported within that layout. The photo-theme renderer itself is untouched; its interaction with the restored window resize is explicitly pending device verification.
+The 2-column tile layout is restored to the agreed icon-left/name-right design. Automatic random memo-icon assignment is removed while the manual icon picker remains. The undecided default TXT/memo icon artwork is unchanged. The folder icon is restored to the earlier upright Material `FolderOpen` design. The photo layer now retains its pre-IME content height independently of the editor viewport; the editor and bottom toolbar continue to use the restored Android `adjustResize` mechanism.
 
 ## A. Editor, keyboard, cursor, and tabs
 
@@ -41,7 +41,7 @@ The 2-column tile layout is also restored to the agreed icon-left/name-right des
 
 | ID | Check | Status |
 |---|---|---|
-| FI-01 | Create a memo; it opens directly in edit mode and receives a saved random icon. | Regression fix included — pending device verification |
+| FI-01 | Create a memo; it opens directly in edit mode and receives no automatically assigned random icon. | Random assignment removed — device pending |
 | FI-02 | Manually selected memo icon appears in 2-, 3-, and 4-column grids; newly created memos do not receive random icons. | Manual picker retained; random assignment removed — pending device verification |
 | FI-03 | Manually selected icon on an external TXT appears in 2-, 3-, and 4-column grids. | Manual picker retained — pending device verification |
 | FI-04 | Custom emoji persists after closing/reopening the app and switching grid/list views. | Device — pending |
@@ -63,7 +63,8 @@ The 2-column tile layout is also restored to the agreed icon-left/name-right des
 | TH-05 | Photo theme opens the image picker at the expected image list and selected image is retained. | Device — pending |
 | TH-06 | Photo background retains its original full content height while the keyboard is open; editor viewport and bottom toolbar continue using the original adjustResize behavior. | Source fix separates photo-layer height from IME-resized editor viewport — device pending |
 | TH-07 | Photo brightness and blur controls visibly change the background and retain selected values. | Device — pending |
-| TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |\n| TH-09 | App theme palette contains only the 21 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated test added — CI pending |
+| TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |
+| TH-09 | App theme palette contains only the 21 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated test added — CI pending |
 
 ## D. Internal storage and external TXT storage
 

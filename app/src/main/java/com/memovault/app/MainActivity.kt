@@ -1695,7 +1695,7 @@ private fun MemoVaultApp(
                     ) {
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
-                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, onClick = {
+                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
                                 if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
                                 else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
                             }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
@@ -1720,7 +1720,7 @@ private fun MemoVaultApp(
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) Color.Black else tileTextColor)
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
                             }
                             if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
@@ -1857,7 +1857,7 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, onClick = {
+                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, onClick = {
                                 if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
                                 else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
                                 else openFile(file)
@@ -1883,7 +1883,7 @@ private fun MemoVaultApp(
                                 else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) Color.Black else tileTextColor)
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
@@ -2450,7 +2450,7 @@ private fun MemoSeparator(color: Color) {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, folderTint)
     val isMemo = file.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
@@ -2479,7 +2479,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2503,7 +2503,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2518,7 +2518,7 @@ private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int,
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, folderTextColor: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = themeTileColors(theme, folderTint)
     val isMemo = item.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
@@ -2547,7 +2547,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2571,7 +2571,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         ),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
                             else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else Color.Black,
+                        color = if (isMemo) themeTileTextColor(theme, folderTint, MaterialTheme.colorScheme.surface) else folderTextColor,
                         textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
                     )
                 }

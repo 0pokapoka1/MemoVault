@@ -2517,14 +2517,14 @@ private fun MemoVaultApp(
                     Text("Icon mặc định", style = MaterialTheme.typography.titleSmall)
                     Text("Thay đổi icon cho toàn bộ mục đang dùng icon mặc định. Icon đã chọn riêng sẽ được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("TXT / Memo", Modifier.weight(1f))
-                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultMemoIcon)
-                        TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Thư mục", Modifier.weight(1f))
                         MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultFolderIcon)
                         TextButton(onClick = { defaultIconPickerTarget = "folder"; showDefaultIconPicker = true }) { Text("Thay đổi") }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("TXT / Memo", Modifier.weight(1f))
+                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(28.dp), defaultMemoIcon)
+                        TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                     TextButton(onClick = {
                         colorPickerTarget = "app"

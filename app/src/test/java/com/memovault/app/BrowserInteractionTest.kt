@@ -158,7 +158,7 @@ class MemoIconSourceIntegrityTest {
 class DefaultIconOptionsTest {
     @Test fun memoDefaultIconOptionsMatchTheApprovedSevenSamples() {
         assertEquals(listOf("file_text","file_blank","notebook_pen","notebook","clipboard","sticky_note","file_pen"), defaultMemoIconOptions.map { it.first })
-        assertEquals("notebook_pen", defaultMemoIconOptions[3].first)
+        assertEquals("notebook_pen", defaultMemoIconOptions[2].first)
     }
     @Test fun folderDefaultIconOptionsMatchTheApprovedFourSamples() {
         assertEquals(listOf("folder","folder_open","folder_check","folder_heart"), defaultFolderIconOptions.map { it.first })

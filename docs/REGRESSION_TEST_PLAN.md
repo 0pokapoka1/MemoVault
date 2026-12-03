@@ -135,3 +135,10 @@ Release gate:
 - Initial defaults: NotebookPen for TXT/Memo and Folder for folders. Settings persist in app preferences.
 - Default changes apply to internal and external browser entries without overriding saved per-memo custom emoji icons. Manual “Dùng icon mặc định” continues to remove only that memo's custom override.
 - The icon artwork is drawn in a single tint color; only the approved compatible designs are selectable in each category.
+
+
+## Default icon settings order
+
+- In General Settings, the folder default icon selector is displayed before the TXT/Memo default icon selector.
+- The approved option sets remain unchanged: seven TXT/Memo icons (image 1: 1, 2, 4, 5, 6, 7, 8) and four folder icons (image 2: 1, 2, 5, 6).
+- The initial TXT/Memo choice is NotebookPen, which is option index 2 (third item) in the seven-item list; the folder default is Folder.

@@ -1106,7 +1106,7 @@ private fun MemoVaultApp(
                 val name = src.name ?: "Memo.txt"
                 val dst = File(currentFolder, name)
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
-                if (clipboardIsCut && openSource) statusMessage = "Hãy đóng tệp ${name} trước khi di chuyển"
+                if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(name)
                 else {
                     val copied = runCatching {
@@ -1152,6 +1152,7 @@ private fun MemoVaultApp(
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) clipboardIsCut = false
         statusMessage = when {
             success > 0 && moveDeleteFailed -> "Đã sao chép $success mục nhưng chưa xóa được một số bản gốc"
+            success > 0 && blockedReason != null -> "Đã dán $success mục; $blockedReason"
             success > 0 -> "Đã dán $success mục"
             pasteConflictNames.isNotEmpty() -> "Có tệp trùng tên"
             else -> blockedReason ?: "Không thể dán: thao tác thất bại"

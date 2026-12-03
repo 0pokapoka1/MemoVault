@@ -271,6 +271,14 @@ internal fun resolveBrowserEntryAction(isDirectory: Boolean, selectionMode: Bool
     else -> BrowserEntryAction.OPEN_FILE
 }
 
+internal fun nextSortDirectionLabel(mode: SortMode, sortReversed: Boolean): String {
+    val nextOrderIsDescending = when (mode) {
+        SortMode.NAME -> !sortReversed
+        SortMode.MODIFIED, SortMode.SIZE -> sortReversed
+    }
+    return if (nextOrderIsDescending) "Giảm dần" else "Tăng dần"
+}
+
 private fun themeStatusBarColor(theme: String, fallback: Color): Color {
     val parts = theme.split("|")
     return when (parts.firstOrNull()) {
@@ -2650,7 +2658,7 @@ private fun FileBrowserToolbar(
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.NAME) "✓ Tên" else "Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.MODIFIED) "✓ Ngày sửa đổi" else "Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.SIZE) "✓ Dung lượng" else "Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
-                    DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
+                    DropdownMenuItem(text = { Text(nextSortDirectionLabel(sortMode, sortDescending)) }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
                 }
             }
             IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }

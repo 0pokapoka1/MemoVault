@@ -583,11 +583,12 @@ private fun MemoVaultApp(
     var showAppSettings by remember { mutableStateOf(false) }
     var appTheme by remember {
         mutableStateOf(
-            when (themePrefs.getString("setting_app_theme", "Lilac")) {
-                "Lavender" -> "Lilac"
-                "Ocean" -> "Blue"
-                "Sage" -> "Green"
-                else -> themePrefs.getString("setting_app_theme", "Lilac") ?: "Lilac"
+            when (themePrefs.getString("setting_app_theme", "Graphite")) {
+                "Sunset", "Blue", "Teal", "Green", "Red", "Pink", "Yellow", "Navy", "PaleGold",
+                "Coral", "Sky", "Mint", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose",
+                "IceBlue", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus",
+                "Lilac", "Lavender", "Sage" -> "Graphite"
+                else -> themePrefs.getString("setting_app_theme", "Graphite") ?: "Graphite"
             }
         )
     }

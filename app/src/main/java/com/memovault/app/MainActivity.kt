@@ -2239,9 +2239,15 @@ private fun MemoVaultApp(
                         val ok = runCatching { source.renameTo(newName) }.getOrDefault(false)
                         if (ok) {
                             val renamed = source.parentFile?.findFile(newName)
-                            themePrefs.edit().remove("external_theme:$oldUri").apply()
-                            if (renamed != null && oldTheme != null) themePrefs.edit().putString("external_theme:${renamed.uri}", oldTheme).apply()
-                            statusMessage = "Đã đổi tên tệp"
+                                ?: source.parentFile?.listFiles()?.firstOrNull { it.name == newName }
+                            if (renamed != null) {
+                                val editor = themePrefs.edit().remove("external_theme:$oldUri")
+                                if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)
+                                editor.apply()
+                                statusMessage = "Đã đổi tên tệp"
+                            } else {
+                                statusMessage = "Đã đổi tên nhưng chưa thể cập nhật theme của tệp"
+                            }
                             refreshKey++
                         } else statusMessage = "Không thể đổi tên tệp tại vị trí này"
                     }

@@ -2941,8 +2941,9 @@ private fun FileBrowserToolbar(
                     )
                     Text("Ghim", style = MaterialTheme.typography.labelMedium, color = Color.Black)
                 }
+                Spacer(Modifier.width(4.dp))
                 Box(
-                    Modifier.width(1.dp).height(22.dp)
+                    Modifier.width(1.dp).height(18.dp)
                         .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
                 )
                 Spacer(Modifier.width(12.dp))

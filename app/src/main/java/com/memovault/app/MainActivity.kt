@@ -2936,10 +2936,10 @@ private fun FileBrowserToolbar(
                     Icon(
                         Icons.Default.Star,
                         if (isPinned) "Bỏ ghim" else "Ghim",
-                        tint = accent,
+                        tint = Color(0xFFE0A52B),
                         modifier = Modifier.size(24.dp)
                     )
-                    Text("Ghim", style = MaterialTheme.typography.labelMedium, color = accent)
+                    Text("Ghim", style = MaterialTheme.typography.labelMedium, color = Color.Black)
                 }
                 Box(
                     Modifier.width(1.dp).height(22.dp)

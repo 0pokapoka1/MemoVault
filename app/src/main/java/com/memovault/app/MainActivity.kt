@@ -836,6 +836,10 @@ private fun MemoVaultApp(
         return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }?.let(DocumentFile::fromFile)
     }
 
+    fun containsProtectedRecycle(directory: File): Boolean = directory.listFiles().orEmpty().any { child ->
+        child.name.equals(".recycle", true) || (child.isDirectory && isAllowedDevicePath(child) && containsProtectedRecycle(child))
+    }
+
     fun externalTxtUrisRecursively(root: File): List<Uri> {
         val result = mutableListOf<Uri>()
         fun visit(directory: File) {
@@ -1961,8 +1965,8 @@ private fun MemoVaultApp(
                             currentPath.listFiles().orEmpty().forEach { child ->
                                 if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
                                 if (child.isDirectory) {
-                                    val hasMatchingTxt = containsMatchingTxt(child)
-                                    if ((!filterExternalTxt && externalQuery.isBlank()) || hasMatchingTxt) found.add(DocumentFile.fromFile(child))
+                                    if (!filterExternalTxt && externalQuery.isBlank()) found.add(DocumentFile.fromFile(child))
+                                    else if (containsMatchingTxt(child)) found.add(DocumentFile.fromFile(child))
                                 } else if (child.isFile && child.extension.equals("txt", true) &&
                                     (externalQuery.isBlank() || child.name.contains(externalQuery, true))) {
                                     found.add(DocumentFile.fromFile(child))
@@ -2406,16 +2410,26 @@ private fun MemoVaultApp(
                 if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trong thư mục trước khi xóa"
                 else {
                     val failed = mutableListOf<DocumentFile>()
+                    var recycleProtected = false
                     selectedExternalFiles.toList().forEach { item ->
                         val itemPath = item.uri.path?.let(::File)
-                        val relatedUris = itemPath?.let { if (it.isDirectory) externalTxtUrisRecursively(it) else listOf(item.uri) }.orEmpty() + item.uri
-                        val deleted = itemPath != null && isAllowedDevicePath(itemPath) && (if (itemPath.isDirectory) itemPath.deleteRecursively() else itemPath.delete())
-                        if (deleted) removeExternalMetadata(relatedUris.distinct()) else failed.add(item)
+                        if (itemPath?.isDirectory == true && containsProtectedRecycle(itemPath)) {
+                            recycleProtected = true
+                            failed.add(item)
+                        } else {
+                            val relatedUris = itemPath?.let { if (it.isDirectory) externalTxtUrisRecursively(it) else listOf(item.uri) }.orEmpty() + item.uri
+                            val deleted = itemPath != null && isAllowedDevicePath(itemPath) && (if (itemPath.isDirectory) itemPath.deleteRecursively() else itemPath.delete())
+                            if (deleted) removeExternalMetadata(relatedUris.distinct()) else failed.add(item)
+                        }
                     }
                     selectedExternalFiles.clear()
                     selectedExternalFiles.addAll(failed)
                     showActionMenu = failed.isNotEmpty()
-                    statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn" else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+                    statusMessage = when {
+                        failed.isEmpty() -> "Đã xóa các mục đã chọn"
+                        recycleProtected -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
+                        else -> "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+                    }
                     refreshKey++
                 }
                 showExternalBulkDeleteConfirm = false

@@ -2832,7 +2832,7 @@ private fun MemoVaultApp(
             },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { appSettingsSnapshot = null; showAppSettings = false }) { Text("Hoàn tất") } },
-            dismissButton = { TextButton(onClick = { cancelAppSettings() }) { Text("Đóng") } }
+            dismissButton = { TextButton(onClick = { cancelAppSettings() }) { Text("Hủy") } }
         )
     }
 
@@ -3053,7 +3053,7 @@ private fun MemoVaultApp(
                     style = MaterialTheme.typography.bodySmall)
             } }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { editorSettingsSnapshot = null; showEditorSettings = false }) { Text("Hoàn tất") } },
-            dismissButton = { TextButton(onClick = { cancelEditorSettings() }) { Text("Đóng") } })
+            dismissButton = { TextButton(onClick = { cancelEditorSettings() }) { Text("Hủy") } })
     }
     if (showThemeManager) {
         AlertDialog(

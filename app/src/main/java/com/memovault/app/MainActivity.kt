@@ -825,6 +825,54 @@ private fun MemoVaultApp(
         return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }?.let(DocumentFile::fromFile)
     }
 
+    fun externalTxtUrisRecursively(root: File): List<Uri> {
+        val result = mutableListOf<Uri>()
+        fun visit(directory: File) {
+            directory.listFiles().orEmpty().forEach { child ->
+                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                if (child.isDirectory) visit(child)
+                else if (child.isFile && child.extension.equals("txt", true)) result.add(Uri.fromFile(child))
+            }
+        }
+        if (root.isFile && root.extension.equals("txt", true) && isAllowedDevicePath(root)) result.add(Uri.fromFile(root))
+        else if (root.isDirectory && isAllowedDevicePath(root)) visit(root)
+        return result
+    }
+
+    fun migrateExternalFolderMetadata(oldRoot: File, newRoot: File) {
+        val editor = themePrefs.edit()
+        var pinsChanged = false
+        externalTxtUrisRecursively(newRoot).forEach { newUri ->
+            val newFile = File(newUri.path ?: return@forEach)
+            val relative = runCatching { newFile.relativeTo(newRoot).path }.getOrNull() ?: return@forEach
+            val oldUri = Uri.fromFile(File(oldRoot, relative))
+            val oldThemeKey = "external_theme:$oldUri"
+            val oldIconKey = "memo_icon:external:$oldUri"
+            themePrefs.getString(oldThemeKey, null)?.let { editor.putString("external_theme:$newUri", it) }
+            themePrefs.getString(oldIconKey, null)?.let { editor.putString("memo_icon:external:$newUri", it) }
+            editor.remove(oldThemeKey).remove(oldIconKey)
+            val oldPin = "external:$oldUri"
+            if (oldPin in pinnedMemoKeys) {
+                pinnedMemoKeys = (pinnedMemoKeys - oldPin) + "external:$newUri"
+                pinsChanged = true
+            }
+        }
+        editor.apply()
+        if (pinsChanged) persistPinnedMemoKeys()
+    }
+
+    fun removeExternalMetadata(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val editor = themePrefs.edit()
+        val removePins = uris.map { "external:$it" }.toSet()
+        uris.forEach { uri -> editor.remove("external_theme:$uri").remove("memo_icon:external:$uri") }
+        editor.apply()
+        if (pinnedMemoKeys.any { it in removePins }) {
+            pinnedMemoKeys = pinnedMemoKeys - removePins
+            persistPinnedMemoKeys()
+        }
+    }
+
     fun openStorageInputStream(uri: Uri): java.io.InputStream? {
         return if (uri.scheme == "file") {
             uri.path?.let { path -> runCatching { File(path).inputStream() }.getOrNull() }
@@ -2339,15 +2387,9 @@ private fun MemoVaultApp(
                     val failed = mutableListOf<DocumentFile>()
                     selectedExternalFiles.toList().forEach { item ->
                         val itemPath = item.uri.path?.let(::File)
+                        val relatedUris = itemPath?.let { if (it.isDirectory) externalTxtUrisRecursively(it) else listOf(item.uri) }.orEmpty() + item.uri
                         val deleted = itemPath != null && isAllowedDevicePath(itemPath) && (if (itemPath.isDirectory) itemPath.deleteRecursively() else itemPath.delete())
-                        if (deleted) {
-                            val key = "external:${item.uri}"
-                            themePrefs.edit().remove("external_theme:${item.uri}").remove("memo_icon:external:${item.uri}").apply()
-                            if (key in pinnedMemoKeys) {
-                                pinnedMemoKeys = pinnedMemoKeys - key
-                                persistPinnedMemoKeys()
-                            }
-                        } else failed.add(item)
+                        if (deleted) removeExternalMetadata(relatedUris.distinct()) else failed.add(item)
                     }
                     selectedExternalFiles.clear()
                     selectedExternalFiles.addAll(failed)
@@ -2473,12 +2515,19 @@ private fun MemoVaultApp(
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
                     val newName = if (source?.isFile == true && !entered.endsWith(".txt", true)) "$entered.txt" else entered
+                    val sourcePath = source?.uri?.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
+                    val hasOpenDescendant = sourcePath != null && tabs.any { doc ->
+                        val openPath = doc.externalUri?.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
+                        doc.isExternal && openPath != null && (openPath == sourcePath || openPath.path.startsWith(sourcePath.path.trimEnd(File.separatorChar) + File.separator))
+                    }
                     if (source == null || entered.isBlank() || entered.contains('/') || entered.contains('\\')) statusMessage = "Tên không hợp lệ"
-                    else if (tabs.any { it.isExternal && it.externalUri == source.uri }) statusMessage = "Hãy đóng tệp trước khi đổi tên"
+                    else if (hasOpenDescendant) statusMessage = "Hãy đóng các tệp đang mở trong thư mục trước khi đổi tên"
                     else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true) statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
                     else if (source.parentFile?.findFile(newName) != null) statusMessage = "Tên đã tồn tại"
                     else {
                         val oldUri = source.uri
+                        val oldPath = source.uri.path?.let(::File)
+                        val wasDirectory = source.isDirectory
                         val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
                         val oldIcon = themePrefs.getString("memo_icon:external:$oldUri", null)
                         val ok = runCatching { source.renameTo(newName) }.getOrDefault(false)
@@ -2486,6 +2535,9 @@ private fun MemoVaultApp(
                             val renamed = source.parentFile?.findFile(newName)
                                 ?: source.parentFile?.listFiles()?.firstOrNull { it.name == newName }
                             if (renamed != null) {
+                                if (wasDirectory && oldPath?.parentFile != null) {
+                                    migrateExternalFolderMetadata(oldPath, File(oldPath.parentFile, newName))
+                                }
                                 migratePinnedMemoKeys("external:$oldUri", "external:" + renamed.uri)
                                 val editor = themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri")
                                 if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)

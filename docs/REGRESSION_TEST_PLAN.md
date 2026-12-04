@@ -2,7 +2,7 @@
 
 **Purpose:** preserve every approved behavior across updates. This register is not a claim that every item has passed.
 
-**Baseline source:** PR #2, branch `audit/theme-system-unified`, commit `1ebdb12cf207019909194367e01de208bb9668b3`.
+**Baseline source:** PR #2, branch `audit/theme-system-unified`, updated by the maintenance commits listed in the PR history.
 **Execution status:** automated unit tests run in CI; physical-device scenarios remain **pending** until tested on the Android device. A successful APK build is not a UI/device-test pass.
 
 ## Status definitions
@@ -49,7 +49,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | FI-06 | Folder default icon starts at Folder and can be changed only among Folder, FolderOpen, FolderCheck, and FolderHeart. | New setting and renderer — CI/device verification pending |
 | FI-07 | Memo filename uses its memo-theme foreground; folder name retains the folder-label color. | Regression fix included — pending device verification |
 | FI-08 | 2-column tiles keep the agreed icon-left/name-right layout; 3- and 4-column layouts keep their approved arrangement; tile heights remain 48/72/96 dp. | Restored 2-column layout — device pending |
-| FI-09 | Pin/unpin, pinned-first sorting, rename, and move preserve memo identity, icon, and pin state. | Device — pending |
+| FI-09 | Pin/unpin, pinned-first sorting, rename, copy, and move preserve memo identity, theme, custom icon, and pin state within and across storage locations. | Source fix included — device pending |
 | FI-10 | Emoji picker source list contains no duplicate entries. | Automated — pass; device — pending |
 | FI-11 | General settings show exactly 7 approved TXT/Memo icon designs and 4 approved folder icon designs; defaults are NotebookPen and Folder. | Automated option-list tests — CI pending; device — pending |
 | FI-12 | Changing a default icon updates internal/external TXT and folder entries that use defaults; manually chosen memo icons remain unchanged. | Implementation included — CI/device verification pending |
@@ -77,7 +77,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ST-03 | External browser lists TXT files and folders only; folders are navigation-only, not bulk-selectable. | Device — pending |
 | ST-04 | External TXT opens, edits, saves, and reopens without losing content or writing to the wrong destination. | Device — pending |
 | ST-05 | Read-only/permission-denied cases are handled; failed writes never report success. | Device — pending |
-| ST-06 | Rename and move preserve memo theme, custom icon, and pinned state where applicable. | Device — pending |
+| ST-06 | Rename, copy, and move between internal storage and SAF preserve memo theme, custom icon, and pinned state where applicable. | Source fix included — device pending |
 | ST-07 | Delete and move failures do not partially delete source data; retry behavior is safe. | Device — pending |
 | ST-08 | Selection, select-all/deselect-all, copy, cut, paste, cancel clipboard, and delete work in both storage contexts. | Device — pending |
 | ST-09 | External bulk actions remain limited to supported TXT files; unrelated file types are not modified. | Device — pending |
@@ -89,8 +89,8 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 |---|---|---|
 | BR-01 | Grid/list toggle preserves current folder and visible file context. | Device — pending |
 | BR-02 | 2-, 3-, and 4-column layouts render correctly in internal and external storage. | Device — pending |
-| BR-03 | Sort by name, modified date, and size; direction labels and actual order are correct. | Device — pending |
-| BR-04 | Search filters filenames without changing or deleting files. | Device — pending |
+| BR-03 | Sort by name, modified date, and size; direction labels and actual order are correct in both storage contexts. | Source fix included — device pending |
+| BR-04 | Search filters filenames without changing or deleting files; verify the documented SAF-folder search scope. | Device — pending |
 | BR-05 | Selection toolbar actions remain available and do not overlap on smaller screens. | Device — pending |
 | BR-06 | Empty folder, empty search, permission-denied, and no-TXT states display correctly. | Device — pending |
 
@@ -103,11 +103,11 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | EN-03 | UTF-16 LE and UTF-16 BE are decoded correctly. | Automated — pass; device save/reopen — pending |
 | EN-04 | LF and CRLF line endings are identified and preserved on save. | Device — pending |
 | EN-05 | Open a TXT from Android file manager via View/Edit/Share intent; correct document opens. | Device — pending |
-| EN-06 | Save As creates the chosen TXT destination and refreshes the correct browser list. | Device — pending |
+| EN-06 | Export creates a TXT copy in the selected writable SAF destination and refreshes the correct browser list without leaving MemoVault. | Device — pending |
 
 ## G. Automated coverage and release gate
 
-Latest confirmed CI run before this update: [run 47165933484](https://github.com/0pokapoka1/MemoVault/actions/runs/47165933484) — unit tests and signed Release APK build passed. The current update requires a new CI run; this does not substitute for device verification.
+The last confirmed CI run before this maintenance batch is recorded in the PR history. Each new source update requires its own CI run; a successful build does not substitute for device verification.
 
 Current automated test files:
 - `BrowserInteractionTest.kt`: browser entry behavior, sort-direction labels, app-theme normalization, memo tile icon resolution, and uniqueness of the source emoji list.

@@ -2545,7 +2545,7 @@ private fun MemoVaultApp(
                             onClick = { saveAsTarget = "internal" },
                             shape = SegmentedButtonDefaults.itemShape(0, if (canSaveToDevice) 2 else 1),
                             colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = appThemeAccent.copy(alpha = 0.16f),
+                                activeContainerColor = if (darkTheme) Color(0xFF3A4147) else Color(0xFFE1E6E9),
                                 activeContentColor = MaterialTheme.colorScheme.onSurface,
                                 inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2557,7 +2557,7 @@ private fun MemoVaultApp(
                                 onClick = { saveAsTarget = "device"; if (saveAsFolder == null) saveAsFolder = externalFolder ?: externalRoot },
                                 shape = SegmentedButtonDefaults.itemShape(1, 2),
                                 colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = appThemeAccent.copy(alpha = 0.16f),
+                                    activeContainerColor = if (darkTheme) Color(0xFF3A4147) else Color(0xFFE1E6E9),
                                     activeContentColor = MaterialTheme.colorScheme.onSurface,
                                     inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant

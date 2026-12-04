@@ -1073,6 +1073,10 @@ private fun MemoVaultApp(
                 editor.putString("memo_icon:internal:${target.absolutePath}", it)
             }
             editor.apply()
+            if (isMemoPinned("internal:${source.absolutePath}")) {
+                pinnedMemoKeys = pinnedMemoKeys + "internal:${target.absolutePath}"
+                persistPinnedMemoKeys()
+            }
         }
     }
 
@@ -1148,14 +1152,26 @@ private fun MemoVaultApp(
                     }.getOrElse { createdTarget?.delete(); false }
                     if (copied) {
                         success++
+                        val targetUri = createdTarget?.uri
                         val sourceTheme = themePrefs.getString(src.absolutePath, null)
-                        sourceTheme?.let { theme ->
-                            createdTarget?.uri?.let { uri -> themePrefs.edit().putString("external_theme:$uri", theme).apply() }
+                        val sourceIcon = themePrefs.getString("memo_icon:internal:${src.absolutePath}", null)
+                        if (targetUri != null) {
+                            val editor = themePrefs.edit()
+                            sourceTheme?.let { editor.putString("external_theme:$targetUri", it) }
+                            sourceIcon?.let { editor.putString("memo_icon:external:$targetUri", it) }
+                            editor.apply()
+                            if (isMemoPinned("internal:${src.absolutePath}")) {
+                                pinnedMemoKeys = pinnedMemoKeys + "external:$targetUri"
+                                persistPinnedMemoKeys()
+                            }
                         }
                         if (clipboardIsCut) {
                             completed.add(src)
-                            if (src.delete()) themePrefs.edit().remove(src.absolutePath).apply()
-                            else moveDeleteFailed = true
+                            if (src.delete()) {
+                                themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}").apply()
+                                pinnedMemoKeys = pinnedMemoKeys - "internal:${src.absolutePath}"
+                                persistPinnedMemoKeys()
+                            } else moveDeleteFailed = true
                         }
                     }
                 }
@@ -1181,11 +1197,23 @@ private fun MemoVaultApp(
                     }.getOrElse { target?.delete(); false }
                     if (copied) {
                         success++
-                        themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString("external_theme:${target!!.uri}", theme).apply() }
+                        val oldUri = src.uri
+                        val newUri = target!!.uri
+                        val editor = themePrefs.edit()
+                        themePrefs.getString("external_theme:$oldUri", null)?.let { editor.putString("external_theme:$newUri", it) }
+                        themePrefs.getString("memo_icon:external:$oldUri", null)?.let { editor.putString("memo_icon:external:$newUri", it) }
+                        editor.apply()
+                        if (isMemoPinned("external:$oldUri")) {
+                            pinnedMemoKeys = pinnedMemoKeys + "external:$newUri"
+                            persistPinnedMemoKeys()
+                        }
                         if (clipboardIsCut) {
                             completedExternal.add(src)
-                            if (src.delete()) themePrefs.edit().remove("external_theme:${src.uri}").apply()
-                            else moveDeleteFailed = true
+                            if (src.delete()) {
+                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
+                                pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
+                                persistPinnedMemoKeys()
+                            } else moveDeleteFailed = true
                         }
                     }
                 }
@@ -1207,11 +1235,22 @@ private fun MemoVaultApp(
                     }.getOrDefault(false)
                     if (copied) {
                         success++
-                        themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString(dst.absolutePath, theme).apply() }
+                        val oldUri = src.uri
+                        val editor = themePrefs.edit()
+                        themePrefs.getString("external_theme:$oldUri", null)?.let { editor.putString(dst.absolutePath, it) }
+                        themePrefs.getString("memo_icon:external:$oldUri", null)?.let { editor.putString("memo_icon:internal:${dst.absolutePath}", it) }
+                        editor.apply()
+                        if (isMemoPinned("external:$oldUri")) {
+                            pinnedMemoKeys = pinnedMemoKeys + "internal:${dst.absolutePath}"
+                            persistPinnedMemoKeys()
+                        }
                         if (clipboardIsCut) {
                             completedExternal.add(src)
-                            if (src.delete()) themePrefs.edit().remove("external_theme:${src.uri}").apply()
-                            else moveDeleteFailed = true
+                            if (src.delete()) {
+                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
+                                pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
+                                persistPinnedMemoKeys()
+                            } else moveDeleteFailed = true
                         }
                     }
                 }

@@ -792,6 +792,20 @@ private fun MemoVaultApp(
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
 
+    fun openStorageInputStream(uri: Uri): java.io.InputStream? {
+        return if (uri.scheme == "file") {
+            uri.path?.let { path -> runCatching { File(path).inputStream() }.getOrNull() }
+        } else context.contentResolver.openInputStream(uri)
+    }
+
+    fun openStorageOutputStream(uri: Uri, mode: String = "wt"): java.io.OutputStream? {
+        return if (uri.scheme == "file") {
+            uri.path?.let { path ->
+                runCatching { java.io.FileOutputStream(File(path), mode == "wa") }.getOrNull()
+            }
+        } else context.contentResolver.openOutputStream(uri, mode)
+    }
+
     fun resetBrowserInteractionState() {
         selectedFiles.clear()
         selectedExternalFiles.clear()
@@ -933,7 +947,7 @@ private fun MemoVaultApp(
         scope.launch {
             try {
                 val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() }
+                    val bytes = openStorageInputStream(item.uri)?.use { it.readBytes() }
                         ?: error("Không đọc được nội dung tệp")
                     val temp = File(context.cacheDir, "external_read_${item.uri.hashCode()}.txt")
                     temp.writeBytes(bytes)
@@ -995,7 +1009,7 @@ private fun MemoVaultApp(
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val uri = doc.externalUri
             if (uri != null) {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
+                val output = openStorageOutputStream(uri, "wt")
                     ?: error("Không được cấp quyền ghi vào file bên ngoài")
                 output.use {
                     it.write(doc.encoding.bom)
@@ -1144,7 +1158,7 @@ private fun MemoVaultApp(
                     val copied = runCatching {
                         val target = destination.createFile("text/plain", src.name) ?: error("Không tạo được tệp đích")
                         createdTarget = target
-                        context.contentResolver.openOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
+                        openStorageOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
                         true
                     }.getOrElse { createdTarget?.delete(); false }
                     if (copied) {
@@ -1186,8 +1200,8 @@ private fun MemoVaultApp(
                     var target: DocumentFile? = null
                     val copied = runCatching {
                         target = destination.createFile("text/plain", name) ?: error("Không tạo được tệp đích")
-                        context.contentResolver.openInputStream(src.uri)?.use { input ->
-                            context.contentResolver.openOutputStream(target!!.uri)?.use { output -> input.copyTo(output) }
+                        openStorageInputStream(src.uri)?.use { input ->
+                            openStorageOutputStream(target!!.uri)?.use { output -> input.copyTo(output) }
                                 ?: error("Không ghi được tệp đích")
                         } ?: error("Không đọc được tệp nguồn")
                         true
@@ -2056,12 +2070,8 @@ private fun MemoVaultApp(
                                 resetBrowserInteractionState()
                                 showExternal = true
                                 setExternalFolder(rootDoc)
-                            } else if (externalRoot == null || externalRoot?.canRead() != true) {
-                                treePicker.launch(null)
                             } else {
-                                resetBrowserInteractionState()
-                                showExternal = true
-                                setExternalFolder(externalRoot)
+                                showAllFilesPermissionDialog = true
                             }
                             }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -2238,10 +2248,13 @@ private fun MemoVaultApp(
                 Button(onClick = { requestAllFilesAccess() }) { Text("Mở cài đặt quyền") }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
-                    showAllFilesPermissionDialog = false
-                }) { Text("Để sau") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        showAllFilesPermissionDialog = false
+                        treePicker.launch(null)
+                    }) { Text("Chọn thư mục") }
+                    TextButton(onClick = { showAllFilesPermissionDialog = false }) { Text("Để sau") }
+                }
             }
         )
     }
@@ -2502,7 +2515,7 @@ private fun MemoVaultApp(
                                 val destination = deviceFolder!!.createFile("text/plain", fileName)
                                     ?: error("Không thể tạo tệp tại vị trí đã chọn")
                                 try {
-                                    val output = context.contentResolver.openOutputStream(destination.uri, "wt")
+                                    val output = openStorageOutputStream(destination.uri, "wt")
                                         ?: error("Không thể ghi tệp tại vị trí đã chọn")
                                     output.use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
                                 } catch (error: Throwable) {

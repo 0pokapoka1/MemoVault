@@ -182,3 +182,20 @@ class MemoThemePresetTest {
         )
     }
 }
+
+
+class VietnameseNameCollationTest {
+    @Test
+    fun latinBaseLettersAndVietnameseModifiedVowelsUseVietnameseAlphabetOrder() {
+        assertEquals(true, compareVietnameseNames("a", "ă") < 0)
+        assertEquals(true, compareVietnameseNames("ă", "â") < 0)
+        assertEquals(true, compareVietnameseNames("â", "b") < 0)
+        assertEquals(true, compareVietnameseNames("b", "z") < 0)
+    }
+
+    @Test
+    fun toneMarkedNamesRemainWithinTheirVietnameseLetterGroup() {
+        assertEquals(true, compareVietnameseNames("a", "á") < 0)
+        assertEquals(true, compareVietnameseNames("á", "ă") < 0)
+    }
+}

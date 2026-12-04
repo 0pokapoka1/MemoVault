@@ -1828,6 +1828,12 @@ private fun MemoVaultApp(
                                 overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (!hasAllFilesAccess && Build.VERSION.SDK_INT >= 30) {
+                                TextButton(
+                                    onClick = { requestAllFilesAccess() },
+                                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                ) { Text("Quyền rộng", style = MaterialTheme.typography.labelSmall) }
+                            }
                             IconButton(
                                 enabled = folder != null && folder.uri != externalRoot?.uri,
                                 onClick = { setExternalFolder(folder?.parentFile ?: externalRoot); externalQuery = "" },

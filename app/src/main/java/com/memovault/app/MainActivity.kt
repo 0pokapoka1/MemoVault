@@ -1948,6 +1948,9 @@ private fun MemoVaultApp(
                     val currentFolderSnapshot = folder
                     val querySnapshot = externalQuery
                     val filterSnapshot = filterExternalTxt
+                    val sortModeSnapshot = sortMode
+                    val sortDescendingSnapshot = sortDescending
+                    val pinnedSnapshot = pinnedMemoKeys
                     val sortedItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val found = mutableListOf<DocumentFile>()
                         fun containsMatchingTxt(directory: File): Boolean = runCatching {
@@ -1982,7 +1985,7 @@ private fun MemoVaultApp(
                                 }
                             }
                         }
-                        val sorted = when (sortMode) {
+                        val sorted = when (sortModeSnapshot) {
                             SortMode.NAME -> found.sortedWith(Comparator { a, b ->
                                 val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
                                 if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty())
@@ -1990,7 +1993,7 @@ private fun MemoVaultApp(
                             SortMode.MODIFIED -> found.sortedByDescending { it.lastModified() }
                             SortMode.SIZE -> found.sortedByDescending { it.length() }
                         }
-                        (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
+                        (if (sortDescendingSnapshot) sorted.reversed() else sorted).sortedByDescending { it.isFile && "external:${it.uri}" in pinnedSnapshot }
                     }
                     externalItems = sortedItems
                     externalItemsLoading = false

@@ -2923,19 +2923,36 @@ private fun FileBrowserToolbar(
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding.dp, vertical = verticalPadding.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!showActionMenu) Text("$itemCount mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+            if (showActionMenu && canTogglePin) {
+                Row(
+                    modifier = Modifier.height(40.dp).clickable(onClick = onTogglePin).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        if (isPinned) Icons.Default.Star else Icons.Default.StarBorder,
+                        if (isPinned) "Bỏ ghim" else "Ghim",
+                        tint = accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text("Ghim", style = MaterialTheme.typography.labelMedium, color = accent)
+                }
+                Spacer(Modifier.width(12.dp))
+            }
             if (showActionMenu) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End)) {
                     IconButton(modifier = Modifier.size(30.dp), enabled = selectAllEnabled, onClick = onSelectAll) { Icon(Icons.Default.CheckCircle, selectAllDescription, tint = accent) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCopy) { Icon(Icons.Default.ContentCopy, "Sao chép") }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCut) { Icon(Icons.Default.ContentCut, "Cắt") }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canPaste, onClick = onPaste) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (canPaste) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canShowInfo, onClick = onInfo) { Icon(Icons.Rounded.StickyNote2, "Thông tin", tint = if (canShowInfo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                    IconButton(modifier = Modifier.size(30.dp), enabled = canTogglePin, onClick = onTogglePin) { Icon(if (isPinned) Icons.Default.Star else Icons.Default.StarBorder, if (isPinned) "Bỏ ghim memo" else "Ghim memo", tint = if (canTogglePin) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canRename, onClick = onRename) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (canRename) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onDelete) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     if (hasClipboard) IconButton(modifier = Modifier.size(30.dp), onClick = onCancelClipboard) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
                 }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }
             Box {
@@ -2943,7 +2960,6 @@ private fun FileBrowserToolbar(
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSort, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.NAME) "✓ Tên" else "Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.MODIFIED) "✓ Ngày sửa đổi" else "Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
-                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.SIZE) "✓ Dung lượng" else "Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
                     DropdownMenuItem(text = { Text(nextSortDirectionLabel(sortMode, sortDescending)) }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
                 }
             }

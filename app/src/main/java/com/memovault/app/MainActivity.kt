@@ -816,6 +816,8 @@ private fun MemoVaultApp(
         mutableStateOf(if (hasAllFilesAccess) DocumentFile.fromFile(Environment.getExternalStorageDirectory()) else null)
     }
     var externalFolder by remember { mutableStateOf(externalRoot) }
+    var externalItems by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var externalItemsLoading by remember { mutableStateOf(false) }
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
     var filterExternalTxt by remember { mutableStateOf(externalAccessPrefs.getBoolean("filter_txt_only", false)) }
@@ -1940,49 +1942,58 @@ private fun MemoVaultApp(
                     }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong Documents và Download", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                val externalItems = remember(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
-                    val found = mutableListOf<DocumentFile>()
-                    fun containsMatchingTxt(directory: File): Boolean = runCatching {
-                        directory.listFiles().orEmpty().any { child ->
-                            if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) false
-                            else if (child.isDirectory) containsMatchingTxt(child)
-                            else child.isFile && child.extension.equals("txt", true) &&
-                                (externalQuery.isBlank() || child.name.contains(externalQuery, true))
-                        }
-                    }.getOrDefault(false)
-                    if (folder != null && hasAllFilesAccess && folder.uri.scheme == "file") {
-                        val currentPath = runCatching { File(folder.uri.path ?: "/").canonicalFile }.getOrNull()
-                        val storagePath = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull()
-                        if (currentPath != null && storagePath != null && currentPath == storagePath) {
-                            listOf(File(storagePath, "Documents"), File(storagePath, "Download")).forEach { rootDir ->
-                                if (rootDir.isDirectory && isAllowedDevicePath(rootDir) &&
-                                    (externalQuery.isBlank() || containsMatchingTxt(rootDir)) &&
-                                    (!filterExternalTxt || containsMatchingTxt(rootDir))) {
-                                    found.add(DocumentFile.fromFile(rootDir))
+                LaunchedEffect(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
+                    externalItemsLoading = true
+                    externalItems = emptyList()
+                    val currentFolderSnapshot = folder
+                    val querySnapshot = externalQuery
+                    val filterSnapshot = filterExternalTxt
+                    val sortedItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val found = mutableListOf<DocumentFile>()
+                        fun containsMatchingTxt(directory: File): Boolean = runCatching {
+                            directory.listFiles().orEmpty().any { child ->
+                                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) false
+                                else if (child.isDirectory) containsMatchingTxt(child)
+                                else child.isFile && child.extension.equals("txt", true) &&
+                                    (querySnapshot.isBlank() || child.name.contains(querySnapshot, true))
+                            }
+                        }.getOrDefault(false)
+                        if (currentFolderSnapshot != null && hasAllFilesAccess && currentFolderSnapshot.uri.scheme == "file") {
+                            val currentPath = runCatching { File(currentFolderSnapshot.uri.path ?: "/").canonicalFile }.getOrNull()
+                            val storagePath = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull()
+                            if (currentPath != null && storagePath != null && currentPath == storagePath) {
+                                listOf(File(storagePath, "Documents"), File(storagePath, "Download")).forEach { rootDir ->
+                                    if (rootDir.isDirectory && isAllowedDevicePath(rootDir) &&
+                                        (querySnapshot.isBlank() || containsMatchingTxt(rootDir)) &&
+                                        (!filterSnapshot || containsMatchingTxt(rootDir))) {
+                                        found.add(DocumentFile.fromFile(rootDir))
+                                    }
+                                }
+                            } else if (currentPath != null && isAllowedDevicePath(currentPath)) {
+                                currentPath.listFiles().orEmpty().forEach { child ->
+                                    if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                                    if (child.isDirectory) {
+                                        if (!filterSnapshot && querySnapshot.isBlank()) found.add(DocumentFile.fromFile(child))
+                                        else if (containsMatchingTxt(child)) found.add(DocumentFile.fromFile(child))
+                                    } else if (child.isFile && child.extension.equals("txt", true) &&
+                                        (querySnapshot.isBlank() || child.name.contains(querySnapshot, true))) {
+                                        found.add(DocumentFile.fromFile(child))
+                                    }
                                 }
                             }
-                        } else if (currentPath != null && isAllowedDevicePath(currentPath)) {
-                            currentPath.listFiles().orEmpty().forEach { child ->
-                                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
-                                if (child.isDirectory) {
-                                    if (!filterExternalTxt && externalQuery.isBlank()) found.add(DocumentFile.fromFile(child))
-                                    else if (containsMatchingTxt(child)) found.add(DocumentFile.fromFile(child))
-                                } else if (child.isFile && child.extension.equals("txt", true) &&
-                                    (externalQuery.isBlank() || child.name.contains(externalQuery, true))) {
-                                    found.add(DocumentFile.fromFile(child))
-                                }
-                            }
                         }
+                        val sorted = when (sortMode) {
+                            SortMode.NAME -> found.sortedWith(Comparator { a, b ->
+                                val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
+                                if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty())
+                            })
+                            SortMode.MODIFIED -> found.sortedByDescending { it.lastModified() }
+                            SortMode.SIZE -> found.sortedByDescending { it.length() }
+                        }
+                        (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
                     }
-                    val sorted = when (sortMode) {
-                        SortMode.NAME -> found.sortedWith(Comparator { a, b ->
-                            val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
-                            if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty())
-                        })
-                        SortMode.MODIFIED -> found.sortedByDescending { it.lastModified() }
-                        SortMode.SIZE -> found.sortedByDescending { it.length() }
-                    }
-                    (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
+                    externalItems = sortedItems
+                    externalItemsLoading = false
                 }
                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
                 val oneExternalEntry = selectedExternalFiles.singleOrNull()
@@ -2118,7 +2129,7 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                if (externalItems.isEmpty()) {
+                if (externalItems.isEmpty() && !externalItemsLoading) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
                         shape = RoundedCornerShape(18.dp),

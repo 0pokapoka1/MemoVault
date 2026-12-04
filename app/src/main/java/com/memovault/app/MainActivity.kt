@@ -1426,7 +1426,10 @@ private fun MemoVaultApp(
                             actionIconContentColor = appThemeOnAccent
                         ),
                         actions = {
-                            IconButton(onClick = { showAppSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt chung") }
+                            IconButton(onClick = {
+                                appSettingsSnapshot = AppSettingsSnapshot(darkTheme, appTheme, defaultMemoIcon, defaultFolderIcon)
+                                showAppSettings = true
+                            }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt chung") }
                             IconButton(onClick = {
                                 if (!gridMode) { gridMode = true; gridColumns = 2 }
                                 else if (gridColumns < 4) gridColumns += 1
@@ -1533,7 +1536,12 @@ private fun MemoVaultApp(
                                 searchResultIndex = 0
                             }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
                         }
-                        IconButton(onClick = { showEditorSettings = true }, modifier = Modifier.size(38.dp)) {
+                        IconButton(onClick = {
+                            editorSettingsSnapshot = EditorSettingsSnapshot(
+                                selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value
+                            )
+                            showEditorSettings = true
+                        }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
                         IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(38.dp)) {
@@ -1831,7 +1839,8 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
                                         pendingSaveAs = doc.file
                                         saveAsName = doc.title
-                                        saveAsTarget = if (doc.isExternal && externalFolder?.canWrite() == true) "device" else "internal"
+                                        saveAsFolder = externalFolder ?: externalRoot
+                                        saveAsTarget = if ((externalFolder ?: externalRoot)?.canWrite() == true) "device" else "internal"
                                         showSaveAsDialog = true
                                         showEncodingMenu = false
                                     })
@@ -2418,6 +2427,14 @@ private fun MemoVaultApp(
         )
     }
     if (createMode != null) {
+        val memoNameFocusRequester = remember(createMode) { FocusRequester() }
+        val keyboardController = LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(createMode) {
+            if (createMode == CreateMode.FILE) {
+                memoNameFocusRequester.requestFocus()
+                keyboardController?.show()
+            }
+        }
         AlertDialog(
             onDismissRequest = { createMode = null; newName = "" },
             title = { Text(if (createMode == CreateMode.FILE) "📝 Tạo memo" else "Tạo thư mục") },
@@ -2425,6 +2442,7 @@ private fun MemoVaultApp(
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
+                    modifier = if (createMode == CreateMode.FILE) Modifier.focusRequester(memoNameFocusRequester) else Modifier,
                     singleLine = true,
                     label = { Text("Tên") }
                 )
@@ -2638,8 +2656,48 @@ private fun MemoVaultApp(
     }
 
 
+    fun cancelAppSettings() {
+        val snapshot = appSettingsSnapshot
+        if (snapshot != null) {
+            onThemeChange(snapshot.darkTheme)
+            appTheme = snapshot.appTheme
+            defaultMemoIcon = snapshot.defaultMemoIcon
+            defaultFolderIcon = snapshot.defaultFolderIcon
+            themePrefs.edit()
+                .putString("setting_app_theme", snapshot.appTheme)
+                .putString("setting_default_memo_icon", snapshot.defaultMemoIcon)
+                .putString("setting_default_folder_icon", snapshot.defaultFolderIcon)
+                .apply()
+            refreshKey++
+        }
+        appSettingsSnapshot = null
+        showAppSettings = false
+    }
+
+    fun cancelEditorSettings() {
+        val snapshot = editorSettingsSnapshot
+        if (snapshot != null) {
+            showLineNumbers = snapshot.lineNumbers
+            fontSize = snapshot.fontSize
+            fontFamily = snapshot.fontFamily
+            snapshot.document?.let { doc ->
+                snapshot.editorTheme?.let { theme ->
+                    doc.editorTheme.value = theme
+                    themePrefs.edit().putString(documentThemeKey(doc), theme).apply()
+                }
+            }
+            themePrefs.edit()
+                .putBoolean("setting_line_numbers", snapshot.lineNumbers)
+                .putInt("setting_font_size", snapshot.fontSize)
+                .putString("setting_font_family", snapshot.fontFamily)
+                .apply()
+        }
+        editorSettingsSnapshot = null
+        showEditorSettings = false
+    }
+
     if (showAppSettings) {
-        AlertDialog(onDismissRequest = { showAppSettings = false }, title = { Text("Cài đặt MemoVault") },
+        AlertDialog(onDismissRequest = { cancelAppSettings() }, title = { Text("Cài đặt MemoVault") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2694,8 +2752,8 @@ private fun MemoVaultApp(
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
-            confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },
-            dismissButton = { TextButton(onClick = { showAppSettings = false }) { Text("Đóng") } }
+            confirmButton = { Button(onClick = { appSettingsSnapshot = null; showAppSettings = false }) { Text("Hoàn tất") } },
+            dismissButton = { TextButton(onClick = { cancelAppSettings() }) { Text("Đóng") } }
         )
     }
 
@@ -2820,7 +2878,7 @@ private fun MemoVaultApp(
     }
 
     if (showEditorSettings) {
-        AlertDialog(onDismissRequest = { showEditorSettings = false }, title = { Text("Cài đặt trình soạn thảo") },
+        AlertDialog(onDismissRequest = { cancelEditorSettings() }, title = { Text("Cài đặt trình soạn thảo") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Hiển thị số dòng", Modifier.weight(1f))
@@ -2908,13 +2966,15 @@ private fun MemoVaultApp(
                     }
                 }, enabled = activeDoc != null) { Text("Lưu theme này") }
                 TextButton(onClick = {
+                    editorSettingsSnapshot = null
                     showEditorSettings = false
                     showThemeManager = true
                 }) { Text("Quản lý theme đã lưu (${savedThemes.size})") }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; độ nhòe ảnh độc lập với độ sáng/tối và không làm ảnh trong suốt.",
                     style = MaterialTheme.typography.bodySmall)
             } }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
-            confirmButton = { Button(onClick = { showEditorSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showEditorSettings = false }) { Text("Đóng") } })
+            confirmButton = { Button(onClick = { editorSettingsSnapshot = null; showEditorSettings = false }) { Text("Hoàn tất") } },
+            dismissButton = { TextButton(onClick = { cancelEditorSettings() }) { Text("Đóng") } })
     }
     if (showThemeManager) {
         AlertDialog(

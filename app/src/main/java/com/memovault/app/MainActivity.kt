@@ -1942,7 +1942,7 @@ private fun MemoVaultApp(
                     }
                 }
                 OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong Documents và Download", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                LaunchedEffect(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
+                androidx.compose.runtime.LaunchedEffect(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
                     externalItemsLoading = true
                     externalItems = emptyList()
                     val currentFolderSnapshot = folder

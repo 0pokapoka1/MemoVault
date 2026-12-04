@@ -1240,7 +1240,7 @@ private fun MemoVaultApp(
                 else {
                     val copied = runCatching {
                         try {
-                            context.contentResolver.openInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
+                            openStorageInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
                             true
                         } catch (error: Throwable) { dst.delete(); throw error }
                     }.getOrDefault(false)

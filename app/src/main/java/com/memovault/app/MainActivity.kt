@@ -325,8 +325,10 @@ internal val fileThemePresets = listOf(
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }
 
-internal fun compareVietnameseNames(first: String, second: String): Int =
-    java.text.Collator.getInstance(java.util.Locale("vi", "VN")).compare(first, second)
+internal fun compareVietnameseNames(first: String, second: String): Int {
+    val locale = java.util.Locale("vi", "VN")
+    return java.text.Collator.getInstance(locale).compare(first.lowercase(locale), second.lowercase(locale))
+}
 
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 

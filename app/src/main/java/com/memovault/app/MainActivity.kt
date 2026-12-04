@@ -706,6 +706,7 @@ private fun MemoVaultApp(
     var saveAsTarget by remember { mutableStateOf("internal") }
     var saveAsFolder by remember { mutableStateOf<DocumentFile?>(null) }
     var showSaveAsFolderPicker by remember { mutableStateOf(false) }
+    var saveAsNewFolderName by remember { mutableStateOf("") }
     var showEncodingMenu by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
@@ -797,6 +798,16 @@ private fun MemoVaultApp(
     }
     val savedThemes = remember { mutableStateListOf<String>().apply { addAll(themePrefs.getString("_saved_theme_list", "").orEmpty().split("\n").filter { it.isNotBlank() }) } }
     val externalAccessPrefs = remember { context.getSharedPreferences("external_access", android.content.Context.MODE_PRIVATE) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val oldTree = externalAccessPrefs.getString("tree_uri", null)
+        if (!oldTree.isNullOrBlank()) runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(oldTree),
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+        externalAccessPrefs.edit().remove("tree_uri").remove("last_folder_relative").apply()
+    }
     var hasAllFilesAccess by remember {
         mutableStateOf(Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())
     }
@@ -2381,8 +2392,15 @@ private fun MemoVaultApp(
     if (showExternalBulkDeleteConfirm) {
         AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
-                val hasOpen = selectedExternalFiles.any { item -> tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri } }
-                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
+                val hasOpen = selectedExternalFiles.any { item ->
+                    val selectedPath = item.uri.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
+                    tabs.any { doc ->
+                        val openPath = doc.externalUri?.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
+                        doc.isExternal && selectedPath != null && openPath != null &&
+                            (openPath == selectedPath || openPath.path.startsWith(selectedPath.path.trimEnd(File.separatorChar) + File.separator))
+                    }
+                }
+                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trong thư mục trước khi xóa"
                 else {
                     val failed = mutableListOf<DocumentFile>()
                     selectedExternalFiles.toList().forEach { item ->
@@ -2682,6 +2700,27 @@ private fun MemoVaultApp(
                     if (pickerFolder != null && pickerRoot != null && pickerFolder.uri != pickerRoot.uri) {
                         TextButton(onClick = { saveAsFolder = pickerFolder.parentFile ?: pickerRoot }) { Text("↑ Thư mục cha") }
                     }
+                    OutlinedTextField(value = saveAsNewFolderName, onValueChange = { saveAsNewFolderName = it }, singleLine = true, label = { Text("Tên thư mục mới") })
+                    TextButton(
+                        enabled = pickerPath != null && isAllowedDevicePath(pickerPath) && saveAsNewFolderName.isNotBlank(),
+                        onClick = {
+                            val parent = pickerPath
+                            val name = saveAsNewFolderName.trim()
+                            if (parent == null || !isAllowedDevicePath(parent) || name.contains('/') || name.contains('\\')) {
+                                statusMessage = "Tên thư mục không hợp lệ"
+                            } else {
+                                val created = File(parent, name)
+                                if (created.exists()) statusMessage = "Tên thư mục đã tồn tại"
+                                else if (!created.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
+                                else {
+                                    saveAsFolder = DocumentFile.fromFile(created)
+                                    saveAsNewFolderName = ""
+                                    refreshKey++
+                                    statusMessage = "Đã tạo thư mục"
+                                }
+                            }
+                        }
+                    ) { Text("Tạo thư mục mới") }
                     if (childFolders.isEmpty()) Text("Không có thư mục con.", style = MaterialTheme.typography.bodySmall)
                     childFolders.forEach { child ->
                         Row(

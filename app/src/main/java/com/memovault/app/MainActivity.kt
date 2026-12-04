@@ -927,15 +927,28 @@ private fun MemoVaultApp(
         if (folder != null && folder.uri.scheme == "file") {
             externalAccessPrefs.edit().putString("last_folder_path", folder.uri.path).remove("last_folder_relative").apply()
         } else if (folder != null && externalRoot != null) {
-            val segments = mutableListOf<String>()
-            var cursor: DocumentFile? = folder
-            while (cursor != null && cursor.uri != externalRoot?.uri) {
-                val name = cursor.name ?: break
-                segments.add(name)
-                cursor = cursor.parentFile
-            }
-            if (cursor?.uri == externalRoot?.uri) {
-                externalAccessPrefs.edit().putString("last_folder_relative", segments.asReversed().joinToString("/")).apply()
+            val rootDocumentId = runCatching {
+                android.provider.DocumentsContract.getTreeDocumentId(externalRoot!!.uri)
+            }.getOrNull()
+            val folderDocumentId = runCatching {
+                android.provider.DocumentsContract.getDocumentId(folder.uri)
+            }.getOrNull()
+            val documentRelativePath = if (rootDocumentId != null && folderDocumentId != null && folderDocumentId.startsWith(rootDocumentId)) {
+                folderDocumentId.removePrefix(rootDocumentId).trimStart('/')
+            } else null
+            if (documentRelativePath != null) {
+                externalAccessPrefs.edit().putString("last_folder_relative", documentRelativePath).apply()
+            } else {
+                val segments = mutableListOf<String>()
+                var cursor: DocumentFile? = folder
+                while (cursor != null && cursor.uri != externalRoot?.uri) {
+                    val name = cursor.name ?: break
+                    segments.add(name)
+                    cursor = cursor.parentFile
+                }
+                if (cursor?.uri == externalRoot?.uri) {
+                    externalAccessPrefs.edit().putString("last_folder_relative", segments.asReversed().joinToString("/")).apply()
+                }
             }
         }
     }

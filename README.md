@@ -16,7 +16,7 @@ MemoVault is an Android-native TXT manager and editor built with Kotlin and Jetp
 - Undo/Redo, font family and size controls.
 - Per-file color presets and image-derived themes; image is copied into app storage, sampled for its dominant color, and softened behind the text.
 - Saved theme presets can be reused.
-- External TXT access through Android Storage Access Framework (SAF); browse granted folders, open and edit when the provider grants write access, move/copy TXT files between app storage and granted folders, and export a TXT copy to a chosen writable destination.
+- External TXT access through Android Storage Access Framework (SAF) or the currently retained Android all-files access path; SAF browsing is limited to the folder explicitly granted by the user. Open/edit depends on provider write permission; copy/move and Export use writable destinations.
 - GitHub Actions builds a debug APK on pushes to main.
 
 ## Current limitations / next engineering milestones
@@ -46,7 +46,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Storage and privacy
 
-The app stores its own documents and imported theme images in app-private storage. External files are accessed through Android's Storage Access Framework and only within locations explicitly granted by the user. MemoVault does not require an account or network access for its core workflow.
+The app stores its own documents and imported theme images in app-private storage. The SAF access path is limited to locations explicitly granted by the user. The current build also retains a separate Android all-files permission path; whether to remove that broader path and use SAF exclusively is still awaiting the product decision. MemoVault does not require an account or network access for its core workflow.
 
 ## Product rules
 

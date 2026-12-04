@@ -1898,26 +1898,28 @@ private fun MemoVaultApp(
             } else if (showExternal) {
                 val folder = externalFolder
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                                Text("Notes", style = MaterialTheme.typography.titleSmall, color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 2.dp)) {
+                                Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Notes", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
+                                }
                                 Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                            Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
+                            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
                                 else Unit
-                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.Top) {
+                            }.padding(horizontal = 9.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.width(5.dp))
+                                    Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.width(13.dp))
                                         Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                                     }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
@@ -1554,7 +1555,12 @@ private fun MemoVaultApp(
                         }
                         key(doc, isEditing) {
                             AndroidView(
-                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
+                                modifier = Modifier.fillMaxSize().imePadding().onSizeChanged {
+                                    // When the IME reduces the editor viewport, keep the active caret visible.
+                                    if (it.height > 0) doc.editor?.post {
+                                        runCatching { doc.editor?.ensureSelectionVisible() }
+                                    }
+                                }.padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
                                         // Each CodeEditor owns its own Sora Content instance.
@@ -1669,7 +1675,7 @@ private fun MemoVaultApp(
                                 }
                             )
                         }
-                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().imePadding()) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                             Row(Modifier.fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()

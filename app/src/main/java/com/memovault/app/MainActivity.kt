@@ -254,7 +254,14 @@ private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
 
 private data class AppSettingsSnapshot(val darkTheme: Boolean, val appTheme: String, val defaultMemoIcon: String, val defaultFolderIcon: String)
-private data class EditorSettingsSnapshot(val document: OpenDocument?, val lineNumbers: Boolean, val fontSize: Int, val fontFamily: String, val editorTheme: String?)
+private data class EditorSettingsSnapshot(
+    val document: OpenDocument?,
+    val lineNumbers: Boolean,
+    val fontSize: Int,
+    val fontFamily: String,
+    val editorTheme: String?,
+    val savedThemes: List<String>
+)
 internal fun normalizeAppTheme(savedTheme: String?): String {
     val value = savedTheme ?: "Ocean"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
@@ -870,7 +877,7 @@ private fun MemoVaultApp(
                 externalRoot = selectedRoot
                 externalFolder = selectedRoot
                 if (persisted) {
-                    externalAccessPrefs.edit().putString("tree_uri", uri.toString()).apply()
+                    externalAccessPrefs.edit().putString("tree_uri", uri.toString()).remove("last_folder_relative").remove("last_folder_path").apply()
                     statusMessage = null
                 } else {
                     externalAccessPrefs.edit().remove("tree_uri").apply()
@@ -1555,7 +1562,7 @@ private fun MemoVaultApp(
                         }
                         IconButton(onClick = {
                             editorSettingsSnapshot = EditorSettingsSnapshot(
-                                selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value
+                                selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value, savedThemes.toList()
                             )
                             showEditorSettings = true
                         }, modifier = Modifier.size(38.dp)) {
@@ -1839,8 +1846,8 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
                                         pendingSaveAs = doc.file
                                         saveAsName = doc.title
-                                        saveAsFolder = externalFolder ?: externalRoot
-                                        saveAsTarget = if ((externalFolder ?: externalRoot)?.canWrite() == true) "device" else "internal"
+                                        saveAsFolder = externalFolder?.takeIf { it.canWrite() } ?: externalRoot?.takeIf { it.canWrite() }
+                                        saveAsTarget = if (saveAsFolder?.canWrite() == true) "device" else "internal"
                                         showSaveAsDialog = true
                                         showEncodingMenu = false
                                     })
@@ -2745,10 +2752,13 @@ private fun MemoVaultApp(
                     themePrefs.edit().putString(documentThemeKey(doc), theme).apply()
                 }
             }
+            savedThemes.clear()
+            savedThemes.addAll(snapshot.savedThemes)
             themePrefs.edit()
                 .putBoolean("setting_line_numbers", snapshot.lineNumbers)
                 .putInt("setting_font_size", snapshot.fontSize)
                 .putString("setting_font_family", snapshot.fontFamily)
+                .putString("_saved_theme_list", snapshot.savedThemes.joinToString("\n"))
                 .apply()
         }
         editorSettingsSnapshot = null

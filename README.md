@@ -16,7 +16,7 @@ MemoVault is an Android-native TXT manager and editor built with Kotlin and Jetp
 - Undo/Redo, font family and size controls.
 - Per-file color presets and image-derived themes; image is copied into app storage, sampled for its dominant color, and softened behind the text.
 - Saved theme presets can be reused.
-- External TXT access uses Android Storage Access Framework (SAF) exclusively. Users explicitly choose a folder; browsing and file operations stay within the granted tree. Open/edit, copy/move, and Export depend on the provider's read/write capabilities.
+- External TXT access supports two user-controlled modes: optional Android all-files access for browsing/searching shared storage (including ordinary folders such as Download and Pictures), or SAF folder grants when broad access is not enabled. The external browser remains limited to TXT files and folder navigation. Android still restricts access to other apps' private `Android/data` and `Android/obb` directories. Open/edit and file operations depend on filesystem/provider capabilities.
 - GitHub Actions builds a debug APK on pushes to main.
 
 ## Current limitations / next engineering milestones
@@ -46,7 +46,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Storage and privacy
 
-The app stores its own documents and imported theme images in app-private storage. External storage is accessed only through SAF locations explicitly selected by the user. MemoVault does not request `MANAGE_EXTERNAL_STORAGE` or scan the device-wide filesystem. Private app storage remains available without a storage permission. MemoVault does not require an account or network access for its core workflow.
+The app stores its own documents and imported theme images in app-private storage. For external TXT browsing, users may grant the special `MANAGE_EXTERNAL_STORAGE` permission in Android settings; without it, MemoVault falls back to SAF and can access only the selected tree. The broad permission is optional and is used to browse/search shared storage, not other apps' private `Android/data` or `Android/obb` areas. Private app storage remains available without a storage permission. MemoVault does not require an account or network access for its core workflow.
 
 ## Product rules
 

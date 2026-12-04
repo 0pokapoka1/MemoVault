@@ -1368,7 +1368,8 @@ private fun MemoVaultApp(
             } else {
                 val safeName = if (mode == CreateMode.FILE && !name.endsWith(".txt", true)) "$name.txt" else name
                 val target = File(parent, safeName)
-                if (target.exists()) statusMessage = "Tên đã tồn tại"
+                if (safeName.contains('/') || safeName.contains('\\') || !isAllowedDevicePath(target)) statusMessage = "Tên không hợp lệ"
+                else if (target.exists()) statusMessage = "Tên đã tồn tại"
                 else if (mode == CreateMode.FOLDER) {
                     if (!target.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
                     else statusMessage = "Đã tạo thư mục"

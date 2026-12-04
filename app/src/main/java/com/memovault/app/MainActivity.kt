@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -1929,14 +1930,17 @@ private fun MemoVaultApp(
                                 Column(Modifier.weight(1f)) {
                                     Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.width(13.dp))
-                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.offset(x = 4.dp).size(24.dp))
+                                        Spacer(Modifier.width(21.dp))
+                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(24.dp))
                                     }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                        HorizontalDivider(
+                            modifier = Modifier.offset(y = -(5.dp + with(LocalDensity.current) { 3f.toDp() })),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        )
                         val deviceRelativePath = folder?.uri?.path?.let(::File)
                             ?.relativeToOrNull(Environment.getExternalStorageDirectory())?.path
                         val devicePathLabel = if (deviceRelativePath.isNullOrBlank() || deviceRelativePath == ".") {
@@ -2235,14 +2239,14 @@ private fun MemoVaultApp(
                             Column(Modifier.weight(1f)) {
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.width(13.dp))
-                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.offset(x = 4.dp).size(24.dp))
+                                    Spacer(Modifier.width(21.dp))
+                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(24.dp))
                                 }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp - with(LocalDensity.current) { 3f.toDp() }))
                     }
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })

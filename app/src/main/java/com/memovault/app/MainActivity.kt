@@ -198,21 +198,6 @@ private fun resolveIncomingDocumentUri(intent: Intent?): Uri? {
     return null
 }
 
-private fun findSafDocument(root: DocumentFile?, targetUri: Uri): DocumentFile? {
-    if (root == null) return null
-    if (root.uri == targetUri) return root
-    if (!root.isDirectory) return null
-    val children = runCatching { root.listFiles().toList() }.getOrDefault(emptyList())
-    for (child in children) {
-        if (child.uri == targetUri) return child
-        if (child.isDirectory) {
-            val match = findSafDocument(child, targetUri)
-            if (match != null) return match
-        }
-    }
-    return null
-}
-
 private data class OpenDocument(
     var file: File,
     var title: String,
@@ -795,13 +780,7 @@ private fun MemoVaultApp(
             }
         )
     }
-    var externalFolder by remember {
-        mutableStateOf<DocumentFile?>(
-            externalAccessPrefs.getString("last_folder_uri", null)?.let { saved ->
-                runCatching { findSafDocument(externalRoot, Uri.parse(saved)) }.getOrNull()
-            } ?: externalRoot
-        )
-    }
+    var externalFolder by remember { mutableStateOf<DocumentFile?>(externalRoot) }
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
 
@@ -841,13 +820,10 @@ private fun MemoVaultApp(
                 externalRoot = selectedRoot
                 externalFolder = selectedRoot
                 if (persisted) {
-                    externalAccessPrefs.edit()
-                        .putString("tree_uri", uri.toString())
-                        .putString("last_folder_uri", uri.toString())
-                        .apply()
+                    externalAccessPrefs.edit().putString("tree_uri", uri.toString()).apply()
                     statusMessage = null
                 } else {
-                    externalAccessPrefs.edit().remove("tree_uri").remove("last_folder_uri").apply()
+                    externalAccessPrefs.edit().remove("tree_uri").apply()
                     statusMessage = "Không thể lưu quyền SAF lâu dài; hãy chọn lại thư mục nếu Android thu hồi quyền sau khi đóng app"
                 }
                 showExternal = true
@@ -861,7 +837,6 @@ private fun MemoVaultApp(
         externalFolder = folder
         if (folder != null) {
             val uri = folder.uri
-            externalAccessPrefs.edit().putString("last_folder_uri", uri.toString()).apply()
         }
     }
 
@@ -2004,11 +1979,7 @@ private fun MemoVaultApp(
                             } else {
                                 resetBrowserInteractionState()
                                 showExternal = true
-                                val savedUri = externalAccessPrefs.getString("last_folder_uri", null)
-                                val restored = savedUri?.let { saved ->
-                                    runCatching { findSafDocument(externalRoot, Uri.parse(saved)) }.getOrNull()
-                                }
-                                setExternalFolder(restored ?: externalRoot)
+                                setExternalFolder(externalRoot)
                             }
                             }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {

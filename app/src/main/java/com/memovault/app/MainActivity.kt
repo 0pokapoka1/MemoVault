@@ -1925,13 +1925,13 @@ private fun MemoVaultApp(
                                 }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
                                 val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null
                                 if (!customIcon.isNullOrBlank()) Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
                                 else MemoVaultFileIcon(isFolder = item.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (item.isDirectory) 26.dp else 20.dp), iconStyle = if (item.isDirectory) defaultFolderIcon else defaultMemoIcon)
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else colors.first)
+                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.padding(start = 10.dp).size(18.dp))
                             }
                             if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
@@ -2132,13 +2132,13 @@ private fun MemoVaultApp(
                                 }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.size(18.dp))
                                 val customIcon = if (file.isFile) themePrefs.getString("memo_icon:internal:${file.absolutePath}", null) else null
                                 if (!customIcon.isNullOrBlank()) Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
                                 else MemoVaultFileIcon(isFolder = file.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (file.isDirectory) 26.dp else 20.dp), iconStyle = if (file.isDirectory) defaultFolderIcon else defaultMemoIcon)
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
+                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.padding(start = 10.dp).size(18.dp))
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
@@ -3080,10 +3080,6 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (selected) {
-                        Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.padding(start = 6.dp).size(18.dp))
-                    }
                 }
             } else {
             Column(
@@ -3164,10 +3160,6 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (selected) {
-                        Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.padding(start = 6.dp).size(18.dp))
-                    }
                 }
             } else {
             Column(

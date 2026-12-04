@@ -2587,7 +2587,6 @@ private fun MemoVaultApp(
                                         showDefaultIconPicker = false
                                     }.padding(vertical = 12.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     MemoVaultFileIcon(!memoTarget, MaterialTheme.colorScheme.onSurface, Modifier.size(40.dp), option.first)
-                                    Text(option.second, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
                                 }
                             }
                             repeat(3-optionRow.size) { Spacer(Modifier.weight(1f)) }

@@ -909,7 +909,10 @@ private fun MemoVaultApp(
         autoEditPath = if (editImmediately) file.absolutePath else null
         isEditing = editImmediately
         selectedDocument = existing ?: run {
-            val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }
+            val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse {
+                statusMessage = "Không thể đọc tệp ${file.name}: ${it.message ?: "lỗi truy cập"}"
+                return
+            }
             val content = decoded.first
             OpenDocument(
                 file = file,
@@ -1061,8 +1064,16 @@ private fun MemoVaultApp(
     }
 
     fun copyThemePrefsRecursively(source: File, target: File) {
-        if (source.isDirectory) source.listFiles().orEmpty().forEach { child -> copyThemePrefsRecursively(child, File(target, child.name)) }
-        else themePrefs.getString(source.absolutePath, null)?.let { themePrefs.edit().putString(target.absolutePath, it).apply() }
+        if (source.isDirectory) {
+            source.listFiles().orEmpty().forEach { child -> copyThemePrefsRecursively(child, File(target, child.name)) }
+        } else {
+            val editor = themePrefs.edit()
+            themePrefs.getString(source.absolutePath, null)?.let { editor.putString(target.absolutePath, it) }
+            themePrefs.getString("memo_icon:internal:${source.absolutePath}", null)?.let {
+                editor.putString("memo_icon:internal:${target.absolutePath}", it)
+            }
+            editor.apply()
+        }
     }
 
     fun moveThemePrefsRecursively(source: File, target: File) {
@@ -1070,6 +1081,9 @@ private fun MemoVaultApp(
         fun visit(oldPath: File, newPath: File) {
             themePrefs.getString(oldPath.absolutePath, null)?.let { value ->
                 mappings.add(Triple(oldPath.absolutePath, newPath.absolutePath, value))
+            }
+            themePrefs.getString("memo_icon:internal:${oldPath.absolutePath}", null)?.let { value ->
+                mappings.add(Triple("memo_icon:internal:${oldPath.absolutePath}", "memo_icon:internal:${newPath.absolutePath}", value))
             }
             if (newPath.isDirectory) {
                 newPath.listFiles().orEmpty().forEach { child ->
@@ -2046,7 +2060,7 @@ private fun MemoVaultApp(
                     hasSelection = hasSelection,
                     canPaste = hasClipboard,
                     canShowInfo = oneEntry != null,
-                    canRename = oneEntry?.isFile == true,
+                    canRename = oneEntry != null,
                     canTogglePin = oneEntry?.isFile == true,
                     isPinned = oneEntry?.let { isMemoPinned("internal:${it.absolutePath}") } == true,
                     onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim memo" else "Đã bỏ ghim memo" }; selectedFiles.clear(); showActionMenu = false },
@@ -2131,7 +2145,7 @@ private fun MemoVaultApp(
                         }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         entries.forEachIndexed { index, file ->
                             val theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
@@ -2373,14 +2387,16 @@ private fun MemoVaultApp(
                     else {
                         val oldUri = source.uri
                         val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
+                        val oldIcon = themePrefs.getString("memo_icon:external:$oldUri", null)
                         val ok = runCatching { source.renameTo(newName) }.getOrDefault(false)
                         if (ok) {
                             val renamed = source.parentFile?.findFile(newName)
                                 ?: source.parentFile?.listFiles()?.firstOrNull { it.name == newName }
                             if (renamed != null) {
                                 migratePinnedMemoKeys("external:$oldUri", "external:" + renamed.uri)
-                                val editor = themePrefs.edit().remove("external_theme:$oldUri")
+                                val editor = themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri")
                                 if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)
+                                if (oldIcon != null) editor.putString("memo_icon:external:${renamed.uri}", oldIcon)
                                 editor.apply()
                                 statusMessage = "Đã đổi tên tệp"
                             } else {
@@ -2401,7 +2417,7 @@ private fun MemoVaultApp(
         val canSaveToDevice = deviceFolder?.canWrite() == true
         AlertDialog(
             onDismissRequest = { showSaveAsDialog = false; pendingSaveAs = null },
-            title = { Text("Lưu bản sao TXT") },
+            title = { Text("Export") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -2996,6 +3012,7 @@ private fun FileBrowserToolbar(
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSort, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.NAME) "✓ Tên" else "Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
                     DropdownMenuItem(text = { Text(if (sortMode == SortMode.MODIFIED) "✓ Ngày sửa đổi" else "Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.SIZE) "✓ Dung lượng" else "Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
                     DropdownMenuItem(text = { Text(nextSortDirectionLabel(sortMode, sortDescending)) }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
                 }
             }

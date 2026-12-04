@@ -2194,7 +2194,7 @@ private fun MemoVaultApp(
                             val relativePath = currentFolder.relativeTo(root).path
                             val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
                             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Notes /", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                Text("Notes /", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                                     if (currentFolder != root) IconButton(onClick = { resetBrowserInteractionState(); currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
                                         Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
@@ -2220,9 +2220,9 @@ private fun MemoVaultApp(
                             }
                             }.padding(horizontal = 9.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.width(5.dp))
+                                Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.width(13.dp))
                                     Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(18.dp))
                                 }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

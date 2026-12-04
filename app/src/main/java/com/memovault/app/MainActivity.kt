@@ -1207,9 +1207,11 @@ private fun MemoVaultApp(
                 else {
                     var createdTarget: DocumentFile? = null
                     val copied = runCatching {
-                        val target = destination.createFile("text/plain", src.name) ?: error("Không tạo được tệp đích")
+                        val targetFile = File(destinationPath, src.name)
+                        check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
+                        val target = DocumentFile.fromFile(targetFile)
                         createdTarget = target
-                        openStorageOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
+                        targetFile.outputStream().use { output -> src.inputStream().use { input -> input.copyTo(output) } }
                         true
                     }.getOrElse { createdTarget?.delete(); false }
                     if (copied) {
@@ -1254,11 +1256,11 @@ private fun MemoVaultApp(
                 else {
                     var target: DocumentFile? = null
                     val copied = runCatching {
-                        target = destination.createFile("text/plain", name) ?: error("Không tạo được tệp đích")
-                        openStorageInputStream(src.uri)?.use { input ->
-                            openStorageOutputStream(target!!.uri)?.use { output -> input.copyTo(output) }
-                                ?: error("Không ghi được tệp đích")
-                        } ?: error("Không đọc được tệp nguồn")
+                        val targetFile = File(destinationPath, name)
+                        check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
+                        target = DocumentFile.fromFile(targetFile)
+                        openStorageInputStream(src.uri)?.use { input -> targetFile.outputStream().use { output -> input.copyTo(output) } }
+                            ?: error("Không đọc được tệp nguồn")
                         true
                     }.getOrElse { target?.delete(); false }
                     if (copied) {
@@ -2645,15 +2647,13 @@ private fun MemoVaultApp(
                         runCatching {
                             if (saveAsTarget == "device") {
                                 check(canSaveToDevice && deviceFolder != null && deviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
-                                check(deviceFolder!!.findFile(fileName) == null) { "Tên tệp đã tồn tại trong thư mục đích" }
-                                val destination = deviceFolder!!.createFile("text/plain", fileName)
-                                    ?: error("Không thể tạo tệp tại vị trí đã chọn")
+                                val destinationFile = File(deviceFolder!!.uri.path ?: error("Không xác định được thư mục đích"), fileName)
+                                check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                check(destinationFile.createNewFile()) { "Không thể tạo tệp tại vị trí đã chọn" }
                                 try {
-                                    val output = openStorageOutputStream(destination.uri, "wt")
-                                        ?: error("Không thể ghi tệp tại vị trí đã chọn")
-                                    output.use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
+                                    destinationFile.outputStream().use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
                                 } catch (error: Throwable) {
-                                    destination.delete()
+                                    destinationFile.delete()
                                     throw error
                                 }
                             } else {

@@ -1914,7 +1914,7 @@ private fun MemoVaultApp(
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface)
+                                Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.padding(top = 7.dp))
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
@@ -2216,7 +2216,7 @@ private fun MemoVaultApp(
                                 Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent)
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.padding(top = 7.dp))
                         }
                     }
                 }

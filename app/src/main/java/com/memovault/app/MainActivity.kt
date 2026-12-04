@@ -1116,8 +1116,16 @@ private fun MemoVaultApp(
     fun removeThemePrefs(keys: List<String>) {
         if (keys.isEmpty()) return
         val editor = themePrefs.edit()
-        keys.forEach { editor.remove(it) }
+        keys.forEach {
+            editor.remove(it)
+            editor.remove("memo_icon:internal:$it")
+        }
         editor.apply()
+        val removedPins = keys.map { "internal:$it" }.toSet()
+        if (pinnedMemoKeys.any { it in removedPins }) {
+            pinnedMemoKeys = pinnedMemoKeys - removedPins
+            persistPinnedMemoKeys()
+        }
     }
 
     fun moveRecursivelySafe(source: File, target: File): Boolean {
@@ -2303,8 +2311,14 @@ private fun MemoVaultApp(
                 else {
                     val failed = mutableListOf<DocumentFile>()
                     selectedExternalFiles.toList().forEach { item ->
-                        if (item.delete()) themePrefs.edit().remove("external_theme:${item.uri}").apply()
-                        else failed.add(item)
+                        if (item.delete()) {
+                            val key = "external:${item.uri}"
+                            themePrefs.edit().remove("external_theme:${item.uri}").remove("memo_icon:external:${item.uri}").apply()
+                            if (key in pinnedMemoKeys) {
+                                pinnedMemoKeys = pinnedMemoKeys - key
+                                persistPinnedMemoKeys()
+                            }
+                        } else failed.add(item)
                     }
                     selectedExternalFiles.clear()
                     selectedExternalFiles.addAll(failed)

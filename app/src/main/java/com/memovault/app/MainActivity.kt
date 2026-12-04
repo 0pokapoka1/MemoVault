@@ -2064,7 +2064,7 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
-                                when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = true)) {
+                                when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = folder?.uri != externalRoot?.uri)) {
                                     BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                     BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
@@ -2080,7 +2080,7 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = true)) {
+                                    when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = folder?.uri != externalRoot?.uri)) {
                                         BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                         BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                         BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)

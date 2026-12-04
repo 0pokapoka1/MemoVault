@@ -828,13 +828,31 @@ private fun MemoVaultApp(
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             resetBrowserInteractionState()
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            externalRoot = DocumentFile.fromTreeUri(context, uri)
-            externalAccessPrefs.edit().putString("tree_uri", uri.toString()).apply()
-            externalFolder = externalRoot
-            externalAccessPrefs.edit().putString("last_folder_uri", uri.toString()).apply()
-            showExternal = true
-            refreshKey++
+            val selectedRoot = DocumentFile.fromTreeUri(context, uri)
+            if (selectedRoot == null) {
+                statusMessage = "Android không trả về thư mục SAF hợp lệ"
+            } else {
+                val persisted = runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }.isSuccess
+                externalRoot = selectedRoot
+                externalFolder = selectedRoot
+                if (persisted) {
+                    externalAccessPrefs.edit()
+                        .putString("tree_uri", uri.toString())
+                        .putString("last_folder_uri", uri.toString())
+                        .apply()
+                    statusMessage = null
+                } else {
+                    externalAccessPrefs.edit().remove("tree_uri").remove("last_folder_uri").apply()
+                    statusMessage = "Không thể lưu quyền SAF lâu dài; hãy chọn lại thư mục nếu Android thu hồi quyền sau khi đóng app"
+                }
+                showExternal = true
+                refreshKey++
+            }
         }
     }
 

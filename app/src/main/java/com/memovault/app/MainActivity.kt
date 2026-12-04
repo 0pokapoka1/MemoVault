@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
@@ -249,6 +252,9 @@ private data class EditorUiConfig(
 
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
+
+private data class AppSettingsSnapshot(val darkTheme: Boolean, val appTheme: String, val defaultMemoIcon: String, val defaultFolderIcon: String)
+private data class EditorSettingsSnapshot(val document: OpenDocument?, val lineNumbers: Boolean, val fontSize: Int, val fontFamily: String, val editorTheme: String?)
 internal fun normalizeAppTheme(savedTheme: String?): String {
     val value = savedTheme ?: "Ocean"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
@@ -311,6 +317,9 @@ internal val fileThemePresets = listOf(
 )
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }
+
+internal fun compareVietnameseNames(first: String, second: String): Int =
+    java.text.Collator.getInstance(java.util.Locale("vi", "VN")).compare(first, second)
 
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 
@@ -664,6 +673,8 @@ private fun MemoVaultApp(
     var showEditorSettings by remember { mutableStateOf(false) }
     var showMemoIconPicker by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
+    var appSettingsSnapshot by remember { mutableStateOf<AppSettingsSnapshot?>(null) }
+    var editorSettingsSnapshot by remember { mutableStateOf<EditorSettingsSnapshot?>(null) }
     var showDefaultIconPicker by remember { mutableStateOf(false) }
     var defaultIconPickerTarget by remember { mutableStateOf("memo") }
     var defaultMemoIcon by remember { mutableStateOf(themePrefs.getString("setting_default_memo_icon", "notebook_pen") ?: "notebook_pen") }
@@ -684,6 +695,8 @@ private fun MemoVaultApp(
     var showSaveAsDialog by remember { mutableStateOf(false) }
     var saveAsName by remember { mutableStateOf("") }
     var saveAsTarget by remember { mutableStateOf("internal") }
+    var saveAsFolder by remember { mutableStateOf<DocumentFile?>(null) }
+    var showSaveAsFolderPicker by remember { mutableStateOf(false) }
     var showEncodingMenu by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
@@ -787,7 +800,22 @@ private fun MemoVaultApp(
             }
         )
     }
-    var externalFolder by remember { mutableStateOf<DocumentFile?>(externalRoot) }
+    fun restoreLastExternalFolder(rootDoc: DocumentFile?): DocumentFile? {
+        if (rootDoc == null) return null
+        if (rootDoc.uri.scheme == "file") {
+            val rootPath = runCatching { File(rootDoc.uri.path ?: return rootDoc).canonicalFile }.getOrNull() ?: return rootDoc
+            val saved = externalAccessPrefs.getString("last_folder_path", null)?.let(::File)?.takeIf { it.exists() && it.isDirectory }
+            val restored = saved?.let { runCatching { it.canonicalFile }.getOrNull() }
+                ?.takeIf { it == rootPath || it.path.startsWith(rootPath.path.trimEnd(File.separatorChar) + File.separator) }
+            return restored?.let { DocumentFile.fromFile(it) } ?: rootDoc
+        }
+        val relative = externalAccessPrefs.getString("last_folder_relative", null).orEmpty()
+        if (relative.isBlank()) return rootDoc
+        return relative.split('/').filter { it.isNotBlank() }.fold(rootDoc as DocumentFile?) { parent, name ->
+            parent?.findFile(name)?.takeIf { it.isDirectory }
+        } ?: rootDoc
+    }
+    var externalFolder by remember { mutableStateOf(restoreLastExternalFolder(externalRoot)) }
     var externalIndex by remember { mutableStateOf<List<File>>(emptyList()) }
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
@@ -859,7 +887,7 @@ private fun MemoVaultApp(
         if (granted) {
             val rootDoc = DocumentFile.fromFile(Environment.getExternalStorageDirectory())
             externalRoot = rootDoc
-            externalFolder = rootDoc
+            externalFolder = restoreLastExternalFolder(rootDoc) ?: rootDoc
             showExternal = true
             statusMessage = null
             refreshKey++
@@ -882,7 +910,18 @@ private fun MemoVaultApp(
         if (externalFolder?.uri != folder?.uri) selectedExternalFiles.clear()
         externalFolder = folder
         if (folder != null && folder.uri.scheme == "file") {
-            externalAccessPrefs.edit().putString("last_folder_path", folder.uri.path).apply()
+            externalAccessPrefs.edit().putString("last_folder_path", folder.uri.path).remove("last_folder_relative").apply()
+        } else if (folder != null && externalRoot != null) {
+            val segments = mutableListOf<String>()
+            var cursor: DocumentFile? = folder
+            while (cursor != null && cursor.uri != externalRoot?.uri) {
+                val name = cursor.name ?: break
+                segments.add(name)
+                cursor = cursor.parentFile
+            }
+            if (cursor?.uri == externalRoot?.uri) {
+                externalAccessPrefs.edit().putString("last_folder_relative", segments.asReversed().joinToString("/")).apply()
+            }
         }
     }
 
@@ -895,8 +934,9 @@ private fun MemoVaultApp(
                     val children = runCatching { directory.listFiles()?.toList() }.getOrNull() ?: return
                     children.forEach { child ->
                         if (child.isDirectory) {
-                            if (!(directory.name.equals("Android", true) &&
-                                (child.name.equals("data", true) || child.name.equals("obb", true)))) {
+                            if (!child.name.equals(".recycle", true) &&
+                                !(directory.name.equals("Android", true) &&
+                                    (child.name.equals("data", true) || child.name.equals("obb", true)))) {
                                 visit(child)
                             }
                         } else if (child.isFile && child.extension.equals("txt", true)) {
@@ -1874,19 +1914,22 @@ private fun MemoVaultApp(
                     } else if (folder != null) {
                         fun containsMatchingTxt(dir: DocumentFile): Boolean = runCatching {
                             dir.listFiles().any { child ->
-                                if (child.isDirectory) containsMatchingTxt(child)
+                                if (child.isDirectory && !child.name.equals(".recycle", true)) containsMatchingTxt(child)
                                 else child.name?.endsWith(".txt", true) == true &&
                                     (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))
                             }
                         }.getOrDefault(false)
-                        folder.listFiles().forEach { child ->
+                        folder.listFiles().filterNot { it.isDirectory && it.name.equals(".recycle", true) }.forEach { child ->
                             if (child.isDirectory && containsMatchingTxt(child)) found.add(child)
                             else if (child.isFile && child.name?.endsWith(".txt", true) == true &&
                                 (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))) found.add(child)
                         }
                     }
                     val sorted = when (sortMode) {
-                        SortMode.NAME -> found.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
+                        SortMode.NAME -> found.sortedWith(Comparator { a, b ->
+                            val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
+                            if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty())
+                        })
                         SortMode.MODIFIED -> found.sortedByDescending { it.lastModified() }
                         SortMode.SIZE -> found.sortedByDescending { it.length() }
                     }
@@ -2036,9 +2079,12 @@ private fun MemoVaultApp(
                 }
             } else {
                 val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery, pinnedMemoKeys) {
-                    val base = currentFolder.listFiles()?.toList().orEmpty()
+                    val base = currentFolder.listFiles()?.filterNot { it.isDirectory && it.name.equals(".recycle", true) }?.toList().orEmpty()
                     val sorted = when (sortMode) {
-                        SortMode.NAME -> base.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
+                        SortMode.NAME -> base.sortedWith(Comparator { a, b ->
+                            val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
+                            if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name, b.name)
+                        })
                         SortMode.MODIFIED -> base.sortedByDescending { it.lastModified() }
                         SortMode.SIZE -> base.sortedByDescending { it.length() }
                     }
@@ -2069,7 +2115,7 @@ private fun MemoVaultApp(
                                 externalRoot = rootDoc
                                 resetBrowserInteractionState()
                                 showExternal = true
-                                setExternalFolder(rootDoc)
+                                setExternalFolder(restoreLastExternalFolder(rootDoc) ?: rootDoc)
                             } else {
                                 showAllFilesPermissionDialog = true
                             }

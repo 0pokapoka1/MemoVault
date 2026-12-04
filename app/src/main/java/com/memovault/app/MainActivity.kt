@@ -1393,7 +1393,9 @@ private fun MemoVaultApp(
                                     }
                                 }
                             }
-                            if (!showExternal) IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
+                            if (!showExternal || (externalFolder != null && externalFolder?.uri != externalRoot?.uri)) {
+                                IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
+                            }
                         }
                     )
                 }
@@ -1815,7 +1817,7 @@ private fun MemoVaultApp(
                             Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
                             Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
-                                else treePicker.launch(null)
+                                else Unit
                             }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
@@ -1826,6 +1828,11 @@ private fun MemoVaultApp(
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = filterExternalTxt, onCheckedChange = {
+                                filterExternalTxt = it
+                                externalAccessPrefs.edit().putBoolean("filter_txt_only", it).apply()
+                            })
+                            Text("TXT", modifier = Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                             Text(
                                 folder?.name ?: "Chưa chọn thư mục",
@@ -1849,36 +1856,39 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text(if (hasAllFilesAccess) "Tìm TXT trong bộ nhớ thiết bị" else "Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                val externalItems = remember(folder, externalIndex, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
+                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong Documents và Download", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
+                val externalItems = remember(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
                     val found = mutableListOf<DocumentFile>()
+                    fun containsMatchingTxt(directory: File): Boolean = runCatching {
+                        directory.listFiles().orEmpty().any { child ->
+                            if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) false
+                            else if (child.isDirectory) containsMatchingTxt(child)
+                            else child.isFile && child.extension.equals("txt", true) &&
+                                (externalQuery.isBlank() || child.name.contains(externalQuery, true))
+                        }
+                    }.getOrDefault(false)
                     if (folder != null && hasAllFilesAccess && folder.uri.scheme == "file") {
-                        val currentPath = File(folder.uri.path ?: "/").absoluteFile
-                        val prefix = currentPath.absolutePath.trimEnd(File.separatorChar) + File.separator
-                        val matching = externalIndex.filter { file ->
-                            file.absolutePath.startsWith(prefix) &&
-                                (externalQuery.isBlank() || file.name.contains(externalQuery, true))
-                        }
-                        matching.filter { it.parentFile == currentPath }.forEach { found.add(DocumentFile.fromFile(it)) }
-                        matching.forEach { file ->
-                            var ancestor = file.parentFile
-                            while (ancestor != null && ancestor.parentFile != currentPath) ancestor = ancestor.parentFile
-                            val childFolder = ancestor
-                            if (childFolder != null && childFolder != currentPath && childFolder.isDirectory &&
-                                found.none { it.uri == Uri.fromFile(childFolder) }) found.add(DocumentFile.fromFile(childFolder))
-                        }
-                    } else if (folder != null) {
-                        fun containsMatchingTxt(dir: DocumentFile): Boolean = runCatching {
-                            dir.listFiles().any { child ->
-                                if (child.isDirectory && !child.name.equals(".recycle", true)) containsMatchingTxt(child)
-                                else child.name?.endsWith(".txt", true) == true &&
-                                    (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))
+                        val currentPath = runCatching { File(folder.uri.path ?: "/").canonicalFile }.getOrNull()
+                        val storagePath = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull()
+                        if (currentPath != null && storagePath != null && currentPath == storagePath) {
+                            listOf(File(storagePath, "Documents"), File(storagePath, "Download")).forEach { rootDir ->
+                                if (rootDir.isDirectory && isAllowedDevicePath(rootDir) &&
+                                    (externalQuery.isBlank() || containsMatchingTxt(rootDir)) &&
+                                    (!filterExternalTxt || containsMatchingTxt(rootDir))) {
+                                    found.add(DocumentFile.fromFile(rootDir))
+                                }
                             }
-                        }.getOrDefault(false)
-                        folder.listFiles().filterNot { it.isDirectory && it.name.equals(".recycle", true) }.forEach { child ->
-                            if (child.isDirectory && containsMatchingTxt(child)) found.add(child)
-                            else if (child.isFile && child.name?.endsWith(".txt", true) == true &&
-                                (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))) found.add(child)
+                        } else if (currentPath != null && isAllowedDevicePath(currentPath)) {
+                            currentPath.listFiles().orEmpty().forEach { child ->
+                                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                                if (child.isDirectory) {
+                                    val hasMatchingTxt = containsMatchingTxt(child)
+                                    if ((!filterExternalTxt && externalQuery.isBlank()) || hasMatchingTxt) found.add(DocumentFile.fromFile(child))
+                                } else if (child.isFile && child.extension.equals("txt", true) &&
+                                    (externalQuery.isBlank() || child.name.contains(externalQuery, true))) {
+                                    found.add(DocumentFile.fromFile(child))
+                                }
+                            }
                         }
                     }
                     val sorted = when (sortMode) {
@@ -1891,7 +1901,6 @@ private fun MemoVaultApp(
                     }
                     (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
                 }
-
                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
                 val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
@@ -2071,11 +2080,11 @@ private fun MemoVaultApp(
                                 externalRoot = rootDoc
                                 resetBrowserInteractionState()
                                 showExternal = true
-                                setExternalFolder(restoreLastExternalFolder(rootDoc) ?: rootDoc)
+                                setExternalFolder(rootDoc)
                             } else if (externalRoot != null) {
                                 resetBrowserInteractionState()
                                 showExternal = true
-                                setExternalFolder(restoreLastExternalFolder(externalRoot) ?: externalRoot)
+                                setExternalFolder(externalRoot)
                             } else {
                                 showAllFilesPermissionDialog = true
                             }
@@ -2247,20 +2256,14 @@ private fun MemoVaultApp(
                 showAllFilesPermissionDialog = false
             },
             title = { Text("Cho phép truy cập tất cả tệp?") },
-            text = { Text("MemoVault cần quyền truy cập tất cả tệp để duyệt và tìm TXT trong bộ nhớ dùng chung, bao gồm Download và Pictures. Android sẽ mở trang quyền đặc biệt để bạn xác nhận. Nếu không cấp quyền, bạn vẫn có thể chọn một thư mục riêng bằng SAF.") },
+            text = { Text("Để thao tác trực tiếp trong Documents và Download, MemoVault cần quyền truy cập bộ nhớ thiết bị do Android quản lý. Trong trình duyệt MemoVault, chỉ hai thư mục này được hiển thị và cho phép thao tác bên trong.") },
             containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
             tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = { requestAllFilesAccess() }) { Text("Mở cài đặt quyền") }
             },
             dismissButton = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        showAllFilesPermissionDialog = false
-                        treePicker.launch(null)
-                    }) { Text("Chọn thư mục") }
-                    TextButton(onClick = { showAllFilesPermissionDialog = false }) { Text("Để sau") }
-                }
+                TextButton(onClick = { showAllFilesPermissionDialog = false }) { Text("Để sau") }
             }
         )
     }

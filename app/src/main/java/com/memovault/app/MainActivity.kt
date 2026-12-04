@@ -1900,7 +1900,7 @@ private fun MemoVaultApp(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 7.dp)) {
                                 Text("Notes", style = MaterialTheme.typography.titleSmall, color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
                                 Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -1918,26 +1918,45 @@ private fun MemoVaultApp(
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                        val deviceRelativePath = folder?.uri?.path?.let(::File)
+                            ?.relativeToOrNull(Environment.getExternalStorageDirectory())?.path
+                        val devicePathLabel = if (deviceRelativePath.isNullOrBlank() || deviceRelativePath == ".") {
+                            "Thiết bị"
+                        } else {
+                            "Thiết bị / " + deviceRelativePath.split(File.separatorChar).filter { it.isNotBlank() }.joinToString(" / ")
+                        }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = filterExternalTxt, onCheckedChange = {
-                                filterExternalTxt = it
-                                externalAccessPrefs.edit().putBoolean("filter_txt_only", it).apply()
-                            })
-                            Text("TXT", modifier = Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
-                            Text(
-                                folder?.name ?: "Chưa chọn thư mục",
-                                modifier = Modifier.weight(1f).padding(start = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             IconButton(
                                 enabled = folder != null && folder.uri != externalRoot?.uri,
                                 onClick = { setExternalFolder(folder?.parentFile ?: externalRoot); externalQuery = "" },
                                 modifier = Modifier.size(30.dp)
                             ) { Icon(Icons.Default.ArrowBack, "Thư mục trước", modifier = Modifier.size(18.dp)) }
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
+                            Text(
+                                devicePathLabel,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp, end = 6.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.StartEllipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                    filterExternalTxt = !filterExternalTxt
+                                    externalAccessPrefs.edit().putBoolean("filter_txt_only", filterExternalTxt).apply()
+                                }.padding(horizontal = 7.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.StickyNote2, contentDescription = "Lọc TXT", tint = appThemeAccentOnSurface, modifier = Modifier.size(16.dp))
+                                Text("Chỉ TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = if (filterExternalTxt) "Đang bật lọc TXT" else "Đang tắt lọc TXT",
+                                    tint = if (filterExternalTxt) appThemeAccent else MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -2165,17 +2184,17 @@ private fun MemoVaultApp(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 7.dp)) {
+                            val relativePath = currentFolder.relativeTo(root).path
+                            val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Notes", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                val relativePath = currentFolder.relativeTo(root).path
-                                if (relativePath != ".") Text(" / " + relativePath, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Notes /", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 if (currentFolder != root) IconButton(onClick = { resetBrowserInteractionState(); currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
                                     Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
                                 }
                             }
-                            Text(currentFolder.name.ifBlank { "MemoVault" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(notesPath, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black, maxLines = 1, overflow = TextOverflow.StartEllipsis)
                         }
                         Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
@@ -3428,7 +3447,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
     val isMemo = file.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
-        modifier = Modifier.fillMaxWidth().height(tileHeight),
+        modifier = Modifier.fillMaxWidth().requiredHeight(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, if (isMemo) colors.first else folderTint) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
@@ -3512,7 +3531,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
     val isMemo = item.isFile
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
-        modifier = Modifier.fillMaxWidth().height(tileHeight),
+        modifier = Modifier.fillMaxWidth().requiredHeight(tileHeight),
         shape = RoundedCornerShape(13.dp),
         border = if (selected) BorderStroke(2.dp, folderTint) else null,
         colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)

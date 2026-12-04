@@ -153,3 +153,21 @@ Release gate:
 - Verify app launch never displays the all-files permission dialog. Tapping **Bộ nhớ thiết bị** displays the explanation; choosing “Để sau” leaves the user in the app, choosing “Chọn thư mục” opens SAF, and granting broad access opens the shared-storage root, including Download and Pictures when present. Verify revoking access returns safely to the permission prompt/SAF path without crashing.
 - Verify recursive indexing handles inaccessible folders and large directory trees without blocking the UI; verify search, folder navigation, open/edit/save, rename, copy/move, delete, and metadata migration in all-files mode.
 - Device — pending: verify permission grant/revoke, app restart, Download/Pictures visibility, deep TXT search, large folders, Android/data and Android/obb restrictions, SAF fallback, cross-storage operations, and Export.
+
+
+## K. New user-requested improvements — regression suite
+
+These cases are added for the current maintenance batch. They are **not marked passed** until CI and the Android device checks are complete.
+
+| ID | Check | Expected result | Status |
+|---|---|---|---|
+| MV-001 | Tap **Tạo memo**. | The name field is focused immediately, the caret is visible, and typing can begin without an extra tap. | Source change included — device pending |
+| MV-002 | Sort internal and device TXT/folder names containing `a`, `ă`, `â`, `b`, `z`, and tone marks. | Vietnamese collation is used; `ă` and `â` appear after the `a` group and before `b`, never after `z`. | Automated comparator test + device pending |
+| MV-003 | In app settings and memo/editor settings, change several options, then press **Đóng**; repeat and press **Hoàn tất**. | **Đóng** restores all values from before opening the dialog, including persisted values. **Hoàn tất** keeps the changes. | Source change included — device pending |
+| MV-004 | Navigate into a nested device-storage folder, leave the browser, close/reopen MemoVault, and enter device storage again. Repeat with SAF access. | The last accessible folder is restored. If it no longer exists or its permission is unavailable, the browser safely falls back to the accessible root. | Source change included — device pending |
+| MV-005 | Browse folders containing `.recycle` at root and nested levels, with all-files and SAF access. | `.recycle` folders and their contents are omitted from browsing/search. No folder or file is deleted. | Source change included — device pending |
+| MV-006 | Open a memo and inspect the editor toolbar. | Left-to-right: memo icon, Save, saved-status text immediately after Save, then the remaining icons aligned right in their previous relative order. | Source change included — device pending |
+| MV-007 | Open **Lưu thành/Export**, choose device storage, navigate to `Documents` or `Download` and a nested folder, then save. | Folder selection stays inside MemoVault's own UI, saves to the exact selected folder, uses a neutral non-Lavender selection background, and does not change the existing Notes export destination. | Source change included — device pending |
+| MV-008 | Copy/cut one or more TXT files, navigate to another folder, and paste. Also test Hủy before pasting. | Paste appears immediately left of the vertical overflow icon. A successful paste clears completed clipboard entries and removes Hủy when none remain. Hủy clears the pending operation without navigating back to the source. | Source change included — device pending |
+| MV-009 | Open the file action menu and inspect **Đổi tên**. | The icon is a clear I-beam with horizontal flared caps at top and bottom, visually distinct from Edit. Its action and position remain unchanged. | Source change included — device pending |
+

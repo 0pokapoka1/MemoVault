@@ -2577,7 +2577,7 @@ private fun MemoVaultApp(
                                     chosen && darkTheme -> Color(0xFF3A4147)
                                     chosen -> Color(0xFFDCE3E7)
                                     darkTheme -> Color(0xFF252B30)
-                                    else -> Color(0xFFF1F3F5)
+                                    else -> Color(0xFFECEFF1)
                                 }
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(optionBackground)
                                     .clickable {

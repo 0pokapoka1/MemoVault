@@ -1774,7 +1774,7 @@ private fun MemoVaultApp(
                             Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
                             Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
-                                else if (externalRoot == null) treePicker.launch(null) else setExternalFolder(externalRoot)
+                                else treePicker.launch(null)
                             }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
@@ -1999,7 +1999,7 @@ private fun MemoVaultApp(
                         }
                         Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
-                            if (externalRoot == null) {
+                            if (externalRoot == null || externalRoot?.canRead() != true) {
                                 treePicker.launch(null)
                             } else {
                                 resetBrowserInteractionState()

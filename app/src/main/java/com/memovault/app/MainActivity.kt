@@ -2077,12 +2077,12 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = false)) {
+                                    when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = true)) {
                                         BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                         BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                         BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
                                     }
-                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                }, onLongClick = { if (folder?.uri != externalRoot?.uri) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null
@@ -2561,7 +2561,7 @@ private fun MemoVaultApp(
                                 if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)
                                 if (oldIcon != null) editor.putString("memo_icon:external:${renamed.uri}", oldIcon)
                                 editor.apply()
-                                statusMessage = if (source.isDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
+                                statusMessage = if (wasDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
                             } else {
                                 statusMessage = "Đã đổi tên nhưng chưa thể cập nhật metadata của mục"
                             }

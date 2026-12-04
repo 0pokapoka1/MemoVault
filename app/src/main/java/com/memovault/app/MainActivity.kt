@@ -1216,8 +1216,8 @@ private fun MemoVaultApp(
                                 persistPinnedMemoKeys()
                             }
                         }
+                        completed.add(src)
                         if (clipboardIsCut) {
-                            completed.add(src)
                             if (src.delete()) {
                                 themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}").apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "internal:${src.absolutePath}"
@@ -1258,8 +1258,8 @@ private fun MemoVaultApp(
                             pinnedMemoKeys = pinnedMemoKeys + "external:$newUri"
                             persistPinnedMemoKeys()
                         }
+                        completedExternal.add(src)
                         if (clipboardIsCut) {
-                            completedExternal.add(src)
                             if (src.delete()) {
                                 themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
@@ -1295,8 +1295,8 @@ private fun MemoVaultApp(
                             pinnedMemoKeys = pinnedMemoKeys + "internal:${dst.absolutePath}"
                             persistPinnedMemoKeys()
                         }
+                        completedExternal.add(src)
                         if (clipboardIsCut) {
-                            completedExternal.add(src)
                             if (src.delete()) {
                                 themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
@@ -1328,7 +1328,7 @@ private fun MemoVaultApp(
                     } else copyThemePrefsRecursively(src, dst)
                 }
             }
-            if (clipboardIsCut) clipboardFiles.removeAll(completed.toSet())
+            clipboardFiles.removeAll(completed.toSet())
         }
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) clipboardIsCut = false
         statusMessage = when {

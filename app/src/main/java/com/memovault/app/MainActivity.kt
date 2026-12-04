@@ -584,8 +584,12 @@ private fun PhotoThemeImage(
     panY: Float,
     blurRadius: Float,
     modifier: Modifier = Modifier,
-    onPanChange: ((Float, Float) -> Unit)? = null
+    onPanChange: ((Float, Float) -> Unit)? = null,
+    fixedViewport: androidx.compose.ui.unit.DpSize? = null
 ) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val fixedWidthPx = fixedViewport?.let { with(density) { it.width.toPx() } }
+    val fixedHeightPx = fixedViewport?.let { with(density) { it.height.toPx() } }
     val safeZoom = zoom.coerceIn(1f, 2.5f)
     val safeX = panX.coerceIn(-1f, 1f)
     val safeY = panY.coerceIn(-1f, 1f)
@@ -593,8 +597,8 @@ private fun PhotoThemeImage(
         Modifier.pointerInput(bitmap, safeZoom, safeX, safeY) {
             detectDragGestures { change, dragAmount ->
                 change.consume()
-                val width = size.width.toFloat().coerceAtLeast(1f)
-                val height = size.height.toFloat().coerceAtLeast(1f)
+                val width = (fixedWidthPx ?: size.width.toFloat()).coerceAtLeast(1f)
+                val height = (fixedHeightPx ?: size.height.toFloat()).coerceAtLeast(1f)
                 val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
                 val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
                 val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
@@ -606,8 +610,10 @@ private fun PhotoThemeImage(
     } else Modifier
     val blurModifier = if (android.os.Build.VERSION.SDK_INT >= 31 && blurRadius > 0f) Modifier.blur(blurRadius.dp) else Modifier
     Canvas(modifier = modifier.then(blurModifier).then(dragModifier)) {
-        val width = size.width.coerceAtLeast(1f)
-        val height = size.height.coerceAtLeast(1f)
+        // When the IME resizes the editor, draw against the original viewport
+        // dimensions and let the smaller Canvas clip the lower part naturally.
+        val width = (fixedWidthPx ?: size.width).coerceAtLeast(1f)
+        val height = (fixedHeightPx ?: size.height).coerceAtLeast(1f)
         val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
         val renderedWidth = bitmap.width * baseScale * safeZoom
         val renderedHeight = bitmap.height * baseScale * safeZoom
@@ -1536,10 +1542,15 @@ private fun MemoVaultApp(
                         // Capture this document's original photo viewport before the IME resizes
                         // the window. Keep that exact height while the keyboard is visible; the
                         // window clips the lower part naturally instead of scaling the image.
-                        val photoViewportHeight = remember(doc, photoPath) { maxHeight }
+                        val photoViewportSize = remember(doc, photoPath) {
+                            androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                        }
                         if (photoBitmap != null) {
-                            Box(Modifier.fillMaxWidth().requiredHeight(photoViewportHeight)) {
-                                PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
+                            Box(Modifier.fillMaxSize()) {
+                                PhotoThemeImage(
+                                    photoBitmap, photoScale, photoPanX, photoPanY, photoBlur,
+                                    Modifier.fillMaxSize(), fixedViewport = photoViewportSize
+                                )
                                 if (photoBrightness < 0f) {
                                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
                                 } else if (photoBrightness > 0f) {

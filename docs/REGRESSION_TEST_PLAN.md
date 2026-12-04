@@ -148,8 +148,8 @@ Release gate:
 
 ## J. Optional all-files access with SAF fallback
 
-- `MANAGE_EXTERNAL_STORAGE` is declared for Android 11+ and is requested only after an explicit user action through Android's special app-access settings screen. The permission can also be requested later from the external browser.
+- `MANAGE_EXTERNAL_STORAGE` is declared for Android 11+ but is never requested or prompted on app launch. The explanatory dialog appears only after the user taps **Bộ nhớ thiết bị**; the user can grant broad access, choose a SAF folder instead, or defer. The permission can also be requested later from the external browser.
 - When granted, the browser uses the shared-storage root and recursively indexes TXT files on an IO dispatcher. The index excludes Android/data and Android/obb, which remain restricted by Android. When not granted, the app uses only the persisted SAF tree or asks the user to choose one.
-- Verify the permission prompt explains why broad access is needed; choosing “later” keeps private notes and SAF browsing usable. Verify granting the permission opens the shared-storage root, including Download and Pictures when present, and that revoking it returns to SAF mode without crashing.
+- Verify app launch never displays the all-files permission dialog. Tapping **Bộ nhớ thiết bị** displays the explanation; choosing “Để sau” leaves the user in the app, choosing “Chọn thư mục” opens SAF, and granting broad access opens the shared-storage root, including Download and Pictures when present. Verify revoking access returns safely to the permission prompt/SAF path without crashing.
 - Verify recursive indexing handles inaccessible folders and large directory trees without blocking the UI; verify search, folder navigation, open/edit/save, rename, copy/move, delete, and metadata migration in all-files mode.
 - Device — pending: verify permission grant/revoke, app restart, Download/Pictures visibility, deep TXT search, large folders, Android/data and Android/obb restrictions, SAF fallback, cross-storage operations, and Export.

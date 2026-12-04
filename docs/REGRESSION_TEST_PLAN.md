@@ -73,7 +73,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ID | Check | Status |
 |---|---|---|
 | ST-01 | Internal app-managed folders and memos can be browsed, opened, created, renamed, moved, and deleted as permitted. | Device — pending |
-| ST-02 | External storage is entered only through the SAF folder picker; the chosen tree and current subfolder persist after app restart without requesting broad storage permission. | SAF-only source change included — device pending |
+| ST-02 | External storage is entered only through the SAF folder picker; the chosen tree's persisted SAF grant survives app restart and the browser safely reopens at the selected tree root without requesting broad storage permission. | SAF-only source change included — device pending |
 | ST-03 | External browser lists TXT files and folders only within the SAF-granted tree; folders are navigation-only, not bulk-selectable. No device-wide scan or direct filesystem-path fallback exists. | SAF-only source change included — device pending |
 | ST-04 | External TXT opens, edits, saves, and reopens without losing content or writing to the wrong destination. | Device — pending |
 | ST-05 | Read-only/permission-denied cases are handled; failed writes never report success. | Device — pending |
@@ -151,5 +151,5 @@ Release gate:
 - Remove `MANAGE_EXTERNAL_STORAGE`, the all-files permission prompt/settings intent, `Environment.isExternalStorageManager()`, direct external-root `File` browsing, and the MediaStore `DATA`-path scan.
 - External device browsing, reading, writing, rename, copy/move, delete, and Export must use only SAF-granted `DocumentFile`/`ContentResolver` URIs. Private app-managed storage continues using app-private files.
 - Existing installations that previously used all-files access must explicitly choose a SAF folder once; no external filesystem path or legacy `file://` location is silently reused.
-- Verify persisted SAF read/write grants survive process death and device restart; verify revoked grants fail safely and allow the user to select a folder again.
+- Verify persisted SAF read/write grants survive process death and device restart; after restart the browser opens at the selected tree root; verify revoked grants fail safely and allow the user to select a folder again.
 - Device — pending: verify tree selection, subfolder navigation, app restart, TXT read/write, cross-storage operations, Export, provider read-only behavior, and no broad storage permission prompt in Android settings.

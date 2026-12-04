@@ -1904,7 +1904,7 @@ private fun MemoVaultApp(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.Top) {
+                        Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 2.dp)) {
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Notes", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
@@ -2191,7 +2191,7 @@ private fun MemoVaultApp(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 2.dp)) {
                             val relativePath = currentFolder.relativeTo(root).path
                             val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")

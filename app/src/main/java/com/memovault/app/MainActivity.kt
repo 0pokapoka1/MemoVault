@@ -2524,10 +2524,10 @@ private fun MemoVaultApp(
         )
     }
     if (showSaveAsDialog && pendingSaveAs != null) {
-        val deviceFolder = externalFolder
+        val deviceFolder = saveAsFolder ?: externalFolder ?: externalRoot
         val canSaveToDevice = deviceFolder?.canWrite() == true
         AlertDialog(
-            onDismissRequest = { showSaveAsDialog = false; pendingSaveAs = null },
+            onDismissRequest = { showSaveAsDialog = false; pendingSaveAs = null; showSaveAsFolderPicker = false },
             title = { Text("Export") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2543,13 +2543,25 @@ private fun MemoVaultApp(
                         SegmentedButton(
                             selected = saveAsTarget == "internal",
                             onClick = { saveAsTarget = "internal" },
-                            shape = SegmentedButtonDefaults.itemShape(0, if (canSaveToDevice) 2 else 1)
+                            shape = SegmentedButtonDefaults.itemShape(0, if (canSaveToDevice) 2 else 1),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = appThemeAccent.copy(alpha = 0.16f),
+                                activeContentColor = MaterialTheme.colorScheme.onSurface,
+                                inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         ) { Text("MemoVault") }
                         if (canSaveToDevice) {
                             SegmentedButton(
                                 selected = saveAsTarget == "device",
-                                onClick = { saveAsTarget = "device" },
-                                shape = SegmentedButtonDefaults.itemShape(1, 2)
+                                onClick = { saveAsTarget = "device"; if (saveAsFolder == null) saveAsFolder = externalFolder ?: externalRoot },
+                                shape = SegmentedButtonDefaults.itemShape(1, 2),
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = appThemeAccent.copy(alpha = 0.16f),
+                                    activeContentColor = MaterialTheme.colorScheme.onSurface,
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             ) { Text("Thiết bị") }
                         }
                     }
@@ -2559,6 +2571,9 @@ private fun MemoVaultApp(
                         "MemoVault / Notes / ${currentFolder.relativeToOrNull(root)?.path ?: ""}"
                     }
                     Text(destinationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (saveAsTarget == "device" && canSaveToDevice) {
+                        TextButton(onClick = { showSaveAsFolderPicker = true }) { Text("Chọn thư mục lưu…") }
+                    }
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -2603,8 +2618,52 @@ private fun MemoVaultApp(
                 }) { Text("Export") }
             },
             dismissButton = {
-                TextButton(onClick = { showSaveAsDialog = false; pendingSaveAs = null }) { Text("Hủy") }
+                TextButton(onClick = { showSaveAsDialog = false; pendingSaveAs = null; showSaveAsFolderPicker = false }) { Text("Hủy") }
             }
+        )
+    }
+
+    if (showSaveAsFolderPicker) {
+        val pickerRoot = externalRoot
+        val pickerFolder = saveAsFolder ?: pickerRoot
+        val childFolders = pickerFolder?.listFiles()
+            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) }
+            ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty()) })
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = { showSaveAsFolderPicker = false },
+            title = { Text("Chọn thư mục lưu") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(
+                        if (pickerFolder?.uri?.scheme == "file") pickerFolder.uri.path.orEmpty()
+                        else pickerFolder?.name ?: "Bộ nhớ thiết bị",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (pickerFolder != null && pickerRoot != null && pickerFolder.uri != pickerRoot.uri) {
+                        TextButton(onClick = { saveAsFolder = pickerFolder.parentFile ?: pickerRoot }) { Text("↑ Thư mục cha") }
+                    }
+                    if (childFolders.isEmpty()) Text("Không có thư mục con.", style = MaterialTheme.typography.bodySmall)
+                    childFolders.forEach { child ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { saveAsFolder = child }
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.FolderOpen, null, tint = appThemeAccent)
+                            Text(child.name ?: "Thư mục", Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = { saveAsTarget = "device"; showSaveAsFolderPicker = false }) { Text("Chọn thư mục này") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveAsFolderPicker = false }) { Text("Hủy") } }
         )
     }
 

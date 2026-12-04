@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
@@ -55,9 +54,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1536,13 +1532,12 @@ private fun MemoVaultApp(
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        // With adjustResize, the available content height shrinks by the IME.
-                        // Extend only the photo layer by that inset so the image keeps its
-                        // original viewport; editor, caret, and toolbar retain their normal behavior.
-                        val density = LocalDensity.current
-                        val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+                        // Capture this document's original photo viewport before the IME resizes
+                        // the window. Keep that exact height while the keyboard is visible; the
+                        // window clips the lower part naturally instead of scaling the image.
+                        val photoViewportHeight = remember(doc, photoPath) { maxHeight }
                         if (photoBitmap != null) {
-                            Box(Modifier.fillMaxWidth().requiredHeight(maxHeight + imeBottom)) {
+                            Box(Modifier.fillMaxWidth().height(photoViewportHeight)) {
                                 PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
                                 if (photoBrightness < 0f) {
                                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
@@ -2587,7 +2582,9 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = { showDefaultIconPicker = false }) { Text("Đóng") } }
+            }, confirmButton = { TextButton(onClick = { showDefaultIconPicker = false }) { Text("Đóng") } },
+            containerColor = if (darkTheme) Color(0xFF20262B) else Color(0xFFF5F6F7),
+            tonalElevation = 0.dp
         )
     }
 
@@ -3116,7 +3113,9 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         MemoVaultFileIcon(
                             isFolder = !isMemo,
                             tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp)
+                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
+
+                            iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
                         )
                     }
                     Spacer(Modifier.width(7.dp))
@@ -3144,7 +3143,9 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     MemoVaultFileIcon(
                         isFolder = !isMemo,
                         tint = if (isMemo) colors.first else folderTint,
-                        modifier = Modifier.size(if (isMemo) 28.dp else 34.dp)
+                        modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
+
+                        iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
                     )
                 }
                 Spacer(Modifier.height(3.dp))

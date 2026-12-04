@@ -1501,6 +1501,23 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         activeDoc.editorRevision.value
+                        IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(38.dp)) {
+                            Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho memo", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        }
+                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
+                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
+                            scope.launch {
+                                runCatching { saveDocument(activeDoc, currentText) }
+                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
+                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                            }
+                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
+                        Text(
+                            if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.weight(1f))
                         IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
                             activeDoc.editor?.undo()
                             activeDoc.editor?.text?.toString()?.let {
@@ -1544,23 +1561,6 @@ private fun MemoVaultApp(
                         }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
-                        IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho memo", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
-                        )
-                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
-                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
-                            scope.launch {
-                                runCatching { saveDocument(activeDoc, currentText) }
-                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
-                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
-                            }
-                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
@@ -3150,14 +3150,16 @@ private fun FileBrowserToolbar(
                     IconButton(modifier = Modifier.size(30.dp), enabled = selectAllEnabled, onClick = onSelectAll) { Icon(Icons.Default.CheckCircle, selectAllDescription, tint = accent) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCopy) { Icon(Icons.Default.ContentCopy, "Sao chép") }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCut) { Icon(Icons.Default.ContentCut, "Cắt") }
-                    IconButton(modifier = Modifier.size(30.dp), enabled = canPaste, onClick = onPaste) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (canPaste) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = canShowInfo, onClick = onInfo) { Icon(Icons.Rounded.StickyNote2, "Thông tin", tint = if (canShowInfo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                    IconButton(modifier = Modifier.size(30.dp), enabled = canRename, onClick = onRename) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (canRename) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = canRename, onClick = onRename) { RenameIBeamIcon(if (canRename) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onDelete) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
                     if (hasClipboard) IconButton(modifier = Modifier.size(30.dp), onClick = onCancelClipboard) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
                 }
             } else {
                 Spacer(Modifier.weight(1f))
+            }
+            if (canPaste) IconButton(modifier = Modifier.size(30.dp), onClick = onPaste) {
+                Icon(Icons.Default.ContentPaste, "Dán", tint = accent)
             }
             IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }
             Box {
@@ -3170,6 +3172,20 @@ private fun FileBrowserToolbar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RenameIBeamIcon(tint: Color) {
+    Canvas(Modifier.size(20.dp)) {
+        val stroke = 2.dp.toPx()
+        val centerX = size.width / 2f
+        val top = 2.dp.toPx()
+        val bottom = size.height - top
+        val cap = 6.dp.toPx()
+        drawLine(tint, androidx.compose.ui.geometry.Offset(centerX, top), androidx.compose.ui.geometry.Offset(centerX, bottom), strokeWidth = stroke)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(centerX - cap / 2f, top), androidx.compose.ui.geometry.Offset(centerX + cap / 2f, top), strokeWidth = stroke)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(centerX - cap / 2f, bottom), androidx.compose.ui.geometry.Offset(centerX + cap / 2f, bottom), strokeWidth = stroke)
     }
 }
 

@@ -1917,7 +1917,7 @@ private fun MemoVaultApp(
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.width(10.dp))
+                                        Spacer(Modifier.width(5.dp))
                                         Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                                     }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2184,13 +2184,13 @@ private fun MemoVaultApp(
                     (if (sortDescending) sorted.reversed() else sorted).filter { internalQuery.isBlank() || it.name.contains(internalQuery, true) }.sortedByDescending { it.isFile && isMemoPinned("internal:${it.absolutePath}") }
                 }
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 2.dp).offset(y = 5.dp)) {
+                    Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 2.dp)) {
                             val relativePath = currentFolder.relativeTo(root).path
                             val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
                             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2218,11 +2218,11 @@ private fun MemoVaultApp(
                             } else {
                                 showAllFilesPermissionDialog = true
                             }
-                            }.padding(horizontal = 9.dp, vertical = 2.dp).offset(y = 5.dp), verticalAlignment = Alignment.Top) {
+                            }.padding(horizontal = 9.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(5.dp))
                                     Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(18.dp))
                                 }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

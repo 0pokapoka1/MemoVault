@@ -1937,7 +1937,7 @@ private fun MemoVaultApp(
                                 modifier = Modifier.weight(1f).padding(start = 8.dp, end = 6.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
-                                overflow = TextOverflow.StartEllipsis,
+                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(
@@ -2194,7 +2194,7 @@ private fun MemoVaultApp(
                                     Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
                                 }
                             }
-                            Text(notesPath, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                            Text(notesPath, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {

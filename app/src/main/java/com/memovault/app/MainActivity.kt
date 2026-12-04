@@ -46,6 +46,7 @@ import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -2926,15 +2927,20 @@ private fun FileBrowserToolbar(
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
             if (showActionMenu && canTogglePin) {
                 Row(
-                    modifier = Modifier.height(40.dp).clickable(onClick = onTogglePin).padding(horizontal = 4.dp),
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(2.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                        .clickable(onClick = onTogglePin)
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        if (isPinned) Icons.Default.Star else Icons.Default.StarBorder,
+                        Icons.Default.Star,
                         if (isPinned) "Bỏ ghim" else "Ghim",
                         tint = accent,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                     Text("Ghim", style = MaterialTheme.typography.labelMedium, color = accent)
                 }

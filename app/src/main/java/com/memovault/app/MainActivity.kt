@@ -46,7 +46,6 @@ import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -2929,10 +2928,8 @@ private fun FileBrowserToolbar(
                 Row(
                     modifier = Modifier
                         .height(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(2.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                         .clickable(onClick = onTogglePin)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -2944,6 +2941,10 @@ private fun FileBrowserToolbar(
                     )
                     Text("Ghim", style = MaterialTheme.typography.labelMedium, color = accent)
                 }
+                Box(
+                    Modifier.width(1.dp).height(22.dp)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                )
                 Spacer(Modifier.width(12.dp))
             }
             if (showActionMenu) {
@@ -3078,6 +3079,10 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (selected) {
+                        Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
+                            modifier = Modifier.padding(start = 6.dp).size(18.dp))
+                    }
                 }
             } else {
             Column(
@@ -3112,10 +3117,6 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
             }
             }
             if (pinned && isMemo) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
-            if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
-                    modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
-            }
         }
     }
 }
@@ -3162,6 +3163,10 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (selected) {
+                        Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
+                            modifier = Modifier.padding(start = 6.dp).size(18.dp))
+                    }
                 }
             } else {
             Column(
@@ -3197,10 +3202,6 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
             }
             }
             if (pinned && isMemo) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
-            if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (isMemo) colors.first else folderTint,
-                    modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
-            }
         }
     }
 }

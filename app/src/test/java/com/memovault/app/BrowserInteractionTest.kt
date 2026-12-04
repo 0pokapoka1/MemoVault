@@ -119,10 +119,10 @@ class AppThemeNormalizationTest {
     }
 
     @Test
-    fun validCustomAppThemeIsPreservedAndUnknownValuesUseOceanFallback() {
+    fun validCustomAppThemeIsPreservedAndUnknownValuesUseLavenderFallback() {
         assertEquals("Custom:#A1B2C3", normalizeAppTheme("Custom:#A1B2C3"))
-        assertEquals("Ocean", normalizeAppTheme("Custom:not-a-color"))
-        assertEquals("Ocean", normalizeAppTheme("UnknownLegacyTheme"))
+        assertEquals("Lavender", normalizeAppTheme("Custom:not-a-color"))
+        assertEquals("Lavender", normalizeAppTheme("UnknownLegacyTheme"))
     }
 }
 

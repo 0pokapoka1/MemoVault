@@ -73,8 +73,8 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ID | Check | Status |
 |---|---|---|
 | ST-01 | Internal app-managed folders and memos can be browsed, opened, created, renamed, moved, and deleted as permitted. | Device — pending |
-| ST-02 | External storage is entered only through the intended Android permission/SAF flow; granted folder access persists. | Device — pending |
-| ST-03 | External browser lists TXT files and folders only; folders are navigation-only, not bulk-selectable. | Device — pending |
+| ST-02 | External storage is entered only through the SAF folder picker; the chosen tree and current subfolder persist after app restart without requesting broad storage permission. | SAF-only source change included — device pending |
+| ST-03 | External browser lists TXT files and folders only within the SAF-granted tree; folders are navigation-only, not bulk-selectable. No device-wide scan or direct filesystem-path fallback exists. | SAF-only source change included — device pending |
 | ST-04 | External TXT opens, edits, saves, and reopens without losing content or writing to the wrong destination. | Device — pending |
 | ST-05 | Read-only/permission-denied cases are handled; failed writes never report success. | Device — pending |
 | ST-06 | Rename, copy, and move between internal storage and SAF preserve memo theme, custom icon, and pinned state where applicable. | Source fix included — device pending |
@@ -104,7 +104,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | EN-03 | UTF-16 LE and UTF-16 BE are decoded correctly. | Automated — pass; device save/reopen — pending |
 | EN-04 | LF and CRLF line endings are identified and preserved on save. | Device — pending |
 | EN-05 | Open a TXT from Android file manager via View/Edit/Share intent; correct document opens. | Device — pending |
-| EN-06 | Export creates a TXT copy in the selected writable SAF destination and refreshes the correct browser list without leaving MemoVault. | Device — pending |
+| EN-06 | Export creates a TXT copy in the selected writable SAF destination and refreshes the correct browser list without leaving MemoVault or requesting broad storage permission. | Device — pending |
 | EN-07 | If an internal TXT cannot be read, opening reports the read error and never presents an empty buffer that could later overwrite the original. | Source fix included — device pending |
 
 ## G. Automated coverage and release gate
@@ -144,3 +144,12 @@ Release gate:
 - In General Settings, the folder default icon selector is displayed before the TXT/Memo default icon selector.
 - The approved option sets remain unchanged: seven TXT/Memo icons (image 1: 1, 2, 4, 5, 6, 7, 8) and four folder icons (image 2: 1, 2, 5, 6).
 - The initial TXT/Memo choice is NotebookPen, which is option index 2 (third item) in the seven-item list; the folder default is Folder.
+
+
+## J. SAF-only storage migration
+
+- Remove `MANAGE_EXTERNAL_STORAGE`, the all-files permission prompt/settings intent, `Environment.isExternalStorageManager()`, direct external-root `File` browsing, and the MediaStore `DATA`-path scan.
+- External device browsing, reading, writing, rename, copy/move, delete, and Export must use only SAF-granted `DocumentFile`/`ContentResolver` URIs. Private app-managed storage continues using app-private files.
+- Existing installations that previously used all-files access must explicitly choose a SAF folder once; no external filesystem path or legacy `file://` location is silently reused.
+- Verify persisted SAF read/write grants survive process death and device restart; verify revoked grants fail safely and allow the user to select a folder again.
+- Device — pending: verify tree selection, subfolder navigation, app restart, TXT read/write, cross-storage operations, Export, provider read-only behavior, and no broad storage permission prompt in Android settings.

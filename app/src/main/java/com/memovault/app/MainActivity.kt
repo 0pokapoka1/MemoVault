@@ -2243,6 +2243,7 @@ private fun MemoVaultApp(
                         }
                     }
                     Spacer(Modifier.height(4.dp))
+                    }
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val hasSelection = selectedFiles.isNotEmpty()

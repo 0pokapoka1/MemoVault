@@ -1921,7 +1921,7 @@ private fun MemoVaultApp(
                                 }
                                 Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Box(Modifier.width(1.dp).height(34.dp).align(Alignment.Top).background(MaterialTheme.colorScheme.outlineVariant))
+                            Box(Modifier.width(1.dp).height(34.dp).align(Alignment.CenterVertically).background(MaterialTheme.colorScheme.outlineVariant))
                             Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
                                 else Unit
@@ -1930,7 +1930,7 @@ private fun MemoVaultApp(
                                     Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                         Spacer(Modifier.width(13.dp))
-                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(24.dp))
+                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.offset(x = 4.dp).size(24.dp))
                                     }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -2201,6 +2201,7 @@ private fun MemoVaultApp(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
+                    Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(start = 9.dp, top = 2.dp, end = 9.dp, bottom = 7.dp)) {
                             val relativePath = currentFolder.relativeTo(root).path
@@ -2215,7 +2216,7 @@ private fun MemoVaultApp(
                             }
                             TailEllipsizedText(notesPath, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black)
                         }
-                        Box(Modifier.width(1.dp).height(34.dp).align(Alignment.Top).background(MaterialTheme.colorScheme.outlineVariant))
+                        Box(Modifier.width(1.dp).height(34.dp).align(Alignment.CenterVertically).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
                             if (hasAllFilesAccess) {
                                 val rootDoc = DocumentFile.fromFile(Environment.getExternalStorageDirectory())
@@ -2235,12 +2236,13 @@ private fun MemoVaultApp(
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.width(13.dp))
-                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.offset(x = 4.dp).size(24.dp))
                                 }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
                 }
                 OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val hasSelection = selectedFiles.isNotEmpty()

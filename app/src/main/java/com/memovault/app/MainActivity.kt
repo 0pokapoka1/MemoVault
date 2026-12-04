@@ -836,16 +836,6 @@ private fun MemoVaultApp(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(hasAllFilesAccess) {
-        if (hasAllFilesAccess) {
-            val savedPath = externalAccessPrefs.getString("last_folder_path", null)
-            val savedFolder = savedPath?.let(::File)
-            if (savedFolder != null && savedFolder.isDirectory && isAllowedDevicePath(savedFolder, allowStorageRoot = true)) {
-                setExternalFolder(DocumentFile.fromFile(savedFolder))
-            }
-        }
-    }
-
     fun deviceFolder(name: String): DocumentFile? {
         if (!hasAllFilesAccess) return null
         val file = File(Environment.getExternalStorageDirectory(), name)
@@ -974,6 +964,16 @@ private fun MemoVaultApp(
         if (externalFolder?.uri != next?.uri) selectedExternalFiles.clear()
         externalFolder = next
         if (next?.uri?.scheme == "file") externalAccessPrefs.edit().putString("last_folder_path", next.uri.path).apply()
+    }
+
+    androidx.compose.runtime.LaunchedEffect(hasAllFilesAccess) {
+        if (hasAllFilesAccess) {
+            val savedPath = externalAccessPrefs.getString("last_folder_path", null)
+            val savedFolder = savedPath?.let(::File)
+            if (savedFolder != null && savedFolder.isDirectory && isAllowedDevicePath(savedFolder, allowStorageRoot = true)) {
+                setExternalFolder(DocumentFile.fromFile(savedFolder))
+            }
+        }
     }
 
     fun openFile(file: File, editImmediately: Boolean = false) {
@@ -1921,7 +1921,7 @@ private fun MemoVaultApp(
                                 }
                                 Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                            Box(Modifier.width(1.dp).height(34.dp).align(Alignment.Top).background(MaterialTheme.colorScheme.outlineVariant))
                             Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
                                 else Unit
@@ -2202,7 +2202,7 @@ private fun MemoVaultApp(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 2.dp)) {
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(start = 9.dp, top = 2.dp, end = 9.dp, bottom = 7.dp)) {
                             val relativePath = currentFolder.relativeTo(root).path
                             val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
                             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {

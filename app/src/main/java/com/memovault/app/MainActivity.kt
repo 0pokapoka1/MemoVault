@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1537,7 +1538,7 @@ private fun MemoVaultApp(
                         // window clips the lower part naturally instead of scaling the image.
                         val photoViewportHeight = remember(doc, photoPath) { maxHeight }
                         if (photoBitmap != null) {
-                            Box(Modifier.fillMaxWidth().height(photoViewportHeight)) {
+                            Box(Modifier.fillMaxWidth().requiredHeight(photoViewportHeight)) {
                                 PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
                                 if (photoBrightness < 0f) {
                                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))

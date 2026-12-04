@@ -198,6 +198,21 @@ private fun resolveIncomingDocumentUri(intent: Intent?): Uri? {
     return null
 }
 
+private fun findSafDocument(root: DocumentFile?, targetUri: Uri): DocumentFile? {
+    if (root == null) return null
+    if (root.uri == targetUri) return root
+    if (!root.isDirectory) return null
+    val children = runCatching { root.listFiles().toList() }.getOrDefault(emptyList())
+    for (child in children) {
+        if (child.uri == targetUri) return child
+        if (child.isDirectory) {
+            val match = findSafDocument(child, targetUri)
+            if (match != null) return match
+        }
+    }
+    return null
+}
+
 private data class OpenDocument(
     var file: File,
     var title: String,
@@ -783,7 +798,7 @@ private fun MemoVaultApp(
     var externalFolder by remember {
         mutableStateOf<DocumentFile?>(
             externalAccessPrefs.getString("last_folder_uri", null)?.let { saved ->
-                runCatching { DocumentFile.fromTreeUri(context, Uri.parse(saved)) }.getOrNull()
+                runCatching { findSafDocument(externalRoot, Uri.parse(saved)) }.getOrNull()
             } ?: externalRoot
         )
     }
@@ -910,11 +925,8 @@ private fun MemoVaultApp(
                     )
                 runCatching { context.contentResolver.takePersistableUriPermission(uri, grantedFlags) }
             }
-            val item = if (uri.scheme == "file") {
-                DocumentFile.fromFile(File(uri.path ?: error("Đường dẫn tệp không hợp lệ")))
-            } else {
-                DocumentFile.fromSingleUri(context, uri) ?: error("Không nhận diện được tệp")
-            }
+            if (uri.scheme != "content") error("MemoVault chỉ nhận tệp được chia sẻ qua URI nội dung hoặc SAF")
+            val item = DocumentFile.fromSingleUri(context, uri) ?: error("Không nhận diện được tệp")
             val displayName = item.name.orEmpty()
             val mimeType = context.contentResolver.getType(uri).orEmpty()
             if (!displayName.endsWith(".txt", true) && mimeType != "text/plain" && !mimeType.startsWith("text/")) {
@@ -925,7 +937,7 @@ private fun MemoVaultApp(
                 uri, android.os.Process.myPid(), android.os.Process.myUid(),
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            val canWrite = writeFlag || writePermission || (uri.scheme == "file" && item.canWrite())
+            val canWrite = writeFlag || writePermission
             openExternalDocument(item, canWrite)
         }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
     }
@@ -1757,7 +1769,7 @@ private fun MemoVaultApp(
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
                             Text(
-                                folder?.uri?.let { if (it.scheme == "file") it.path else folder.name } ?: "Chưa chọn thư mục",
+                                folder?.name ?: "Chưa chọn thư mục",
                                 modifier = Modifier.weight(1f).padding(start = 8.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
@@ -1789,6 +1801,14 @@ private fun MemoVaultApp(
                                 (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))) found.add(child)
                         }
                     }
+                    val filtered = found
+                    val sorted = when (sortMode) {
+                        SortMode.NAME -> filtered.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
+                        SortMode.MODIFIED -> filtered.sortedByDescending { it.lastModified() }
+                        SortMode.SIZE -> filtered.sortedByDescending { it.length() }
+                    }
+                    (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
+                }
 
                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
                 val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
@@ -1968,7 +1988,7 @@ private fun MemoVaultApp(
                                 showExternal = true
                                 val savedUri = externalAccessPrefs.getString("last_folder_uri", null)
                                 val restored = savedUri?.let { saved ->
-                                    runCatching { DocumentFile.fromTreeUri(context, Uri.parse(saved)) }.getOrNull()
+                                    runCatching { findSafDocument(externalRoot, Uri.parse(saved)) }.getOrNull()
                                 }
                                 setExternalFolder(restored ?: externalRoot)
                             }

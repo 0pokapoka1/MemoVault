@@ -919,7 +919,7 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null) {
+    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
         autoEditPath = null
         isEditing = false
         val uriKey = item.uri.toString()
@@ -954,8 +954,9 @@ private fun MemoVaultApp(
                     externalCanWrite = canWrite,
                     returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
+                if (editImmediately && canWrite) { autoEditPath = loaded.first.absolutePath; isEditing = true }
                 if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
-                isEditing = false
+                if (!editImmediately) isEditing = false
             } catch (error: Throwable) {
                 statusMessage = error.message ?: "Không thể đọc tệp này"
             } finally {
@@ -1135,7 +1136,11 @@ private fun MemoVaultApp(
         pasteConflictNames.clear()
         if (showExternal && clipboardFiles.isNotEmpty()) {
             val destination = externalFolder
-            if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
+            val destinationPath = destination?.uri?.path?.let(::File)
+            if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
+                statusMessage = "Chỉ có thể dán TXT bên trong Documents hoặc Download"
+                return
+            }
             clipboardFiles.toList().forEach { src ->
                 if (!src.isFile || !src.extension.equals("txt", true)) blockedReason = "Bộ nhớ thiết bị chỉ nhận tệp TXT"
                 else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) blockedReason = "Hãy đóng tệp ${src.name} trước khi di chuyển"
@@ -1177,7 +1182,11 @@ private fun MemoVaultApp(
             clipboardFiles.removeAll(completed.toSet())
         } else if (showExternal && clipboardExternalFiles.isNotEmpty()) {
             val destination = externalFolder
-            if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
+            val destinationPath = destination?.uri?.path?.let(::File)
+            if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
+                statusMessage = "Chỉ có thể dán TXT bên trong Documents hoặc Download"
+                return
+            }
             clipboardExternalFiles.toList().forEach { src ->
                 val name = src.name ?: "Memo.txt"
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
@@ -1292,23 +1301,36 @@ private fun MemoVaultApp(
     fun createItem() {
         val name = newName.trim()
         if (name.isBlank()) return
-        val safeName = when (createMode) {
-            CreateMode.FILE -> if (name.endsWith(".txt", true)) name else "$name.txt"
-            CreateMode.FOLDER -> name
-            null -> return
-        }
-        val target = File(currentFolder, safeName)
-        if (!target.exists()) {
-            if (createMode == CreateMode.FILE) {
-                target.parentFile?.mkdirs()
-                if (target.createNewFile()) {
-                    openFile(target, editImmediately = true)
-                }
+        val mode = createMode ?: return
+        if (showExternal) {
+            val parent = externalFolder?.uri?.path?.let(::File)
+            if (parent == null || !isAllowedDevicePath(parent)) {
+                statusMessage = "Chỉ có thể thao tác bên trong Documents hoặc Download"
             } else {
-                target.mkdirs()
+                val safeName = if (mode == CreateMode.FILE && !name.endsWith(".txt", true)) "$name.txt" else name
+                val target = File(parent, safeName)
+                if (target.exists()) statusMessage = "Tên đã tồn tại"
+                else if (mode == CreateMode.FOLDER) {
+                    if (!target.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
+                    else statusMessage = "Đã tạo thư mục"
+                } else if (target.createNewFile()) {
+                    openExternalDocument(DocumentFile.fromFile(target), grantedWrite = true, editImmediately = true)
+                } else statusMessage = "Không thể tạo memo tại vị trí này"
             }
-            refreshKey++
+        } else {
+            val safeName = when (mode) {
+                CreateMode.FILE -> if (name.endsWith(".txt", true)) name else "$name.txt"
+                CreateMode.FOLDER -> name
+            }
+            val target = File(currentFolder, safeName)
+            if (!target.exists()) {
+                if (mode == CreateMode.FILE) {
+                    target.parentFile?.mkdirs()
+                    if (target.createNewFile()) openFile(target, editImmediately = true)
+                } else target.mkdirs()
+            }
         }
+        refreshKey++
         createMode = null
         newName = ""
     }
@@ -1344,7 +1366,7 @@ private fun MemoVaultApp(
     Scaffold(
         containerColor = appSurfaceColor,
         floatingActionButton = {
-            if (selectedDocument == null && !showExternal) {
+            if (selectedDocument == null && (!showExternal || (externalFolder != null && externalFolder?.uri != externalRoot?.uri))) {
                 FloatingActionButton(
                     onClick = { createMode = CreateMode.FILE },
                     modifier = Modifier.padding(end = 14.dp, bottom = 18.dp),
@@ -1842,12 +1864,6 @@ private fun MemoVaultApp(
                                 overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (!hasAllFilesAccess && Build.VERSION.SDK_INT >= 30) {
-                                TextButton(
-                                    onClick = { requestAllFilesAccess() },
-                                    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                                ) { Text("Quyền rộng", style = MaterialTheme.typography.labelSmall) }
-                            }
                             IconButton(
                                 enabled = folder != null && folder.uri != externalRoot?.uri,
                                 onClick = { setExternalFolder(folder?.parentFile ?: externalRoot); externalQuery = "" },
@@ -1902,7 +1918,8 @@ private fun MemoVaultApp(
                     (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("external:${it.uri}") }
                 }
                 val hasExternalSelection = selectedExternalFiles.isNotEmpty()
-                val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
+                val oneExternalEntry = selectedExternalFiles.singleOrNull()
+                val oneExternalFile = oneExternalEntry?.takeIf { it.isFile }
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
                 FileBrowserToolbar(
                     itemCount = externalItems.size,
@@ -1920,30 +1937,36 @@ private fun MemoVaultApp(
                         else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) }
                     },
                     hasSelection = hasExternalSelection,
-                    canPaste = hasClipboard,
-                    canShowInfo = oneExternalFile != null,
-                    canRename = oneExternalFile != null,
+                    canPaste = hasClipboard && folder?.uri != externalRoot?.uri,
+                    canShowInfo = oneExternalEntry != null,
+                    canRename = oneExternalEntry != null,
                     canTogglePin = oneExternalFile != null,
                     isPinned = oneExternalFile?.let { isMemoPinned("external:${it.uri}") } == true,
                     onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim memo" else "Đã bỏ ghim memo" }; selectedExternalFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
-                        clipboardFiles.clear(); clipboardExternalFiles.clear()
-                        clipboardExternalFiles.addAll(selectedExternalFiles)
-                        clipboardIsCut = false; selectedExternalFiles.clear()
-                        statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                        if (selectedExternalFiles.any { it.isDirectory }) statusMessage = "Chỉ sao chép tệp TXT; thư mục có thể đổi tên hoặc xóa"
+                        else {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear()
+                            clipboardExternalFiles.addAll(selectedExternalFiles)
+                            clipboardIsCut = false; selectedExternalFiles.clear()
+                            statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                        }
                     },
                     onCut = {
-                        clipboardFiles.clear(); clipboardExternalFiles.clear()
-                        clipboardExternalFiles.addAll(selectedExternalFiles)
-                        clipboardIsCut = true; selectedExternalFiles.clear()
-                        statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                        if (selectedExternalFiles.any { it.isDirectory }) statusMessage = "Chỉ di chuyển tệp TXT; thư mục có thể đổi tên hoặc xóa"
+                        else {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear()
+                            clipboardExternalFiles.addAll(selectedExternalFiles)
+                            clipboardIsCut = true; selectedExternalFiles.clear()
+                            statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                        }
                     },
                     onPaste = { pasteClipboard(); showActionMenu = false },
-                    onInfo = { infoExternal = oneExternalFile; selectedExternalFiles.clear(); showActionMenu = false },
+                    onInfo = { infoExternal = oneExternalEntry; selectedExternalFiles.clear(); showActionMenu = false },
                     onRename = {
-                        renameExternalFile = oneExternalFile
-                        renameExternalInput = oneExternalFile?.name?.let { if (it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
+                        renameExternalFile = oneExternalEntry
+                        renameExternalInput = oneExternalEntry?.name?.let { if (oneExternalEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
                         selectedExternalFiles.clear(); showActionMenu = false
                     },
                     onDelete = { showExternalBulkDeleteConfirm = true; showActionMenu = false },
@@ -1978,12 +2001,12 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
-                                when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = false)) {
+                                when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = true)) {
                                     BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                     BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
                                 }
-                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
+                            }, onLongClick = { if (folder?.uri != externalRoot?.uri) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
                         }
                     }
                 } else {
@@ -2314,7 +2337,9 @@ private fun MemoVaultApp(
                 else {
                     val failed = mutableListOf<DocumentFile>()
                     selectedExternalFiles.toList().forEach { item ->
-                        if (item.delete()) {
+                        val itemPath = item.uri.path?.let(::File)
+                        val deleted = itemPath != null && isAllowedDevicePath(itemPath) && (if (itemPath.isDirectory) itemPath.deleteRecursively() else itemPath.delete())
+                        if (deleted) {
                             val key = "external:${item.uri}"
                             themePrefs.edit().remove("external_theme:${item.uri}").remove("memo_icon:external:${item.uri}").apply()
                             if (key in pinnedMemoKeys) {
@@ -2439,16 +2464,18 @@ private fun MemoVaultApp(
     if (renameExternalFile != null) {
         AlertDialog(
             onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
-            title = { Text("Đổi tên tệp trong bộ nhớ thiết bị") },
-            text = { OutlinedTextField(value = renameExternalInput, onValueChange = { renameExternalInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { Text(".txt") }) },
+            title = { Text(if (renameExternalFile?.isDirectory == true) "Đổi tên thư mục" else "Đổi tên tệp trong bộ nhớ thiết bị") },
+            text = { OutlinedTextField(value = renameExternalInput, onValueChange = { renameExternalInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (renameExternalFile?.isFile == true) Text(".txt") }) },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
-                    val newName = if (entered.endsWith(".txt", true)) entered else "$entered.txt"
-                    if (source == null || entered.isBlank()) statusMessage = "Tên tệp không hợp lệ"
+                    val newName = if (source?.isFile == true && !entered.endsWith(".txt", true)) "$entered.txt" else entered
+                    if (source == null || entered.isBlank() || entered.contains('/') || entered.contains('\\\\')) statusMessage = "Tên không hợp lệ"
                     else if (tabs.any { it.isExternal && it.externalUri == source.uri }) statusMessage = "Hãy đóng tệp trước khi đổi tên"
+                    else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true) statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
+                    else if (source.parentFile?.findFile(newName) != null) statusMessage = "Tên đã tồn tại"
                     else {
                         val oldUri = source.uri
                         val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
@@ -2463,9 +2490,9 @@ private fun MemoVaultApp(
                                 if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)
                                 if (oldIcon != null) editor.putString("memo_icon:external:${renamed.uri}", oldIcon)
                                 editor.apply()
-                                statusMessage = "Đã đổi tên tệp"
+                                statusMessage = if (source.isDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
                             } else {
-                                statusMessage = "Đã đổi tên nhưng chưa thể cập nhật theme của tệp"
+                                statusMessage = "Đã đổi tên nhưng chưa thể cập nhật metadata của mục"
                             }
                             refreshKey++
                         } else statusMessage = "Không thể đổi tên tệp tại vị trí này"

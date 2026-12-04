@@ -899,6 +899,12 @@ private fun MemoVaultApp(
             statusMessage = null
             refreshKey++
         } else {
+            val safRoot = externalAccessPrefs.getString("tree_uri", null)?.let { saved ->
+                runCatching { DocumentFile.fromTreeUri(context, Uri.parse(saved)) }.getOrNull()
+            }
+            externalRoot = safRoot
+            externalFolder = restoreLastExternalFolder(safRoot)
+            showExternal = safRoot != null
             statusMessage = "Chưa được cấp quyền truy cập tất cả tệp"
         }
     }
@@ -2132,6 +2138,10 @@ private fun MemoVaultApp(
                                 resetBrowserInteractionState()
                                 showExternal = true
                                 setExternalFolder(restoreLastExternalFolder(rootDoc) ?: rootDoc)
+                            } else if (externalRoot != null) {
+                                resetBrowserInteractionState()
+                                showExternal = true
+                                setExternalFolder(restoreLastExternalFolder(externalRoot) ?: externalRoot)
                             } else {
                                 showAllFilesPermissionDialog = true
                             }

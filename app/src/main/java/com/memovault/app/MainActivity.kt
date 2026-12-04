@@ -1810,7 +1810,8 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
                                         pendingSaveAs = doc.file
                                         saveAsName = doc.title
-                                        saveAsFolder = externalFolder?.takeIf { it.canWrite() } ?: externalRoot?.takeIf { it.canWrite() }
+                                        saveAsFolder = externalFolder?.takeIf { it.uri != externalRoot?.uri && it.canWrite() && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
+                                            ?: deviceFolder("Documents") ?: deviceFolder("Download")
                                         saveAsTarget = if (saveAsFolder?.canWrite() == true) "device" else "internal"
                                         showSaveAsDialog = true
                                         showEncodingMenu = false
@@ -2472,7 +2473,7 @@ private fun MemoVaultApp(
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
                     val newName = if (source?.isFile == true && !entered.endsWith(".txt", true)) "$entered.txt" else entered
-                    if (source == null || entered.isBlank() || entered.contains('/') || entered.contains('\\\\')) statusMessage = "Tên không hợp lệ"
+                    if (source == null || entered.isBlank() || entered.contains('/') || entered.contains('\\')) statusMessage = "Tên không hợp lệ"
                     else if (tabs.any { it.isExternal && it.externalUri == source.uri }) statusMessage = "Hãy đóng tệp trước khi đổi tên"
                     else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true) statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
                     else if (source.parentFile?.findFile(newName) != null) statusMessage = "Tên đã tồn tại"
@@ -2505,7 +2506,9 @@ private fun MemoVaultApp(
         )
     }
     if (showSaveAsDialog && pendingSaveAs != null) {
-        val deviceFolder = saveAsFolder ?: externalFolder ?: externalRoot
+        val defaultDeviceFolder = externalFolder?.takeIf { it.uri != externalRoot?.uri && it.canWrite() && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
+            ?: deviceFolder("Documents") ?: deviceFolder("Download")
+        val deviceFolder = saveAsFolder ?: defaultDeviceFolder
         val canSaveToDevice = deviceFolder?.canWrite() == true
         AlertDialog(
             onDismissRequest = { showSaveAsDialog = false; pendingSaveAs = null; showSaveAsFolderPicker = false },
@@ -2535,7 +2538,7 @@ private fun MemoVaultApp(
                         if (canSaveToDevice) {
                             SegmentedButton(
                                 selected = saveAsTarget == "device",
-                                onClick = { saveAsTarget = "device"; if (saveAsFolder == null) saveAsFolder = externalFolder ?: externalRoot },
+                                onClick = { saveAsTarget = "device"; if (saveAsFolder == null || saveAsFolder?.uri == externalRoot?.uri) saveAsFolder = defaultDeviceFolder },
                                 shape = SegmentedButtonDefaults.itemShape(1, 2),
                                 colors = SegmentedButtonDefaults.colors(
                                     activeContainerColor = if (darkTheme) Color(0xFF3A4147) else Color(0xFFE1E6E9),
@@ -2570,7 +2573,7 @@ private fun MemoVaultApp(
                         val fileName = "$baseName.txt"
                         runCatching {
                             if (saveAsTarget == "device") {
-                                check(canSaveToDevice && deviceFolder != null) { "Không có quyền ghi vào thư mục thiết bị hiện tại" }
+                                check(canSaveToDevice && deviceFolder != null && deviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
                                 check(deviceFolder!!.findFile(fileName) == null) { "Tên tệp đã tồn tại trong thư mục đích" }
                                 val destination = deviceFolder!!.createFile("text/plain", fileName)
                                     ?: error("Không thể tạo tệp tại vị trí đã chọn")
@@ -2606,9 +2609,11 @@ private fun MemoVaultApp(
 
     if (showSaveAsFolderPicker) {
         val pickerRoot = externalRoot
-        val pickerFolder = saveAsFolder ?: pickerRoot
-        val childFolders = pickerFolder?.listFiles()
-            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) }
+        val pickerFolder = saveAsFolder ?: deviceFolder("Documents") ?: deviceFolder("Download") ?: pickerRoot
+        val pickerPath = pickerFolder?.uri?.path?.let(::File)
+        val pickerIsStorageRoot = pickerPath != null && runCatching { pickerPath.canonicalFile == Environment.getExternalStorageDirectory().canonicalFile }.getOrDefault(false)
+        val childFolders = if (pickerIsStorageRoot) listOfNotNull(deviceFolder("Documents"), deviceFolder("Download")) else pickerFolder?.listFiles()
+            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
             ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty()) })
             .orEmpty()
         AlertDialog(
@@ -2642,7 +2647,7 @@ private fun MemoVaultApp(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             confirmButton = {
-                Button(onClick = { saveAsTarget = "device"; showSaveAsFolderPicker = false }) { Text("Chọn thư mục này") }
+                Button(enabled = pickerPath != null && isAllowedDevicePath(pickerPath), onClick = { saveAsTarget = "device"; saveAsFolder = pickerFolder; showSaveAsFolderPicker = false }) { Text("Chọn thư mục này") }
             },
             dismissButton = { TextButton(onClick = { showSaveAsFolderPicker = false }) { Text("Hủy") } }
         )

@@ -802,32 +802,28 @@ private fun MemoVaultApp(
     }
     var showAllFilesPermissionDialog by remember { mutableStateOf(false) }
     var externalRoot by remember {
-        mutableStateOf(
-            if (hasAllFilesAccess) DocumentFile.fromFile(Environment.getExternalStorageDirectory())
-            else externalAccessPrefs.getString("tree_uri", null)?.let { saved ->
-                runCatching { DocumentFile.fromTreeUri(context, Uri.parse(saved)) }.getOrNull()
-            }
-        )
+        mutableStateOf(if (hasAllFilesAccess) DocumentFile.fromFile(Environment.getExternalStorageDirectory()) else null)
     }
-    fun restoreLastExternalFolder(rootDoc: DocumentFile?): DocumentFile? {
-        if (rootDoc == null) return null
-        if (rootDoc.uri.scheme == "file") {
-            val rootPath = runCatching { File(rootDoc.uri.path ?: return rootDoc).canonicalFile }.getOrNull() ?: return rootDoc
-            val saved = externalAccessPrefs.getString("last_folder_path", null)?.let(::File)?.takeIf { it.exists() && it.isDirectory }
-            val restored = saved?.let { runCatching { it.canonicalFile }.getOrNull() }
-                ?.takeIf { it == rootPath || it.path.startsWith(rootPath.path.trimEnd(File.separatorChar) + File.separator) }
-            return restored?.let { DocumentFile.fromFile(it) } ?: rootDoc
-        }
-        val relative = externalAccessPrefs.getString("last_folder_relative", null).orEmpty()
-        if (relative.isBlank()) return rootDoc
-        return relative.split('/').filter { it.isNotBlank() }.fold(rootDoc as DocumentFile?) { parent, name ->
-            parent?.findFile(name)?.takeIf { it.isDirectory }
-        } ?: rootDoc
-    }
-    var externalFolder by remember { mutableStateOf(restoreLastExternalFolder(externalRoot)) }
-    var externalIndex by remember { mutableStateOf<List<File>>(emptyList()) }
+    var externalFolder by remember { mutableStateOf(externalRoot) }
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
+    var filterExternalTxt by remember { mutableStateOf(externalAccessPrefs.getBoolean("filter_txt_only", false)) }
+
+    fun isAllowedDevicePath(candidate: File, allowStorageRoot: Boolean = false): Boolean {
+        val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return false
+        val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
+        if (allowStorageRoot && canonical == storage) return true
+        return listOf(File(storage, "Documents"), File(storage, "Download")).any { allowed ->
+            val root = runCatching { allowed.canonicalFile }.getOrNull() ?: return@any false
+            canonical == root || canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }
+    }
+
+    fun deviceFolder(name: String): DocumentFile? {
+        if (!hasAllFilesAccess) return null
+        val file = File(Environment.getExternalStorageDirectory(), name)
+        return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }?.let(DocumentFile::fromFile)
+    }
 
     fun openStorageInputStream(uri: Uri): java.io.InputStream? {
         return if (uri.scheme == "file") {
@@ -863,53 +859,24 @@ private fun MemoVaultApp(
             }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
         }
     }
-    val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) {
-            resetBrowserInteractionState()
-            val selectedRoot = DocumentFile.fromTreeUri(context, uri)
-            if (selectedRoot == null) {
-                statusMessage = "Android không trả về thư mục SAF hợp lệ"
-            } else {
-                val persisted = runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri,
-                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-                }.isSuccess
-                externalRoot = selectedRoot
-                externalFolder = selectedRoot
-                if (persisted) {
-                    externalAccessPrefs.edit().putString("tree_uri", uri.toString()).remove("last_folder_relative").remove("last_folder_path").apply()
-                    statusMessage = null
-                } else {
-                    externalAccessPrefs.edit().remove("tree_uri").apply()
-                    statusMessage = "Không thể lưu quyền SAF lâu dài; hãy chọn lại thư mục nếu Android thu hồi quyền sau khi đóng app"
-                }
-                showExternal = true
-                refreshKey++
-            }
-        }
-    }
     val allFilesSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val granted = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
         hasAllFilesAccess = granted
         if (granted) {
             val rootDoc = DocumentFile.fromFile(Environment.getExternalStorageDirectory())
             externalRoot = rootDoc
-            externalFolder = restoreLastExternalFolder(rootDoc) ?: rootDoc
+            externalFolder = rootDoc
             showExternal = true
             statusMessage = null
             refreshKey++
         } else {
-            val safRoot = externalAccessPrefs.getString("tree_uri", null)?.let { saved ->
-                runCatching { DocumentFile.fromTreeUri(context, Uri.parse(saved)) }.getOrNull()
-            }
-            externalRoot = safRoot
-            externalFolder = restoreLastExternalFolder(safRoot)
-            showExternal = safRoot != null
-            statusMessage = "Chưa được cấp quyền truy cập tất cả tệp"
+            externalRoot = null
+            externalFolder = null
+            showExternal = false
+            statusMessage = "Chưa được cấp quyền truy cập bộ nhớ thiết bị"
         }
     }
+
     fun requestAllFilesAccess() {
         if (Build.VERSION.SDK_INT >= 30) {
             externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
@@ -922,60 +889,12 @@ private fun MemoVaultApp(
     }
 
     fun setExternalFolder(folder: DocumentFile?) {
-        if (externalFolder?.uri != folder?.uri) selectedExternalFiles.clear()
-        externalFolder = folder
-        if (folder != null && folder.uri.scheme == "file") {
-            externalAccessPrefs.edit().putString("last_folder_path", folder.uri.path).remove("last_folder_relative").apply()
-        } else if (folder != null && externalRoot != null) {
-            val rootDocumentId = runCatching {
-                android.provider.DocumentsContract.getTreeDocumentId(externalRoot!!.uri)
-            }.getOrNull()
-            val folderDocumentId = runCatching {
-                android.provider.DocumentsContract.getDocumentId(folder.uri)
-            }.getOrNull()
-            val documentRelativePath = if (rootDocumentId != null && folderDocumentId != null && folderDocumentId.startsWith(rootDocumentId)) {
-                folderDocumentId.removePrefix(rootDocumentId).trimStart('/')
-            } else null
-            if (documentRelativePath != null) {
-                externalAccessPrefs.edit().putString("last_folder_relative", documentRelativePath).apply()
-            } else {
-                val segments = mutableListOf<String>()
-                var cursor: DocumentFile? = folder
-                while (cursor != null && cursor.uri != externalRoot?.uri) {
-                    val name = cursor.name ?: break
-                    segments.add(name)
-                    cursor = cursor.parentFile
-                }
-                if (cursor?.uri == externalRoot?.uri) {
-                    externalAccessPrefs.edit().putString("last_folder_relative", segments.asReversed().joinToString("/")).apply()
-                }
-            }
-        }
-    }
-
-    androidx.compose.runtime.LaunchedEffect(showExternal, hasAllFilesAccess, externalRoot, refreshKey) {
-        if (showExternal && hasAllFilesAccess) {
-            val rootPath = Environment.getExternalStorageDirectory()
-            externalIndex = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val matches = mutableListOf<File>()
-                fun visit(directory: File) {
-                    val children = runCatching { directory.listFiles()?.toList() }.getOrNull() ?: return
-                    children.forEach { child ->
-                        if (child.isDirectory) {
-                            if (!child.name.equals(".recycle", true) &&
-                                !(directory.name.equals("Android", true) &&
-                                    (child.name.equals("data", true) || child.name.equals("obb", true)))) {
-                                visit(child)
-                            }
-                        } else if (child.isFile && child.extension.equals("txt", true)) {
-                            matches.add(child)
-                        }
-                    }
-                }
-                visit(rootPath)
-                matches
-            }
-        }
+        val target = folder?.uri?.path?.let(::File)
+        val valid = target != null && isAllowedDevicePath(target, allowStorageRoot = true)
+        val next = if (valid) folder else externalRoot
+        if (externalFolder?.uri != next?.uri) selectedExternalFiles.clear()
+        externalFolder = next
+        if (next?.uri?.scheme == "file") externalAccessPrefs.edit().putString("last_folder_path", next.uri.path).apply()
     }
 
     fun openFile(file: File, editImmediately: Boolean = false) {
@@ -1056,7 +975,7 @@ private fun MemoVaultApp(
                     )
                 runCatching { context.contentResolver.takePersistableUriPermission(uri, grantedFlags) }
             }
-            if (uri.scheme != "content") error("MemoVault chỉ nhận tệp được chia sẻ qua URI nội dung hoặc SAF")
+            if (uri.scheme != "content") error("MemoVault chỉ nhận tệp văn bản được chia sẻ từ ứng dụng khác")
             val item = DocumentFile.fromSingleUri(context, uri) ?: error("Không nhận diện được tệp")
             val displayName = item.name.orEmpty()
             val mimeType = context.contentResolver.getType(uri).orEmpty()

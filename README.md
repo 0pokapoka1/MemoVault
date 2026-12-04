@@ -16,17 +16,17 @@ MemoVault is an Android-native TXT manager and editor built with Kotlin and Jetp
 - Undo/Redo, font family and size controls.
 - Per-file color presets and image-derived themes; image is copied into app storage, sampled for its dominant color, and softened behind the text.
 - Saved theme presets can be reused.
-- Scoped Android Storage Access Framework folder access; browse and search TXT files within the granted tree, read external files in read-only mode, move them into MemoVault, or delete them where provider permissions allow.
+- External TXT access through Android Storage Access Framework (SAF); browse granted folders, open and edit when the provider grants write access, move/copy TXT files between app storage and granted folders, and export a TXT copy to a chosen writable destination.
 - GitHub Actions builds a debug APK on pushes to main.
 
 ## Current limitations / next engineering milestones
 
 This is still an evolving implementation, not a finished 1.0 release.
 
-- The current editor uses a regular Compose text field backed by an in-memory String. It is not yet suitable for arbitrarily large TXT files; a chunked/virtualized editor is still required.
+- The editor uses the Sora code editor with an in-memory document buffer. Very large TXT files still need dedicated performance testing.
 - BOM-aware UTF-8 and UTF-16 decoding plus atomic writes are implemented. BOM-less UTF-16 detection and comprehensive LF/CRLF preservation still need validation.
 - In-file search/count and Replace All are implemented; previous/next result navigation and whole-library content search are not yet complete.
-- The external browser currently focuses on finding, reading, importing/moving, and deleting TXT files. It is not a general-purpose external file manager.
+- The external browser is intentionally limited to TXT files and folder navigation; it is not a general-purpose external file manager. SAF providers may expose different read/write capabilities.
 - Drag-and-drop file ordering, bulk operations on external-provider files, and richer saved-theme management remain future work.
 - The app needs broader automated tests and device-level interaction testing before a release build.
 
@@ -54,4 +54,4 @@ The app stores its own documents and imported theme images in app-private storag
 - No old-version backup/history system.
 - Tabs are not restored after the app is fully closed.
 - Unsaved buffers must be protected during file operations.
-- External TXT files are read-only until moved into MemoVault.
+- External TXT editing and saving depend on the read/write permission granted by Android or the SAF provider; export creates a separate TXT copy without leaving the MemoVault interface.

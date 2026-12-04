@@ -1863,21 +1863,20 @@ private fun MemoVaultApp(
                                 found.none { it.uri == Uri.fromFile(childFolder) }) found.add(DocumentFile.fromFile(childFolder))
                         }
                     } else if (folder != null) {
-                        fun containsTxt(dir: DocumentFile): Boolean = runCatching {
+                        fun containsMatchingTxt(dir: DocumentFile): Boolean = runCatching {
                             dir.listFiles().any { child ->
-                                if (child.isDirectory) containsTxt(child)
-                                else child.name?.endsWith(".txt", true) == true
+                                if (child.isDirectory) containsMatchingTxt(child)
+                                else child.name?.endsWith(".txt", true) == true &&
+                                    (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))
                             }
                         }.getOrDefault(false)
                         folder.listFiles().forEach { child ->
-                            if (child.isDirectory && containsTxt(child)) found.add(child)
+                            if (child.isDirectory && containsMatchingTxt(child)) found.add(child)
                             else if (child.isFile && child.name?.endsWith(".txt", true) == true &&
                                 (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))) found.add(child)
                         }
                     }
-                    val filtered = if (externalQuery.isBlank() || (hasAllFilesAccess && folder?.uri?.scheme == "file")) found else found.filter {
-                        it.name.orEmpty().contains(externalQuery, true)
-                    }
+                    val filtered = found
                     val sorted = when (sortMode) {
                         SortMode.NAME -> filtered.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
                         SortMode.MODIFIED -> filtered.sortedByDescending { it.lastModified() }

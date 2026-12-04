@@ -25,6 +25,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
@@ -1909,12 +1912,12 @@ private fun MemoVaultApp(
                             Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
                                 else Unit
-                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.padding(top = 7.dp))
+                                Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
@@ -1932,12 +1935,10 @@ private fun MemoVaultApp(
                                 modifier = Modifier.size(30.dp)
                             ) { Icon(Icons.Default.ArrowBack, "Thư mục trước", modifier = Modifier.size(18.dp)) }
                             Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
-                            Text(
+                            TailEllipsizedText(
                                 devicePathLabel,
                                 modifier = Modifier.weight(1f).padding(start = 8.dp, end = 6.dp),
                                 style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(
@@ -2184,8 +2185,8 @@ private fun MemoVaultApp(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 7.dp)) {
+                    Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 2.dp)) {
                             val relativePath = currentFolder.relativeTo(root).path
                             val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2194,7 +2195,7 @@ private fun MemoVaultApp(
                                     Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
                                 }
                             }
-                            Text(notesPath, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TailEllipsizedText(notesPath, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black)
                         }
                         Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
@@ -2211,12 +2212,12 @@ private fun MemoVaultApp(
                             } else {
                                 showAllFilesPermissionDialog = true
                             }
-                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.padding(top = 7.dp))
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.padding(top = 2.dp))
                         }
                     }
                 }
@@ -3440,6 +3441,43 @@ private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier
         }
     }
 }
+@Composable
+private fun TailEllipsizedText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle,
+    color: Color
+) {
+    val textMeasurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier = modifier) {
+        val availableWidth = constraints.maxWidth
+        val displayText = remember(text, availableWidth, style) {
+            if (textMeasurer.measure(AnnotatedString(text), style = style, maxLines = 1).size.width <= availableWidth) {
+                text
+            } else {
+                var low = 0
+                var high = text.length
+                while (low < high) {
+                    val mid = (low + high + 1) / 2
+                    val candidate = "…${text.takeLast(mid)}"
+                    val candidateWidth = textMeasurer.measure(AnnotatedString(candidate), style = style, maxLines = 1).size.width
+                    if (candidateWidth <= availableWidth) low = mid else high = mid - 1
+                }
+                "…${text.takeLast(low)}"
+            }
+        }
+        Text(
+            displayText,
+            modifier = Modifier.fillMaxWidth(),
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
+        )
+    }
+}
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: String?, theme: String, columns: Int, folderTint: Color, folderTextColor: Color, defaultMemoIcon: String, defaultFolderIcon: String, onClick: () -> Unit, onLongClick: () -> Unit) {

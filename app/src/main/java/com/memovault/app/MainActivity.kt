@@ -778,10 +778,7 @@ private fun MemoVaultApp(
     var hasAllFilesAccess by remember {
         mutableStateOf(Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())
     }
-    var showAllFilesPermissionDialog by remember {
-        mutableStateOf(Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() &&
-            !externalAccessPrefs.getBoolean("all_files_prompted", false))
-    }
+    var showAllFilesPermissionDialog by remember { mutableStateOf(false) }
     var externalRoot by remember {
         mutableStateOf(
             if (hasAllFilesAccess) DocumentFile.fromFile(Environment.getExternalStorageDirectory())

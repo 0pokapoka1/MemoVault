@@ -2535,14 +2535,14 @@ private fun MemoVaultApp(
                             }
                         }.onSuccess {
                             refreshKey++
-                            statusMessage = "Đã lưu bản sao TXT"
+                            statusMessage = "Đã Export bản sao TXT"
                         }.onFailure {
                             statusMessage = it.message ?: "Không thể lưu bản sao TXT"
                         }
                     }
                     showSaveAsDialog = false
                     pendingSaveAs = null
-                }) { Text("Lưu bản sao") }
+                }) { Text("Export") }
             },
             dismissButton = {
                 TextButton(onClick = { showSaveAsDialog = false; pendingSaveAs = null }) { Text("Hủy") }

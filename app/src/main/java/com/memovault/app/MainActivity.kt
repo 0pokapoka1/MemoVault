@@ -1536,11 +1536,13 @@ private fun MemoVaultApp(
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        // The activity uses adjustNothing so the window keeps its full height
-                        // while the IME is visible. Keep the photo layer tied to that stable
-                        // viewport; only the editor below consumes IME insets.
+                        // With adjustResize, the available content height shrinks by the IME.
+                        // Extend only the photo layer by that inset so the image keeps its
+                        // original viewport; editor, caret, and toolbar retain their normal behavior.
+                        val density = LocalDensity.current
+                        val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
                         if (photoBitmap != null) {
-                            Box(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxWidth().requiredHeight(maxHeight + imeBottom)) {
                                 PhotoThemeImage(photoBitmap, photoScale, photoPanX, photoPanY, photoBlur, Modifier.fillMaxSize())
                                 if (photoBrightness < 0f) {
                                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))

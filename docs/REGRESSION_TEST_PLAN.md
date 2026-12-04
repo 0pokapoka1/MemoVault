@@ -93,6 +93,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | BR-04 | Search filters filenames without changing or deleting files; verify the documented SAF-folder search scope. | Device — pending |
 | BR-05 | Selection toolbar actions remain available and do not overlap on smaller screens. | Device — pending |
 | BR-06 | Empty folder, empty search, permission-denied, and no-TXT states display correctly. | Device — pending |
+| BR-07 | Internal list mode scrolls vertically when the current folder contains more entries than fit on screen. | Source fix included — device pending |
 
 ## F. Text encoding and Android integration
 
@@ -104,6 +105,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | EN-04 | LF and CRLF line endings are identified and preserved on save. | Device — pending |
 | EN-05 | Open a TXT from Android file manager via View/Edit/Share intent; correct document opens. | Device — pending |
 | EN-06 | Export creates a TXT copy in the selected writable SAF destination and refreshes the correct browser list without leaving MemoVault. | Device — pending |
+| EN-07 | If an internal TXT cannot be read, opening reports the read error and never presents an empty buffer that could later overwrite the original. | Source fix included — device pending |
 
 ## G. Automated coverage and release gate
 

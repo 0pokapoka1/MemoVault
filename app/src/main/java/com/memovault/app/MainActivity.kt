@@ -1926,8 +1926,21 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null
-                                if (!customIcon.isNullOrBlank()) Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
-                                else MemoVaultFileIcon(isFolder = item.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (item.isDirectory) 26.dp else 20.dp), iconStyle = if (item.isDirectory) defaultFolderIcon else defaultMemoIcon)
+                                Box(
+                                    modifier = Modifier.width(30.dp).height(30.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!customIcon.isNullOrBlank()) {
+                                        Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                                    } else {
+                                        MemoVaultFileIcon(
+                                            isFolder = item.isDirectory,
+                                            tint = appThemeAccent,
+                                            modifier = Modifier.size(26.dp),
+                                            iconStyle = if (item.isDirectory) defaultFolderIcon else defaultMemoIcon
+                                        )
+                                    }
+                                }
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else colors.first)
@@ -2134,8 +2147,21 @@ private fun MemoVaultApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val customIcon = if (file.isFile) themePrefs.getString("memo_icon:internal:${file.absolutePath}", null) else null
-                                if (!customIcon.isNullOrBlank()) Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
-                                else MemoVaultFileIcon(isFolder = file.isDirectory, tint = appThemeAccent, modifier = Modifier.size(if (file.isDirectory) 26.dp else 20.dp), iconStyle = if (file.isDirectory) defaultFolderIcon else defaultMemoIcon)
+                                Box(
+                                    modifier = Modifier.width(30.dp).height(30.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!customIcon.isNullOrBlank()) {
+                                        Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                                    } else {
+                                        MemoVaultFileIcon(
+                                            isFolder = file.isDirectory,
+                                            tint = appThemeAccent,
+                                            modifier = Modifier.size(26.dp),
+                                            iconStyle = if (file.isDirectory) defaultFolderIcon else defaultMemoIcon
+                                        )
+                                    }
+                                }
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else tileTextColor)
@@ -3061,15 +3087,20 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     val memoIcon = resolveMemoTileIcon(isMemo, fileIcon)
-                    if (memoIcon != null) {
-                        Text(memoIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
-                    } else {
-                        MemoVaultFileIcon(
-                            isFolder = !isMemo,
-                            tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
-                            iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
-                        )
+                    Box(
+                        modifier = Modifier.width(34.dp).height(34.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (memoIcon != null) {
+                            Text(memoIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                        } else {
+                            MemoVaultFileIcon(
+                                isFolder = !isMemo,
+                                tint = if (isMemo) colors.first else folderTint,
+                                modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
+                                iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
+                            )
+                        }
                     }
                     Spacer(Modifier.width(7.dp))
                     Text(
@@ -3140,16 +3171,20 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     val memoIcon = resolveMemoTileIcon(isMemo, fileIcon)
-                    if (memoIcon != null) {
-                        Text(memoIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
-                    } else {
-                        MemoVaultFileIcon(
-                            isFolder = !isMemo,
-                            tint = if (isMemo) colors.first else folderTint,
-                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
-
-                            iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
-                        )
+                    Box(
+                        modifier = Modifier.width(34.dp).height(34.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (memoIcon != null) {
+                            Text(memoIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                        } else {
+                            MemoVaultFileIcon(
+                                isFolder = !isMemo,
+                                tint = if (isMemo) colors.first else folderTint,
+                                modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
+                                iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
+                            )
+                        }
                     }
                     Spacer(Modifier.width(7.dp))
                     Text(

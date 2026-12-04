@@ -267,7 +267,7 @@ private data class EditorSettingsSnapshot(
     val savedThemes: List<String>
 )
 internal fun normalizeAppTheme(savedTheme: String?): String {
-    val value = savedTheme ?: "Ocean"
+    val value = savedTheme ?: "Lavender"
     if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
     val legacyAliases = mapOf(
         "SoftRose" to "Rose", "Rosewood" to "Rose", "Pink" to "Rose",
@@ -295,7 +295,7 @@ internal fun normalizeAppTheme(savedTheme: String?): String {
         "Apricot" to "Coral", "PaleGold" to "Champagne"
     )
     val normalized = legacyAliases[value] ?: value
-    return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Ocean"
+    return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Lavender"
 }
 
 internal val appThemePalette = listOf(
@@ -693,7 +693,7 @@ private fun MemoVaultApp(
     var defaultMemoIcon by remember { mutableStateOf(themePrefs.getString("setting_default_memo_icon", "notebook_pen") ?: "notebook_pen") }
     var defaultFolderIcon by remember { mutableStateOf(themePrefs.getString("setting_default_folder_icon", "folder") ?: "folder") }
     var appTheme by remember {
-        mutableStateOf(normalizeAppTheme(themePrefs.getString("setting_app_theme", "Gray")))
+        mutableStateOf(normalizeAppTheme(themePrefs.getString("setting_app_theme", "Lavender")))
     }
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerTarget by remember { mutableStateOf("app") }
@@ -833,6 +833,16 @@ private fun MemoVaultApp(
         return listOf(File(storage, "Documents"), File(storage, "Download")).any { allowed ->
             val root = runCatching { allowed.canonicalFile }.getOrNull() ?: return@any false
             canonical == root || canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(hasAllFilesAccess) {
+        if (hasAllFilesAccess) {
+            val savedPath = externalAccessPrefs.getString("last_folder_path", null)
+            val savedFolder = savedPath?.let(::File)
+            if (savedFolder != null && savedFolder.isDirectory && isAllowedDevicePath(savedFolder, allowStorageRoot = true)) {
+                setExternalFolder(DocumentFile.fromFile(savedFolder))
+            }
         }
     }
 
@@ -1905,7 +1915,7 @@ private fun MemoVaultApp(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 2.dp)) {
+                            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(start = 9.dp, top = 2.dp, end = 9.dp, bottom = 7.dp)) {
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Notes", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
                                 }
@@ -1920,7 +1930,7 @@ private fun MemoVaultApp(
                                     Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                         Spacer(Modifier.width(13.dp))
-                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(24.dp))
                                     }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -2212,11 +2222,11 @@ private fun MemoVaultApp(
                                 externalRoot = rootDoc
                                 resetBrowserInteractionState()
                                 showExternal = true
-                                setExternalFolder(rootDoc)
+                                setExternalFolder(externalFolder ?: rootDoc)
                             } else if (externalRoot != null) {
                                 resetBrowserInteractionState()
                                 showExternal = true
-                                setExternalFolder(externalRoot)
+                                setExternalFolder(externalFolder ?: externalRoot)
                             } else {
                                 showAllFilesPermissionDialog = true
                             }
@@ -2225,7 +2235,7 @@ private fun MemoVaultApp(
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.width(13.dp))
-                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(24.dp))
                                 }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }

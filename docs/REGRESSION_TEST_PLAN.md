@@ -90,7 +90,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | BR-01 | Grid/list toggle preserves current folder and visible file context. | Device — pending |
 | BR-02 | 2-, 3-, and 4-column layouts render correctly in internal and external storage. | Device — pending |
 | BR-03 | Sort by name, modified date, and size; direction labels and actual order are correct in both storage contexts. | Source fix included — device pending |
-| BR-04 | Search filters filenames without changing or deleting files; verify the documented SAF-folder search scope. | Device — pending |
+| BR-04 | Search filters TXT filenames without changing or deleting files; in SAF mode, matching TXT files nested in descendant folders keep their direct child folder visible as a search result. | Source fix included — device pending |
 | BR-05 | Selection toolbar actions remain available and do not overlap on smaller screens. | Device — pending |
 | BR-06 | Empty folder, empty search, permission-denied, and no-TXT states display correctly. | Device — pending |
 | BR-07 | Internal list mode scrolls vertically when the current folder contains more entries than fit on screen. | Source fix included — device pending |

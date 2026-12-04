@@ -2212,7 +2212,7 @@ private fun MemoVaultApp(
                             } else {
                                 showAllFilesPermissionDialog = true
                             }
-                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.Top) {
+                            }.padding(horizontal = 9.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

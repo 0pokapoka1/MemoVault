@@ -2215,7 +2215,7 @@ private fun MemoVaultApp(
                             }
                             TailEllipsizedText(notesPath, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black)
                         }
-                        Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                        Box(Modifier.width(1.dp).height(34.dp).align(Alignment.Top).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
                             if (hasAllFilesAccess) {
                                 val rootDoc = DocumentFile.fromFile(Environment.getExternalStorageDirectory())

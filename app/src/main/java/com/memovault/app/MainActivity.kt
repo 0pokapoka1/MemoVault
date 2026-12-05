@@ -1380,7 +1380,9 @@ private fun MemoVaultApp(
             } else {
                 val safeName = if (mode == CreateMode.FILE && !name.endsWith(".txt", true)) "$name.txt" else name
                 val target = File(parent, safeName)
-                if (!isSafeChildName(safeName) || !isAllowedDevicePath(target) ||
+                if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
+                    statusMessage = "Tên thư mục này được dành riêng"
+                } else if (!isSafeChildName(safeName) || !isAllowedDevicePath(target) ||
                     runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false).not()
                 ) statusMessage = "Tên không hợp lệ"
                 else if (target.exists()) statusMessage = "Tên đã tồn tại"
@@ -1397,7 +1399,9 @@ private fun MemoVaultApp(
                 CreateMode.FOLDER -> name
             }
             val target = File(currentFolder, safeName)
-            if (!isSafeChildName(safeName) || !isSafeChildPath(root, currentFolder, target)) {
+            if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
+                statusMessage = "Tên thư mục này được dành riêng"
+            } else if (!isSafeChildName(safeName) || !isSafeChildPath(root, currentFolder, target)) {
                 statusMessage = "Tên không hợp lệ"
             } else if (!target.exists()) {
                 if (mode == CreateMode.FILE) {
@@ -2836,7 +2840,7 @@ private fun MemoVaultApp(
                         onClick = {
                             val parent = pickerPath
                             val name = saveAsNewFolderName.trim()
-                            if (parent == null || !isAllowedDevicePath(parent) || name.contains('/') || name.contains('\\')) {
+                            if (parent == null || !isAllowedDevicePath(parent) || !isSafeChildName(name) || isReservedRecycleFolderName(name)) {
                                 statusMessage = "Tên thư mục không hợp lệ"
                             } else {
                                 val created = File(parent, name)

@@ -852,26 +852,16 @@ private fun MemoVaultApp(
         child.name.equals(".recycle", true) || (child.isDirectory && isAllowedDevicePath(child) && containsProtectedRecycle(child))
     }
 
-    fun externalTxtUrisRecursively(root: File): List<Uri> {
-        val result = mutableListOf<Uri>()
-        fun visit(directory: File) {
-            directory.listFiles().orEmpty().forEach { child ->
-                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
-                if (child.isDirectory) visit(child)
-                else if (child.isFile && child.extension.equals("txt", true)) result.add(Uri.fromFile(child))
-            }
-        }
-        if (root.isFile && root.extension.equals("txt", true) && isAllowedDevicePath(root)) result.add(Uri.fromFile(root))
-        else if (root.isDirectory && isAllowedDevicePath(root)) visit(root)
-        return result
-    }
+    fun externalMetadataUrisRecursively(root: File): List<Uri> =
+        collectExternalMetadataRelativePaths(root) { isAllowedDevicePath(it) }
+            .map { relativePath -> Uri.fromFile(File(root, relativePath)) }
 
     fun migrateExternalFolderMetadata(oldRoot: File, newRoot: File) {
         val editor = themePrefs.edit()
         var pinsChanged = false
-        externalTxtUrisRecursively(newRoot).forEach { newUri ->
-            val newFile = File(newUri.path ?: return@forEach)
-            val relative = runCatching { newFile.relativeTo(newRoot).path }.getOrNull() ?: return@forEach
+        collectExternalMetadataRelativePaths(newRoot) { isAllowedDevicePath(it) }.forEach { relative ->
+            val newFile = File(newRoot, relative)
+            val newUri = Uri.fromFile(newFile)
             val oldUri = Uri.fromFile(File(oldRoot, relative))
             val oldThemeKey = "external_theme:$oldUri"
             val oldIconKey = "memo_icon:external:$oldUri"
@@ -879,7 +869,7 @@ private fun MemoVaultApp(
             themePrefs.getString(oldIconKey, null)?.let { editor.putString("memo_icon:external:$newUri", it) }
             editor.remove(oldThemeKey).remove(oldIconKey)
             val oldPin = "external:$oldUri"
-            if (oldPin in pinnedMemoKeys) {
+            if (newFile.isFile && oldPin in pinnedMemoKeys) {
                 pinnedMemoKeys = (pinnedMemoKeys - oldPin) + "external:$newUri"
                 pinsChanged = true
             }
@@ -1140,19 +1130,26 @@ private fun MemoVaultApp(
     }
 
     fun copyThemePrefsRecursively(source: File, target: File) {
-        if (source.isDirectory) {
-            source.listFiles().orEmpty().forEach { child -> copyThemePrefsRecursively(child, File(target, child.name)) }
-        } else {
-            val editor = themePrefs.edit()
-            themePrefs.getString(source.absolutePath, null)?.let { editor.putString(target.absolutePath, it) }
-            themePrefs.getString("memo_icon:internal:${source.absolutePath}", null)?.let {
-                editor.putString("memo_icon:internal:${target.absolutePath}", it)
+        val editor = themePrefs.edit()
+        var hasMetadata = false
+        val copiedPins = mutableSetOf<String>()
+        collectFileTreePathPairs(source, target).forEach { (oldPath, newPath) ->
+            themePrefs.getString(oldPath.absolutePath, null)?.let {
+                editor.putString(newPath.absolutePath, it)
+                hasMetadata = true
             }
-            editor.apply()
-            if (isMemoPinned("internal:${source.absolutePath}")) {
-                pinnedMemoKeys = pinnedMemoKeys + "internal:${target.absolutePath}"
-                persistPinnedMemoKeys()
+            themePrefs.getString("memo_icon:internal:${oldPath.absolutePath}", null)?.let {
+                editor.putString("memo_icon:internal:${newPath.absolutePath}", it)
+                hasMetadata = true
             }
+            if (oldPath.isFile && isMemoPinned("internal:${oldPath.absolutePath}")) {
+                copiedPins.add("internal:${newPath.absolutePath}")
+            }
+        }
+        if (hasMetadata) editor.apply()
+        if (copiedPins.isNotEmpty()) {
+            pinnedMemoKeys = pinnedMemoKeys + copiedPins
+            persistPinnedMemoKeys()
         }
     }
 
@@ -2525,7 +2522,7 @@ private fun MemoVaultApp(
                             recycleProtected = true
                             failed.add(item)
                         } else {
-                            val relatedUris = itemPath?.let { if (it.isDirectory) externalTxtUrisRecursively(it) else listOf(item.uri) }.orEmpty() + item.uri
+                            val relatedUris = itemPath?.let { if (it.isDirectory) externalMetadataUrisRecursively(it) else listOf(item.uri) }.orEmpty() + item.uri
                             val deleted = itemPath != null && isAllowedDevicePath(itemPath) && (if (itemPath.isDirectory) itemPath.deleteRecursively() else itemPath.delete())
                             if (deleted) removeExternalMetadata(relatedUris.distinct()) else failed.add(item)
                         }

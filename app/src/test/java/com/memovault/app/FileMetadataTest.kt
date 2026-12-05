@@ -280,4 +280,12 @@ class FileMetadataTest {
             base.deleteRecursively()
         }
     }
+
+    @Test
+    fun recycleFolderNameIsReservedRegardlessOfCase() {
+        assertEquals(true, isReservedRecycleFolderName(".recycle"))
+        assertEquals(true, isReservedRecycleFolderName(".RECYCLE"))
+        assertEquals(false, isReservedRecycleFolderName("recycle"))
+        assertEquals(false, isReservedRecycleFolderName(".recycle.txt"))
+    }
 }

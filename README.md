@@ -10,6 +10,7 @@ MemoVault is a local-first Android TXT manager and editor built with Kotlin and 
 - In private storage, create, rename, move, copy, cut, paste, and delete files and folders, with safeguards for unsafe operations and unsaved documents.
 - Open multiple documents in tabs. Documents open read-only by default; editing and saving are explicit.
 - Use editor tools including Undo/Redo, font controls, and the UTF toolbar.
+- Use the built-in calculator for arithmetic expressions; its four-entry history lasts only for the current dialog session.
 - Customize the appearance of individual files with preset colors or image-based themes. Imported theme images are stored inside the app.
 - Keep file and folder appearance metadata when supported file operations move or copy items.
 

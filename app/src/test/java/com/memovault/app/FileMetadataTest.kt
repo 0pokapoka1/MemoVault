@@ -40,11 +40,11 @@ class FileMetadataTest {
     }
 
     @Test
-    fun externalMetadataTraversalRejectsDisallowedRoot() {
+    fun externalTxtSearchRejectsDisallowedRoot() {
         val root = Files.createTempDirectory("memovault-external-disallowed").toFile()
         try {
             File(root, "memo.txt").writeText("memo")
-            assertEquals(emptyList<String>(), collectExternalMetadataRelativePaths(root) { false })
+            assertEquals(false, containsExternalTxtMemo(root) { false })
         } finally {
             root.deleteRecursively()
         }
@@ -84,7 +84,7 @@ class FileMetadataTest {
         assertEquals(false, isSafeChildName(".."))
         assertEquals(false, isSafeChildName("../outside.txt"))
         assertEquals(false, isSafeChildName("folder/note.txt"))
-        assertEquals(false, isSafeChildName("folder\\\\note.txt"))
+        assertEquals(false, isSafeChildName("folder\\note.txt"))
         assertEquals(false, isSafeChildName("/absolute/path.txt"))
     }
 

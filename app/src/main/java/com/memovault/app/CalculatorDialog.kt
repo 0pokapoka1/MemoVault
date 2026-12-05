@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Card
@@ -30,7 +29,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,12 +36,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,13 +54,6 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var showHistory by remember { mutableStateOf(false) }
     val history = remember { mutableStateListOf<CalculatorHistoryEntry>() }
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboard?.show()
-    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -146,7 +134,6 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                                                 result = item.result
                                                 error = null
                                                 showHistory = false
-                                                focusRequester.requestFocus()
                                             }
                                             .padding(vertical = 7.dp, horizontal = 4.dp)
                                     ) {
@@ -167,19 +154,12 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                     ) {
                         OutlinedTextField(
                             value = expression,
-                            onValueChange = { value ->
-                                if (value.length <= 160 && value.all { it.isDigit() || it in ".,()+-−*/×÷ " }) {
-                                    expression = value
-                                    result = ""
-                                    error = null
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester),
+                            onValueChange = {},
+                            modifier = Modifier.fillMaxWidth(),
+                            readOnly = true,
                             singleLine = true,
+                            cursorBrush = SolidColor(Color.Transparent),
                             textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = androidx.compose.ui.text.style.TextAlign.End),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             placeholder = { Text("Nhập phép tính", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End) }
                         )
                         if (error != null) {
@@ -198,7 +178,7 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                         listOf("7", "8", "9", "÷"),
                         listOf("4", "5", "6", "×"),
                         listOf("1", "2", "3", "−"),
-                        listOf("(", ")", "0", "+"),
+                        listOf("(", "0", ")", "+"),
                         listOf("C", "⌫", ".", "=")
                     )
                     rows.forEach { row ->

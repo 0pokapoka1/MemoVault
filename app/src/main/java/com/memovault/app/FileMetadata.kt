@@ -181,3 +181,41 @@ internal fun collectInternalBrowserEntries(
     visit(currentFolder)
     return matches
 }
+/**
+ * Copies an internal file tree without following paths outside Notes, recursing
+ * through directory-link cycles, or copying a directory into itself.
+ */
+internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): Boolean {
+    if (target.exists() || !isWithinDirectory(allowedRoot, source) ||
+        !isWithinDirectory(allowedRoot, target) ||
+        (source.isDirectory && isWithinDirectory(source, target))
+    ) return false
+
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun copy(currentSource: File, currentTarget: File): Boolean {
+        if (!isWithinDirectory(allowedRoot, currentSource) || currentTarget.exists()) return false
+
+        return if (currentSource.isDirectory) {
+            val canonicalPath = runCatching { currentSource.canonicalPath }.getOrNull() ?: return false
+            if (!visitedDirectories.add(canonicalPath)) return false
+            val children = currentSource.listFiles() ?: return false
+            if (!currentTarget.mkdir()) return false
+            val copied = children.all { child ->
+                copy(child, File(currentTarget, child.name))
+            }
+            if (!copied) currentTarget.deleteRecursively()
+            copied
+        } else {
+            runCatching {
+                currentSource.copyTo(currentTarget, overwrite = false)
+                true
+            }.getOrElse {
+                currentTarget.delete()
+                false
+            }
+        }
+    }
+
+    return runCatching { copy(source, target) }.getOrDefault(false)
+}

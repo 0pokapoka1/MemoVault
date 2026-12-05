@@ -374,7 +374,7 @@ internal fun resolveBrowserEntryAction(isDirectory: Boolean, selectionMode: Bool
 }
 
 internal fun resolveExternalBrowserEntryAction(isDirectory: Boolean, selectionMode: Boolean): BrowserEntryAction =
-    resolveBrowserEntryAction(isDirectory, selectionMode, allowDirectorySelection = false)
+    resolveBrowserEntryAction(isDirectory, selectionMode, allowDirectorySelection = true)
 
 internal fun nextSortDirectionLabel(mode: SortMode, sortReversed: Boolean): String {
     val nextOrderIsDescending = when (mode) {
@@ -883,6 +883,105 @@ private fun MemoVaultApp(
             pinnedMemoKeys = pinnedMemoKeys - removePins
             persistPinnedMemoKeys()
         }
+    }
+
+    fun isExternalRootFolder(item: File): Boolean {
+        val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
+        val canonical = runCatching { item.canonicalFile }.getOrNull() ?: return false
+        return canonical.parentFile == storage &&
+            (canonical.name.equals("Documents", true) || canonical.name.equals("Download", true))
+    }
+
+    fun externalTreePaths(source: File): List<File>? {
+        val result = mutableListOf<File>()
+        val visited = mutableSetOf<String>()
+        fun visit(item: File): Boolean {
+            if (java.nio.file.Files.isSymbolicLink(item.toPath()) || !isAllowedDevicePath(item)) return false
+            val canonical = runCatching { item.canonicalFile }.getOrNull() ?: return false
+            if (!visited.add(canonical.path)) return false
+            result.add(item)
+            if (item.isDirectory) {
+                val children = item.listFiles() ?: return false
+                for (child in children) {
+                    if (child.name.equals(".recycle", true) || !visit(child)) return false
+                }
+            } else if (!item.isFile) return false
+            return true
+        }
+        return if (visit(source)) result else null
+    }
+
+    fun copyExternalTreeSafely(source: File, target: File): Boolean {
+        if (target.exists() || isExternalRootFolder(source)) return false
+        val sourcePaths = externalTreePaths(source) ?: return false
+        val parent = target.parentFile ?: return false
+        if (!isAllowedDevicePath(parent) || !isAllowedDevicePath(target) ||
+            java.nio.file.Files.isSymbolicLink(target.toPath()) ||
+            !runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false) ||
+            (source.isDirectory && runCatching { target.canonicalPath.startsWith(source.canonicalPath + File.separator) }.getOrDefault(true))
+        ) return false
+        val created = mutableListOf<File>()
+        fun copyNode(src: File, dst: File): Boolean {
+            if (src.isDirectory) {
+                if (!dst.mkdir()) return false
+                created.add(dst)
+                for (child in src.listFiles() ?: return false) {
+                    if (child.name.equals(".recycle", true) || !copyNode(child, File(dst, child.name))) return false
+                }
+                return true
+            }
+            if (!src.isFile || !dst.createNewFile()) return false
+            created.add(dst)
+            src.inputStream().use { input -> dst.outputStream().use { output -> input.copyTo(output) } }
+            return true
+        }
+        val ok = runCatching { copyNode(source, target) }.getOrDefault(false)
+        if (!ok) created.asReversed().forEach { runCatching { it.delete() } }
+        return ok && sourcePaths.isNotEmpty()
+    }
+
+    fun deleteExternalTreeSafely(source: File): Boolean {
+        if (isExternalRootFolder(source)) return false
+        val paths = externalTreePaths(source) ?: return false
+        if (paths.isEmpty()) return false
+        return paths.sortedByDescending { it.absolutePath.length }.all { item ->
+            isAllowedDevicePath(item) && !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
+        }
+    }
+
+    fun copyExternalMetadata(source: File, target: File) {
+        val paths = externalTreePaths(source) ?: listOf(source)
+        val editor = themePrefs.edit()
+        paths.forEach { old ->
+            val relative = if (old == source) "." else old.relativeTo(source).path
+            val new = if (relative == ".") target else File(target, relative)
+            themePrefs.getString("external_theme:${old.uri}", null)?.let { editor.putString("external_theme:${new.uri}", it) }
+            themePrefs.getString("memo_icon:external:${old.uri}", null)?.let { editor.putString("memo_icon:external:${new.uri}", it) }
+            if (isMemoPinned("external:${old.uri}")) pinnedMemoKeys = pinnedMemoKeys + "external:${new.uri}"
+        }
+        editor.apply()
+        persistPinnedMemoKeys()
+    }
+
+    fun removeExternalTreeMetadata(source: File) {
+        val paths = externalTreePaths(source) ?: listOf(source)
+        removeExternalMetadata(paths.map { it.uri })
+    }
+
+    fun migrateExternalMetadata(source: File, target: File, pathsBeforeRename: List<File>) {
+        val editor = themePrefs.edit()
+        pathsBeforeRename.forEach { old ->
+            val relative = if (old == source) "." else old.relativeTo(source).path
+            val new = if (relative == ".") target else File(target, relative)
+            themePrefs.getString("external_theme:${old.uri}", null)?.let {
+                editor.remove("external_theme:${old.uri}").putString("external_theme:${new.uri}", it)
+            }
+            themePrefs.getString("memo_icon:external:${old.uri}", null)?.let {
+                editor.remove("memo_icon:external:${old.uri}").putString("memo_icon:external:${new.uri}", it)
+            }
+        }
+        editor.apply()
+        migratePinnedMemoKeys("external:${source.uri}", "external:${target.uri}", source.isDirectory)
     }
 
     fun openStorageInputStream(uri: Uri): java.io.InputStream? {
@@ -2073,12 +2172,12 @@ private fun MemoVaultApp(
                     onToggleActionMenu = { showActionMenu = !showActionMenu },
                     onDismissSort = { showSortMenu = false },
                     accent = appThemeAccent,
-                    selectAllEnabled = externalItems.any { it.isFile },
-                    selectAllDescription = if (areAllEntriesSelected(selectedExternalFiles, externalItems.filter { it.isFile })) "Bỏ chọn tất cả" else "Chọn tất cả",
+                    selectAllEnabled = externalItems.any { !isExternalRootFolder(it) },
+                    selectAllDescription = if (areAllEntriesSelected(selectedExternalFiles, externalItems.filterNot(::isExternalRootFolder))) "Bỏ chọn tất cả" else "Chọn tất cả",
                     onSelectAll = {
-                        val selectableFiles = externalItems.filter { it.isFile }
-                        if (areAllEntriesSelected(selectedExternalFiles, selectableFiles)) selectedExternalFiles.clear()
-                        else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(selectableFiles) }
+                        val selectableItems = externalItems.filterNot(::isExternalRootFolder)
+                        if (areAllEntriesSelected(selectedExternalFiles, selectableItems)) selectedExternalFiles.clear()
+                        else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(selectableItems) }
                     },
                     hasSelection = hasExternalSelection,
                     canPaste = hasClipboard && folder?.uri != externalRoot?.uri,
@@ -2090,9 +2189,9 @@ private fun MemoVaultApp(
                     hasClipboard = hasClipboard,
                     onCopy = {
                         val dirtyExternal = selectedExternalFiles.firstOrNull { item ->
-                            tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri && !doc.savedState.value }
+                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) && !doc.savedState.value }
                         }
-                        if (selectedExternalFiles.any { it.isDirectory }) statusMessage = "Chỉ sao chép tệp TXT; thư mục có thể đổi tên hoặc xóa"
+                        if (selectedExternalFiles.any(::isExternalRootFolder)) statusMessage = "Không thể sao chép trực tiếp Documents hoặc Download"
                         else if (dirtyExternal != null) statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi sao chép"
                         else {
                             clipboardFiles.clear(); clipboardExternalFiles.clear()
@@ -2102,7 +2201,12 @@ private fun MemoVaultApp(
                         }
                     },
                     onCut = {
-                        if (selectedExternalFiles.any { it.isDirectory }) statusMessage = "Chỉ di chuyển tệp TXT; thư mục có thể đổi tên hoặc xóa"
+                        val invalidRoot = selectedExternalFiles.any(::isExternalRootFolder)
+                        val dirtyExternal = selectedExternalFiles.firstOrNull { item ->
+                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) && !doc.savedState.value }
+                        }
+                        if (invalidRoot) statusMessage = "Không thể cắt trực tiếp Documents hoặc Download"
+                        else if (dirtyExternal != null) statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi di chuyển"
                         else {
                             clipboardFiles.clear(); clipboardExternalFiles.clear()
                             clipboardExternalFiles.addAll(selectedExternalFiles)
@@ -2154,7 +2258,7 @@ private fun MemoVaultApp(
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                     BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
                                 }
-                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
+                            }, onLongClick = { if (!isExternalRootFolder(item)) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
                         }
                     }
                 } else {
@@ -2170,7 +2274,7 @@ private fun MemoVaultApp(
                                         BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                         BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
                                     }
-                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                }, onLongClick = { if (!isExternalRootFolder(item)) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null

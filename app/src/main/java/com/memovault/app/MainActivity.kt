@@ -2598,29 +2598,46 @@ private fun MemoVaultApp(
     }
 
     if (showExternalBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
-            confirmButton = { Button(onClick = {
-                val hasOpen = selectedExternalFiles.any { item ->
-                    tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri }
-                }
-                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
-                else {
-                    val failed = mutableListOf<File>()
-                    selectedExternalFiles.toList().forEach { item ->
-                        val itemPath = item.uri.path?.let(::File)
-                        val deleted = item.isFile && item.extension.equals("txt", true) &&
-                            itemPath != null && isAllowedDevicePath(itemPath) && itemPath.delete()
-                        if (deleted) removeExternalMetadata(listOf(item.uri)) else failed.add(item)
+        AlertDialog(
+            onDismissRequest = { showExternalBulkDeleteConfirm = false },
+            title = { Text("Xóa ${selectedExternalFiles.size} mục?") },
+            text = {
+                Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } +
+                    if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "")
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = {
+                    val hasOpen = selectedExternalFiles.any { item ->
+                        tabs.any { doc ->
+                            doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                                openPath == item.absolutePath ||
+                                    (item.isDirectory && openPath.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                            } == true
+                        }
                     }
-                    selectedExternalFiles.clear()
-                    selectedExternalFiles.addAll(failed)
-                    showActionMenu = failed.isNotEmpty()
-                    statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
-                        else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
-                    refreshKey++
-                }
-                showExternalBulkDeleteConfirm = false
-            }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })
+                    if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
+                    else {
+                        val failed = mutableListOf<File>()
+                        selectedExternalFiles.toList().forEach { item ->
+                            val paths = externalTreePaths(item)
+                            val deleted = !isExternalRootFolder(item) && paths != null &&
+                                paths.all { isAllowedDevicePath(it) } && deleteExternalTreeSafely(item)
+                            if (deleted) removeExternalMetadata(paths!!.map { it.uri }) else failed.add(item)
+                        }
+                        selectedExternalFiles.clear()
+                        selectedExternalFiles.addAll(failed)
+                        showActionMenu = failed.isNotEmpty()
+                        statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
+                            else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+                        refreshKey++
+                    }
+                    showExternalBulkDeleteConfirm = false
+                }) { Text("Xóa") }
+            },
+            dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } }
+        )
     }
 
     if (infoFile != null) {

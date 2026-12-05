@@ -3186,7 +3186,7 @@ private fun MemoVaultApp(
 
     if (showEditorSettings) {
         AlertDialog(onDismissRequest = { cancelEditorSettings() }, title = { Text("Cài đặt trình soạn thảo") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Hiển thị số dòng", Modifier.weight(1f))
                     Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF59636D), checkedTrackColor = Color(0xFFCFD6DA), uncheckedThumbColor = Color(0xFF89939B), uncheckedTrackColor = Color(0xFFE6E9EB)))
@@ -3200,8 +3200,10 @@ private fun MemoVaultApp(
                             shape = SegmentedButtonDefaults.itemShape(i, 3), colors = SegmentedButtonDefaults.colors(activeContainerColor = Color(0xFFE1E6E9), activeContentColor = Color(0xFF39434B), inactiveContainerColor = Color(0xFFF0F2F3), inactiveContentColor = Color(0xFF59636D))) { Text(when (f) { "Sans" -> "Sans"; "Serif" -> "Serif"; else -> "Code" }) }
                     }
                 }
-                Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
-                Text("Giao diện tối sẽ tạm dùng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
+                    Text("Giao diện tối sẽ tạm dùng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 val activeDoc = selectedDocument
                 val fileThemes = fileThemePresets
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -3219,6 +3221,7 @@ private fun MemoVaultApp(
                         })
                     }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = {
                     colorPickerTarget = "memo"
                     val initialColors = activeDoc?.let { themeTileColors(it.editorTheme.value, appThemeAccent) }
@@ -3228,6 +3231,7 @@ private fun MemoVaultApp(
                     showColorPicker = true
                 }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo giao diện từ màu") }
                 TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm giao diện") }
+                }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1f) }
@@ -3263,6 +3267,7 @@ private fun MemoVaultApp(
                         themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = {
                     activeDoc?.let { doc ->
                         if (savedThemes.none { it == doc.editorTheme.value }) {
@@ -3277,6 +3282,7 @@ private fun MemoVaultApp(
                     showEditorSettings = false
                     showThemeManager = true
                 }) { Text("Quản lý giao diện đã lưu (${savedThemes.size})") }
+                }
                 Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của giao diện; độ nhòe ảnh độc lập với độ sáng/tối và không làm ảnh trong suốt.",
                     style = MaterialTheme.typography.bodySmall)
             } }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,

@@ -1379,16 +1379,23 @@ private fun MemoVaultApp(
                         blockedReason = "Đường dẫn đích không hợp lệ"
                     else -> {
                         val pathsBefore = externalTreePaths(sourcePath)
-                        val copied = pathsBefore != null && copyExternalTreeSafely(sourcePath, target)
-                        if (copied) {
-                            copyExternalMetadata(sourcePath, target)
-                            completedExternal.add(src)
-                            success++
-                            if (clipboardIsCut) {
-                                if (deleteExternalTreeSafely(sourcePath)) removeExternalMetadata(pathsBefore!!.map { it.uri })
-                                else moveDeleteFailed = true
-                            }
-                        } else blockedReason = "Không thể sao chép ${name}"
+                        if (pathsBefore == null) {
+                            blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
+                        } else if (clipboardIsCut) {
+                            val moved = runCatching { sourcePath.renameTo(target) }.getOrDefault(false)
+                            if (moved) {
+                                migrateExternalMetadata(sourcePath, target, pathsBefore)
+                                completedExternal.add(src)
+                                success++
+                            } else blockedReason = "Không thể di chuyển ${name}"
+                        } else {
+                            val copied = copyExternalTreeSafely(sourcePath, target)
+                            if (copied) {
+                                copyExternalMetadata(sourcePath, target)
+                                completedExternal.add(src)
+                                success++
+                            } else blockedReason = "Không thể sao chép ${name}"
+                        }
                     }
                 }
             }

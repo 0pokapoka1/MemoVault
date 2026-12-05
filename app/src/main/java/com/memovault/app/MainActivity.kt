@@ -2764,9 +2764,10 @@ private fun MemoVaultApp(
                 externalRenameKeyboard?.show()
             }
         }
+        val renamingDirectory = renameExternalFile?.isDirectory == true
         AlertDialog(
             onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
-            title = { Text("Đổi tên tệp trong bộ nhớ thiết bị") },
+            title = { Text(if (renamingDirectory) "Đổi tên thư mục" else "Đổi tên tệp") },
             text = {
                 OutlinedTextField(
                     value = androidx.compose.ui.text.input.TextFieldValue(renameExternalInput, androidx.compose.ui.text.TextRange(renameExternalInput.length)),
@@ -2774,7 +2775,7 @@ private fun MemoVaultApp(
                     modifier = Modifier.focusRequester(externalRenameFocusRequester),
                     singleLine = true,
                     label = { Text("Tên mới") },
-                    suffix = { Text(".txt") }
+                    suffix = { if (!renamingDirectory) Text(".txt") }
                 )
             },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -2783,46 +2784,38 @@ private fun MemoVaultApp(
                 Button(onClick = {
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
-                    val baseName = if (entered.endsWith(".txt", true)) entered.dropLast(4) else entered
-                    val newName = "$baseName.txt"
-                    if (source == null || !source.isFile || !isSafeChildName(baseName)) {
-                        statusMessage = "Tên không hợp lệ"
-                    } else if (tabs.any { doc -> doc.isExternal && doc.externalUri == source.uri }) {
-                        statusMessage = "Hãy đóng tệp đang mở trước khi đổi tên"
-                    } else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true ||
-                        source.parentFile?.let { parent ->
-                            val destination = File(parent, newName)
-                            !java.nio.file.Files.isSymbolicLink(destination.toPath()) && isAllowedDevicePath(destination) &&
+                    val baseName = if (source?.isFile == true && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
+                    val newName = if (source?.isFile == true) "$baseName.txt" else entered
+                    val sourcePath = source?.uri?.path?.let(::File)
+                    val destination = if (sourcePath?.parentFile != null) File(sourcePath.parentFile, newName) else null
+                    val pathsBefore = sourcePath?.let(::externalTreePaths)
+                    val openSource = sourcePath != null && tabs.any { doc ->
+                        doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                            openPath == sourcePath.absolutePath ||
+                                (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                        } == true
+                    }
+                    val valid = source != null && sourcePath != null && destination != null &&
+                        !isExternalRootFolder(sourcePath) && isAllowedDevicePath(sourcePath) &&
+                        isSafeChildName(newName) &&
+                        !(sourcePath.isDirectory && isReservedRecycleFolderName(newName)) &&
+                        sourcePath.parentFile?.let { parent ->
+                            isAllowedDevicePath(parent) && isAllowedDevicePath(destination) &&
+                                !java.nio.file.Files.isSymbolicLink(destination.toPath()) &&
                                 runCatching { destination.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false)
-                        } != true
-                    ) {
-                        statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
-                    } else if (source.parentFile?.findFile(newName) != null) {
-                        statusMessage = "Tên đã tồn tại"
-                    } else {
-                        val oldUri = source.uri
-                        val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
-                        val oldIcon = themePrefs.getString("memo_icon:external:$oldUri", null)
-                        val renamedFile = File(source.parentFile, newName)
-                        val ok = runCatching { source.renameTo(renamedFile) }.getOrDefault(false)
-                        if (ok) {
-                            val renamed = source.parentFile?.findFile(newName)
-                                ?: source.parentFile?.listFiles()?.firstOrNull { it.name == newName }
-                            if (renamed != null) {
-                                migratePinnedMemoKeys("external:$oldUri", "external:" + renamed.uri)
-                                val editor = themePrefs.edit()
-                                    .remove("external_theme:$oldUri")
-                                    .remove("memo_icon:external:$oldUri")
-                                oldTheme?.let { editor.putString("external_theme:${renamed.uri}", it) }
-                                oldIcon?.let { editor.putString("memo_icon:external:${renamed.uri}", it) }
-                                editor.apply()
-                                statusMessage = "Đã đổi tên tệp"
-                            } else {
-                                statusMessage = "Đã đổi tên nhưng chưa thể cập nhật metadata của tệp"
-                            }
-                            refreshKey++
-                        } else {
-                            statusMessage = "Không thể đổi tên tệp tại vị trí này"
+                        } == true
+                    when {
+                        !valid -> statusMessage = "Tên hoặc vị trí không hợp lệ"
+                        openSource -> statusMessage = "Hãy đóng các tệp đang mở trong mục này trước khi đổi tên"
+                        destination!!.exists() -> statusMessage = "Tên đã tồn tại"
+                        pathsBefore == null -> statusMessage = "Không thể truy cập đầy đủ nội dung thư mục"
+                        else -> {
+                            val ok = runCatching { sourcePath!!.renameTo(destination!!) }.getOrDefault(false)
+                            if (ok) {
+                                migrateExternalMetadata(sourcePath!!, destination!!, pathsBefore!!)
+                                statusMessage = if (sourcePath!!.isDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
+                                refreshKey++
+                            } else statusMessage = "Không thể đổi tên tại vị trí này"
                         }
                     }
                     renameExternalFile = null
@@ -2834,6 +2827,7 @@ private fun MemoVaultApp(
             }
         )
     }
+
     if (showSaveAsDialog && pendingSaveAs != null) {
         val defaultDeviceFolder = externalFolder?.takeIf { it.uri != externalRoot?.uri && it.canWrite() && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
             ?: deviceFolder("Documents") ?: deviceFolder("Download")

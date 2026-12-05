@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +26,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -152,15 +152,25 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.End
                     ) {
-                        OutlinedTextField(
+                        BasicTextField(
                             value = expression,
                             onValueChange = {},
                             modifier = Modifier.fillMaxWidth(),
                             readOnly = true,
                             singleLine = true,
                             cursorBrush = SolidColor(Color.Transparent),
-                            textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = androidx.compose.ui.text.style.TextAlign.End),
-                            placeholder = { Text("Nhập phép tính", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End) }
+                            textStyle = MaterialTheme.typography.titleMedium.copy(
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            decorationBox = { innerTextField ->
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                    if (expression.isEmpty()) {
+                                        Text("Nhập phép tính", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    innerTextField()
+                                }
+                            }
                         )
                         if (error != null) {
                             Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
@@ -217,7 +227,6 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                                                     expression += key
                                                     result = ""
                                                     error = null
-                                                    focusRequester.requestFocus()
                                                 }
                                             }
                                         },

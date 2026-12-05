@@ -1751,27 +1751,13 @@ private fun MemoVaultApp(
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                         val savedScrollY = doc.scrollY
-                                        var restoringSavedScroll = savedScrollY > 0
                                         if (savedScrollY > 0) {
-                                            // Wait for a real layout before restoring; early scrollTo can be clamped to zero.
-                                            val restoreOnLayout = object : android.view.View.OnLayoutChangeListener {
-                                                override fun onLayoutChange(
-                                                    view: android.view.View,
-                                                    left: Int, top: Int, right: Int, bottom: Int,
-                                                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
-                                                ) {
-                                                    if (view.width <= 0 || view.height <= 0) return
-                                                    view.removeOnLayoutChangeListener(this)
-                                                    view.postOnAnimation {
-                                                        view.postOnAnimation {
-                                                            scrollTo(0, savedScrollY)
-                                                            doc.scrollY = scrollY
-                                                            restoringSavedScroll = false
-                                                        }
-                                                    }
+                                            // Restore after the editor has completed its first layout pass.
+                                            post {
+                                                postOnAnimation {
+                                                    scrollTo(0, savedScrollY)
                                                 }
                                             }
-                                            addOnLayoutChangeListener(restoreOnLayout)
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
@@ -1810,7 +1796,7 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         setOnScrollChangeListener { _, _, currentScrollY, _, _ ->
-                                            if (!restoringSavedScroll) doc.scrollY = currentScrollY
+                                            doc.scrollY = currentScrollY
                                         }
                                         doc.editorRevision.value++
                                     }
@@ -1840,12 +1826,7 @@ private fun MemoVaultApp(
                                 onRelease = { editor ->
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
-                                    // Keep the last scroll position captured by the listener if detaching
-                                    // has already reset the View's own scrollY to zero.
-                                    val releaseScrollY = editor.scrollY
-                                    if (releaseScrollY > 0 || doc.scrollY == 0) {
-                                        doc.scrollY = releaseScrollY
-                                    }
+                                    doc.scrollY = editor.scrollY
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++

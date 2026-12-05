@@ -325,7 +325,7 @@ internal val appThemePalette = listOf(
 internal val fileThemePresets = listOf(
     "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
     "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
-    "Blossom", "Lagoon", "Citrine", "Carbon"
+    "Blossom", "Lagoon"
 )
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }
@@ -637,7 +637,7 @@ private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onCli
     val photo = parts.firstOrNull() == "Photo"
     val bitmap = remember(theme) { if (photo) parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } else null }
     val colors = themeTileColors(theme, fallback)
-    Box(Modifier.size(46.dp).clip(CircleShape).background(colors.second)
+    Box(Modifier.size(36.dp).clip(CircleShape).background(colors.second)
         .clickable(onClick = onClick)
         .then(if (selected) Modifier.drawBehind {
             drawCircle(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
@@ -3164,14 +3164,14 @@ private fun MemoVaultApp(
                     }
                 }
                 Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
-                Text("Khi bật giao diện tối, mọi giao diện riêng sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Giao diện tối sẽ tạm dùng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val activeDoc = selectedDocument
                 val fileThemes = fileThemePresets
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
+                    columns = GridCells.Fixed(6),
                     modifier = Modifier.fillMaxWidth().height(124.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(fileThemes) { theme ->
                         ThemeSwatch(theme, activeDoc?.editorTheme?.value == theme, appThemeAccent, onClick = {

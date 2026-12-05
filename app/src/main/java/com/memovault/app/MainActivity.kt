@@ -2251,7 +2251,9 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
-                                when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
+                                if (isExternalRootFolder(item)) {
+                                    setExternalFolder(item); externalQuery = ""
+                                } else when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
                                     BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                     BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
@@ -2267,7 +2269,9 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
+                                    if (isExternalRootFolder(item)) {
+                                        setExternalFolder(item); externalQuery = ""
+                                    } else when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
                                         BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                         BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                         BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
@@ -2671,7 +2675,7 @@ private fun MemoVaultApp(
         val modified = item.lastModified().takeIf { it > 0L }
         AlertDialog(
             onDismissRequest = { infoExternal = null },
-            title = { Text("Thông tin tệp") },
+            title = { Text(if (item.isDirectory) "Thông tin thư mục" else "Thông tin tệp") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Tên: ${displayEntryName(item.name, item.isDirectory)}")
@@ -2795,6 +2799,7 @@ private fun MemoVaultApp(
                                 (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
                         } == true
                     }
+                    val wasDirectory = sourcePath?.isDirectory == true
                     val valid = source != null && sourcePath != null && destination != null &&
                         !isExternalRootFolder(sourcePath) && isAllowedDevicePath(sourcePath) &&
                         isSafeChildName(newName) &&
@@ -2813,7 +2818,7 @@ private fun MemoVaultApp(
                             val ok = runCatching { sourcePath!!.renameTo(destination!!) }.getOrDefault(false)
                             if (ok) {
                                 migrateExternalMetadata(sourcePath!!, destination!!, pathsBefore!!)
-                                statusMessage = if (sourcePath!!.isDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
+                                statusMessage = if (wasDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
                                 refreshKey++
                             } else statusMessage = "Không thể đổi tên tại vị trí này"
                         }

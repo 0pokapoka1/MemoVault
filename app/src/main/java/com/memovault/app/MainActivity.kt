@@ -3039,8 +3039,13 @@ private fun MemoVaultApp(
                         }
                     }
                     HorizontalDivider()
+                    TextButton(onClick = {
+                        colorPickerTarget = "app"
+                        pickerColor = appThemeAccent
+                        showColorPicker = true
+                    }) { Icon(Icons.Default.Palette, null); Text("  Chọn màu tùy chỉnh") }
                     Text("Biểu tượng mặc định", style = MaterialTheme.typography.titleSmall)
-                    Text("Thay đổi biểu tượng cho toàn bộ mục đang dùng biểu tượng mặc định. Biểu tượng đã chọn riêng sẽ được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Đổi biểu tượng mặc định cho thư mục và TXT. Biểu tượng đã tùy chỉnh riêng được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Thư mục", Modifier.weight(1f))
                         MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon)
@@ -3051,11 +3056,6 @@ private fun MemoVaultApp(
                         MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon)
                         TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
-                    TextButton(onClick = {
-                        colorPickerTarget = "app"
-                        pickerColor = appThemeAccent
-                        showColorPicker = true
-                    }) { Icon(Icons.Default.Palette, null); Text("  Chọn màu tùy chỉnh") }
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,

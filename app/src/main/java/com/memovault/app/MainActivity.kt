@@ -2613,9 +2613,17 @@ private fun MemoVaultApp(
     }
 
     if (fileAction != null) {
+        val renameFocusRequester = remember(actionFile) { FocusRequester() }
+        val renameKeyboard = LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(actionFile) {
+            if (actionFile != null) {
+                renameFocusRequester.requestFocus()
+                renameKeyboard?.show()
+            }
+        }
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
             title = { Text("Đổi tên") },
-            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.isFile == true && actionFile?.extension.equals("txt", true)) Text(".txt") }) },
+            text = { OutlinedTextField(value = androidx.compose.ui.text.input.TextFieldValue(actionInput, androidx.compose.ui.text.TextRange(actionInput.length)), onValueChange = { actionInput = it.text }, modifier = Modifier.focusRequester(renameFocusRequester), singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.isFile == true && actionFile?.extension.equals("txt", true)) Text(".txt") }) },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
@@ -2642,10 +2650,18 @@ private fun MemoVaultApp(
             dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
     }
     if (renameExternalFile != null) {
+        val externalRenameFocusRequester = remember(renameExternalFile) { FocusRequester() }
+        val externalRenameKeyboard = LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(renameExternalFile) {
+            if (renameExternalFile != null) {
+                externalRenameFocusRequester.requestFocus()
+                externalRenameKeyboard?.show()
+            }
+        }
         AlertDialog(
             onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
             title = { Text(if (renameExternalFile?.isDirectory == true) "Đổi tên thư mục" else "Đổi tên tệp trong bộ nhớ thiết bị") },
-            text = { OutlinedTextField(value = renameExternalInput, onValueChange = { renameExternalInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (renameExternalFile?.isFile == true) Text(".txt") }) },
+            text = { OutlinedTextField(value = androidx.compose.ui.text.input.TextFieldValue(renameExternalInput, androidx.compose.ui.text.TextRange(renameExternalInput.length)), onValueChange = { renameExternalInput = it.text }, modifier = Modifier.focusRequester(externalRenameFocusRequester), singleLine = true, label = { Text("Tên mới") }, suffix = { if (renameExternalFile?.isFile == true) Text(".txt") }) },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
@@ -3048,12 +3064,12 @@ private fun MemoVaultApp(
                     Text("Đổi biểu tượng mặc định cho thư mục và TXT. Biểu tượng đã tùy chỉnh riêng được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Thư mục", Modifier.weight(1f))
-                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon)
+                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon, strokeScale = 0.68f)
                         TextButton(onClick = { defaultIconPickerTarget = "folder"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("TXT / Ghi chú", Modifier.weight(1f))
-                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon)
+                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon, strokeScale = 0.68f)
                         TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                 }
@@ -3186,7 +3202,7 @@ private fun MemoVaultApp(
 
     if (showEditorSettings) {
         AlertDialog(onDismissRequest = { cancelEditorSettings() }, title = { Text("Cài đặt trình soạn thảo") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Hiển thị số dòng", Modifier.weight(1f))
                     Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF59636D), checkedTrackColor = Color(0xFFCFD6DA), uncheckedThumbColor = Color(0xFF89939B), uncheckedTrackColor = Color(0xFFE6E9EB)))
@@ -3541,9 +3557,9 @@ internal val defaultFolderIconOptions = listOf(
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
 
 @Composable
-private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier, iconStyle: String = if (isFolder) "folder" else "notebook_pen") {
+private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier, iconStyle: String = if (isFolder) "folder" else "notebook_pen", strokeScale: Float = 1f) {
     Canvas(modifier) {
-        val w=size.width; val h=size.height; val sw=(w*.075f).coerceAtLeast(1.4.dp.toPx())
+        val w=size.width; val h=size.height; val sw=(w*.075f*strokeScale).coerceAtLeast(1.dp.toPx())
         val stroke=androidx.compose.ui.graphics.drawscope.Stroke(width=sw,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
         fun line(x1:Float,y1:Float,x2:Float,y2:Float,width:Float=sw){drawLine(tint,androidx.compose.ui.geometry.Offset(w*x1,h*y1),androidx.compose.ui.geometry.Offset(w*x2,h*y2),width)}
         if(isFolder){

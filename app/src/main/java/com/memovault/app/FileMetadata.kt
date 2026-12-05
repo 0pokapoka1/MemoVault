@@ -139,3 +139,45 @@ internal fun resolveSavedFileTheme(entry: String): String {
         name in fileThemePresets || name in legacyNames
     ) entry else entry.substringAfter("|", "Default")
 }
+/**
+ * Lists or searches an internal browser folder without escaping the Notes root.
+ * Canonical directory tracking prevents recursive searches from following link cycles.
+ */
+internal fun collectInternalBrowserEntries(
+    root: File,
+    currentFolder: File,
+    query: String
+): List<File> {
+    if (!isWithinDirectory(root, currentFolder)) return emptyList()
+
+    if (query.isBlank()) {
+        return currentFolder.listFiles().orEmpty().filter { child ->
+            isWithinDirectory(root, child) &&
+                !(child.isDirectory && child.name.equals(".recycle", ignoreCase = true))
+        }
+    }
+
+    val matches = mutableListOf<File>()
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File) {
+        if (!isWithinDirectory(root, directory)) return
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return
+        if (!visitedDirectories.add(canonicalPath)) return
+
+        directory.listFiles().orEmpty().forEach { child ->
+            if (!isWithinDirectory(root, child)) return@forEach
+            if (child.isDirectory) {
+                if (!child.name.equals(".recycle", ignoreCase = true)) {
+                    if (child.name.contains(query, ignoreCase = true)) matches.add(child)
+                    visit(child)
+                }
+            } else if (child.name.contains(query, ignoreCase = true)) {
+                matches.add(child)
+            }
+        }
+    }
+
+    visit(currentFolder)
+    return matches
+}

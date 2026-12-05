@@ -160,3 +160,11 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
 
     return runCatching { copy(source, target) }.getOrDefault(false)
 }
+/** Confirms that a destination resolves as a direct child of an allowed parent. */
+internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean = runCatching {
+    val canonicalParent = parent.canonicalFile
+    val canonicalCandidate = candidate.canonicalFile
+    isWithinDirectory(root, canonicalParent) &&
+        isWithinDirectory(root, canonicalCandidate) &&
+        canonicalCandidate.parentFile == canonicalParent
+}.getOrDefault(false)

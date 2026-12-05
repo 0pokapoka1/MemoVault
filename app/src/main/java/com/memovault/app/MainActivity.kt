@@ -2425,7 +2425,7 @@ private fun MemoVaultApp(
     }
 
     if (showPasteConflictDialog) {
-        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên tệp bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên tệp bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè tệp có sẵn. Hãy đổi tên tệp đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showPasteConflictDialog = false }) { Text("Đã hiểu") } })
     }
 

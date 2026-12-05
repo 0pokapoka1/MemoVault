@@ -3337,8 +3337,7 @@ private fun MemoVaultApp(
                     savedThemes.chunked(4).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { entry ->
-                                val known = fileThemePresets + "Custom"
-                                val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
+                                val value = resolveSavedFileTheme(entry)
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                     ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, appThemeAccent, onClick = {
                                         selectedDocument?.let { doc ->

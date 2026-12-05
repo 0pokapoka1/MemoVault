@@ -3696,7 +3696,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
                     ),
                     style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal)
-                        else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
+                        else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium),
                     color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                     textAlign = TextAlign.Center,
                     maxLines = if (columns == 4) 2 else 1,
@@ -3749,7 +3749,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         displayEntryName(item.name, !isMemo),
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal)
-                            else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
+                            else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium),
                         color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                         textAlign = TextAlign.Start,
                         maxLines = 1,
@@ -3781,7 +3781,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
                     ),
                     style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal)
-                        else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal),
+                        else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium),
                     color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                     textAlign = TextAlign.Center,
                     maxLines = if (columns == 4) 2 else 1,

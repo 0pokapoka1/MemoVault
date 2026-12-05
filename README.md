@@ -16,8 +16,8 @@ MemoVault is an Android-native TXT manager and editor built with Kotlin and Jetp
 - Undo/Redo, font family and size controls.
 - Per-file color presets and image-derived themes; image is copied into app storage, sampled for its dominant color, and softened behind the text.
 - Saved theme presets can be reused.
-- External TXT access supports two user-controlled modes: optional Android all-files access for browsing/searching shared storage (including ordinary folders such as Download and Pictures), or SAF folder grants when broad access is not enabled. The external browser remains limited to TXT files and folder navigation. Android still restricts access to other apps' private `Android/data` and `Android/obb` directories. Open/edit and file operations depend on filesystem/provider capabilities.
-- GitHub Actions builds a debug APK on pushes to main.
+- Device storage access uses Android's optional `MANAGE_EXTERNAL_STORAGE` permission. MemoVault's device browser is deliberately scoped to `Documents` and `Download`; it does not browse the entire shared-storage tree. Search recursively checks the current allowed folder, or both supported roots when at the device-storage root. File results are TXT-only; folder results support navigation. Android restrictions on other apps' private `Android/data` and `Android/obb` directories remain in force.
+- GitHub Actions runs unit tests and builds an APK for pull requests targeting `main`, pushes to `main`, and manual workflow dispatches. When release-signing secrets are configured it builds and uploads a signed release APK; otherwise it builds and uploads a debug APK.
 
 ## Current limitations / next engineering milestones
 
@@ -46,7 +46,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Storage and privacy
 
-The app stores its own documents and imported theme images in app-private storage. For external TXT browsing, users may grant the special `MANAGE_EXTERNAL_STORAGE` permission in Android settings; without it, MemoVault falls back to SAF and can access only the selected tree. The broad permission is optional and is used to browse/search shared storage, not other apps' private `Android/data` or `Android/obb` areas. Private app storage remains available without a storage permission. MemoVault does not require an account or network access for its core workflow.
+The app stores its own documents and imported theme images in app-private storage. Device storage browsing requires the optional `MANAGE_EXTERNAL_STORAGE` permission. If permission is not granted, the device browser remains unavailable; there is no SAF folder-picker fallback in the current implementation. When permission is granted, the browser and its search are restricted by MemoVault to `Documents` and `Download`, not arbitrary shared-storage folders or other apps' private `Android/data` and `Android/obb` areas. Private app storage remains available without a storage permission. MemoVault does not require an account or network access for its core workflow.
 
 ## Product rules
 

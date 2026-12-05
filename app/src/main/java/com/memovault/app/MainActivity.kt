@@ -1133,19 +1133,6 @@ private fun MemoVaultApp(
         }
     }
 
-    fun copyRecursivelySafe(source: File, target: File): Boolean {
-        if (target.exists()) return false
-        return runCatching {
-            if (source.isDirectory) {
-                val copied = target.mkdirs() && source.listFiles().orEmpty().all { child -> copyRecursivelySafe(child, File(target, child.name)) }
-                if (!copied) target.deleteRecursively()
-                copied
-            } else {
-                source.copyTo(target, overwrite = false); true
-            }
-        }.getOrDefault(false)
-    }
-
     fun copyThemePrefsRecursively(source: File, target: File) {
         val editor = themePrefs.edit()
         var hasMetadata = false
@@ -1210,7 +1197,7 @@ private fun MemoVaultApp(
     }
 
     fun moveRecursivelySafe(source: File, target: File): Boolean {
-        if (target.exists()) return false
+        if (target.exists() || (source.isDirectory && isWithinDirectory(source, target))) return false
         // Internal Notes stays on one filesystem: use an atomic rename and fail safely
         // rather than risk a partial recursive copy/delete when a move is interrupted.
         return runCatching { source.renameTo(target) }.getOrDefault(false)
@@ -1362,7 +1349,7 @@ private fun MemoVaultApp(
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
                 if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
-                else if ((if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyRecursivelySafe(src, dst))) {
+                else if ((if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root))) {
                     success++; completed.add(src)
                     if (clipboardIsCut) {
                         moveThemePrefsRecursively(src, dst)

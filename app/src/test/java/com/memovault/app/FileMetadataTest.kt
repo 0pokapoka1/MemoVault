@@ -288,4 +288,22 @@ class FileMetadataTest {
         assertEquals(false, isReservedRecycleFolderName("recycle"))
         assertEquals(false, isReservedRecycleFolderName(".recycle.txt"))
     }
+
+    @Test
+    fun internalDeleteProtectionFindsNestedRecycleFolder() {
+        val root = Files.createTempDirectory("memovault-recycle-protection").toFile()
+        try {
+            val folder = File(root, "Projects/Archive").apply { mkdirs() }
+            File(folder, "Nested/.recycle/hidden.txt").apply {
+                parentFile?.mkdirs()
+                writeText("protected")
+            }
+            val isAllowed: (File) -> Boolean = { candidate -> isWithinDirectory(root, candidate) }
+
+            assertEquals(true, containsRecycleDirectory(folder, isAllowed))
+            assertEquals(false, containsRecycleDirectory(File(root, "Projects"), { false }))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

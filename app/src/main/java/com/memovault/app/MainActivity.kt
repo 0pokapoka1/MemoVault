@@ -1851,14 +1851,14 @@ private fun MemoVaultApp(
                             Row(Modifier.fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
-                                Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
-                                Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
+                                Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
                                 if (!isEditing) {
                                     Text(
                                         "Close",
                                         modifier = Modifier.clickable { closeTab(doc) }.padding(horizontal = 10.dp, vertical = 5.dp),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = editorColors.second
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(Modifier.width(4.dp))
                                 }
@@ -1875,12 +1875,12 @@ private fun MemoVaultApp(
                                         } else isEditing = true
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = editorColors.second
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.width(7.dp))
-                                Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
+                                Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
                                 Box {
-                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorColors.second) }
+                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 DropdownMenu(
                                     expanded = showEncodingMenu,
                                     onDismissRequest = { showEncodingMenu = false },

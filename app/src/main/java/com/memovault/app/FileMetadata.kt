@@ -165,7 +165,8 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
 internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean = runCatching {
     val canonicalParent = parent.canonicalFile
     val canonicalCandidate = candidate.canonicalFile
-    isWithinDirectory(root, canonicalParent) &&
+    !java.nio.file.Files.isSymbolicLink(candidate.toPath()) &&
+        isWithinDirectory(root, canonicalParent) &&
         isWithinDirectory(root, canonicalCandidate) &&
         canonicalCandidate.parentFile == canonicalParent
 }.getOrDefault(false)

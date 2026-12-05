@@ -2186,7 +2186,26 @@ private fun MemoVaultApp(
                 }
             } else {
                 val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery, pinnedMemoKeys) {
-                    val base = currentFolder.listFiles()?.filterNot { it.isDirectory && it.name.equals(".recycle", true) }?.toList().orEmpty()
+                    val base = if (internalQuery.isBlank()) {
+                        currentFolder.listFiles()?.filterNot { it.isDirectory && it.name.equals(".recycle", true) }?.toList().orEmpty()
+                    } else {
+                        val matches = mutableListOf<File>()
+                        fun searchDirectory(directory: File) {
+                            val children = runCatching { directory.listFiles().orEmpty() }.getOrDefault(emptyArray())
+                            children.forEach { child ->
+                                if (child.isDirectory) {
+                                    if (!child.name.equals(".recycle", true)) {
+                                        if (child.name.contains(internalQuery, true)) matches.add(child)
+                                        searchDirectory(child)
+                                    }
+                                } else if (child.name.contains(internalQuery, true)) {
+                                    matches.add(child)
+                                }
+                            }
+                        }
+                        searchDirectory(currentFolder)
+                        matches
+                    }
                     val sorted = when (sortMode) {
                         SortMode.NAME -> base.sortedWith(Comparator { a, b ->
                             val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
@@ -2195,7 +2214,7 @@ private fun MemoVaultApp(
                         SortMode.MODIFIED -> base.sortedByDescending { it.lastModified() }
                         SortMode.SIZE -> base.sortedByDescending { it.length() }
                     }
-                    (if (sortDescending) sorted.reversed() else sorted).filter { internalQuery.isBlank() || it.name.contains(internalQuery, true) }.sortedByDescending { it.isFile && isMemoPinned("internal:${it.absolutePath}") }
+                    (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("internal:${it.absolutePath}") }
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -2347,7 +2366,7 @@ private fun MemoVaultApp(
                             FileTile(file = file, selected = file in selectedFiles, fileIcon = themePrefs.getString("memo_icon:internal:${file.absolutePath}", null), pinned = isMemoPinned("internal:${file.absolutePath}"), theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
                                 when (resolveBrowserEntryAction(file.isDirectory, showActionMenu || selectedFiles.isNotEmpty(), allowDirectorySelection = true)) {
                                     BrowserEntryAction.SELECT -> if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file)
-                                    BrowserEntryAction.OPEN_FOLDER -> currentFolder = file
+                                    BrowserEntryAction.OPEN_FOLDER -> { internalQuery = ""; currentFolder = file }
                                     BrowserEntryAction.OPEN_FILE -> openFile(file)
                                 }
                             }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true })
@@ -2363,7 +2382,7 @@ private fun MemoVaultApp(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
                                     when (resolveBrowserEntryAction(file.isDirectory, showActionMenu || selectedFiles.isNotEmpty(), allowDirectorySelection = true)) {
                                         BrowserEntryAction.SELECT -> if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file)
-                                        BrowserEntryAction.OPEN_FOLDER -> currentFolder = file
+                                        BrowserEntryAction.OPEN_FOLDER -> { internalQuery = ""; currentFolder = file }
                                         BrowserEntryAction.OPEN_FILE -> openFile(file)
                                     }
                                 }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true }).padding(horizontal = 18.dp, vertical = 7.dp),

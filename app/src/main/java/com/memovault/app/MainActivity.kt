@@ -1799,9 +1799,19 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+                                            runCatching {
+                                                val currentCursor = cursor
+                                                doc.cursorLeftLine = currentCursor.leftLine
+                                                doc.cursorLeftColumn = currentCursor.leftColumn
+                                                doc.cursorRightLine = currentCursor.rightLine
+                                                doc.cursorRightColumn = currentCursor.rightColumn
+                                            }
                                             if (searchActive) {
                                                 searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
                                             }
+                                        }
+                                        setOnScrollChangeListener { _, _, currentScrollY, _, _ ->
+                                            doc.scrollY = currentScrollY
                                         }
                                         doc.editorRevision.value++
                                     }

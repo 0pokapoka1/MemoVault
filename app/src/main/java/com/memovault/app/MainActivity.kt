@@ -1950,7 +1950,7 @@ private fun MemoVaultApp(
                         }
                         Row(
                             Modifier.fillMaxWidth()
-                                .offset(y = -with(LocalDensity.current) { 4f.toDp() })
+                                .offset(y = -with(LocalDensity.current) { 6f.toDp() })
                                 .padding(start = 9.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

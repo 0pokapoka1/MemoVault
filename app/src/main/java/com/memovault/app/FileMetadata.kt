@@ -51,7 +51,7 @@ internal fun containsExternalTxtMemo(
 
         return runCatching {
             directory.listFiles().orEmpty().any { child ->
-                if (!isAllowed(child) || child.name.equals(".recycle", ignoreCase = true)) false
+                if (!isAllowed(child) || isInsideRecycleDirectory(child) || child.name.equals(".recycle", ignoreCase = true)) false
                 else if (child.isDirectory) visit(child)
                 else child.isFile && child.extension.equals("txt", ignoreCase = true)
             }
@@ -93,7 +93,7 @@ internal fun collectInternalBrowserEntries(
 
     if (query.isBlank()) {
         return currentFolder.listFiles().orEmpty().filter { child ->
-            isWithinDirectory(root, child) &&
+            isWithinDirectory(root, child) && !isInsideRecycleDirectory(child) &&
                 !(child.isDirectory && child.name.equals(".recycle", ignoreCase = true))
         }
     }
@@ -107,7 +107,7 @@ internal fun collectInternalBrowserEntries(
         if (!visitedDirectories.add(canonicalPath)) return
 
         directory.listFiles().orEmpty().forEach { child ->
-            if (!isWithinDirectory(root, child)) return@forEach
+            if (!isWithinDirectory(root, child) || isInsideRecycleDirectory(child)) return@forEach
             if (child.isDirectory) {
                 if (!child.name.equals(".recycle", ignoreCase = true)) {
                     if (child.name.contains(query, ignoreCase = true)) matches.add(child)
@@ -182,7 +182,7 @@ internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean):
         if (!visitedDirectories.add(canonicalPath)) return false
         return runCatching {
             directory.listFiles().orEmpty().any { child ->
-                child.name.equals(".recycle", ignoreCase = true) ||
+                child.name.equals(".recycle", ignoreCase = true) || isInsideRecycleDirectory(child) ||
                     (child.isDirectory && isAllowed(child) && visit(child))
             }
         }.getOrDefault(false)
@@ -190,3 +190,7 @@ internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean):
 
     return visit(root)
 }
+/** Detects a path whose resolved location is inside the hidden recycle area. */
+internal fun isInsideRecycleDirectory(path: File): Boolean = runCatching {
+    path.canonicalPath.split(File.separatorChar).any { it.equals(".recycle", ignoreCase = true) }
+}.getOrDefault(true)

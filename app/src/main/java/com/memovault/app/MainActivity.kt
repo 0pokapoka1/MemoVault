@@ -359,6 +359,9 @@ internal fun <T> sortBrowserEntries(
 internal fun <T> areAllEntriesSelected(selected: Collection<T>, entries: Collection<T>): Boolean =
     entries.isNotEmpty() && selected.size == entries.size && selected.toSet() == entries.toSet()
 
+internal fun isSupportedSharedText(displayName: String, mimeType: String?): Boolean =
+    displayName.endsWith(".txt", ignoreCase = true) || mimeType.equals("text/plain", ignoreCase = true)
+
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 
 internal fun resolveMemoTileIcon(isMemo: Boolean, customIcon: String?): String? =
@@ -1048,7 +1051,7 @@ private fun MemoVaultApp(
                 ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
                 ?: "Memo.txt"
             val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (!displayName.endsWith(".txt", true) && mimeType != "text/plain") {
+            if (!isSupportedSharedText(displayName, mimeType)) {
                 error("MemoVault chỉ hỗ trợ mở tệp văn bản TXT")
             }
             val writeFlag = incomingFlags and android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0

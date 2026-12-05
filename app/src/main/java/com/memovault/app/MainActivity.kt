@@ -869,35 +869,6 @@ private fun MemoVaultApp(
         return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }
     }
 
-    fun containsProtectedRecycle(directory: File): Boolean =
-        containsExternalRecycleDirectory(directory, ::isAllowedDevicePath)
-
-    fun externalMetadataUrisRecursively(root: File): List<Uri> =
-        collectExternalMetadataRelativePaths(root) { isAllowedDevicePath(it) }
-            .map { relativePath -> Uri.fromFile(File(root, relativePath)) }
-
-    fun migrateExternalFolderMetadata(oldRoot: File, newRoot: File) {
-        val editor = themePrefs.edit()
-        var pinsChanged = false
-        collectExternalMetadataRelativePaths(newRoot) { isAllowedDevicePath(it) }.forEach { relative ->
-            val newFile = File(newRoot, relative)
-            val newUri = Uri.fromFile(newFile)
-            val oldUri = Uri.fromFile(File(oldRoot, relative))
-            val oldThemeKey = "external_theme:$oldUri"
-            val oldIconKey = "memo_icon:external:$oldUri"
-            themePrefs.getString(oldThemeKey, null)?.let { editor.putString("external_theme:$newUri", it) }
-            themePrefs.getString(oldIconKey, null)?.let { editor.putString("memo_icon:external:$newUri", it) }
-            editor.remove(oldThemeKey).remove(oldIconKey)
-            val oldPin = "external:$oldUri"
-            if (newFile.isFile && oldPin in pinnedMemoKeys) {
-                pinnedMemoKeys = (pinnedMemoKeys - oldPin) + "external:$newUri"
-                pinsChanged = true
-            }
-        }
-        editor.apply()
-        if (pinsChanged) persistPinnedMemoKeys()
-    }
-
     fun removeExternalMetadata(uris: List<Uri>) {
         if (uris.isEmpty()) return
         val editor = themePrefs.edit()
@@ -2503,36 +2474,22 @@ private fun MemoVaultApp(
         AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val hasOpen = selectedExternalFiles.any { item ->
-                    val selectedPath = item.uri.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
-                    tabs.any { doc ->
-                        val openPath = doc.externalUri?.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
-                        doc.isExternal && selectedPath != null && openPath != null &&
-                            (openPath == selectedPath || openPath.path.startsWith(selectedPath.path.trimEnd(File.separatorChar) + File.separator))
-                    }
+                    tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri }
                 }
-                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trong thư mục trước khi xóa"
+                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
                 else {
                     val failed = mutableListOf<File>()
-                    var recycleProtected = false
                     selectedExternalFiles.toList().forEach { item ->
                         val itemPath = item.uri.path?.let(::File)
-                        if (itemPath?.isDirectory == true && containsProtectedRecycle(itemPath)) {
-                            recycleProtected = true
-                            failed.add(item)
-                        } else {
-                            val relatedUris = itemPath?.let { if (it.isDirectory) externalMetadataUrisRecursively(it) else listOf(item.uri) }.orEmpty() + item.uri
-                            val deleted = itemPath != null && isAllowedDevicePath(itemPath) && (if (itemPath.isDirectory) itemPath.deleteRecursively() else itemPath.delete())
-                            if (deleted) removeExternalMetadata(relatedUris.distinct()) else failed.add(item)
-                        }
+                        val deleted = item.isFile && item.extension.equals("txt", true) &&
+                            itemPath != null && isAllowedDevicePath(itemPath) && itemPath.delete()
+                        if (deleted) removeExternalMetadata(listOf(item.uri)) else failed.add(item)
                     }
                     selectedExternalFiles.clear()
                     selectedExternalFiles.addAll(failed)
                     showActionMenu = failed.isNotEmpty()
-                    statusMessage = when {
-                        failed.isEmpty() -> "Đã xóa các mục đã chọn"
-                        recycleProtected -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
-                        else -> "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
-                    }
+                    statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
+                        else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
                     refreshKey++
                 }
                 showExternalBulkDeleteConfirm = false
@@ -2666,54 +2623,68 @@ private fun MemoVaultApp(
         }
         AlertDialog(
             onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
-            title = { Text(if (renameExternalFile?.isDirectory == true) "Đổi tên thư mục" else "Đổi tên tệp trong bộ nhớ thiết bị") },
-            text = { OutlinedTextField(value = androidx.compose.ui.text.input.TextFieldValue(renameExternalInput, androidx.compose.ui.text.TextRange(renameExternalInput.length)), onValueChange = { renameExternalInput = it.text }, modifier = Modifier.focusRequester(externalRenameFocusRequester), singleLine = true, label = { Text("Tên mới") }, suffix = { if (renameExternalFile?.isFile == true) Text(".txt") }) },
-            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+            title = { Text("Đổi tên tệp trong bộ nhớ thiết bị") },
+            text = {
+                OutlinedTextField(
+                    value = androidx.compose.ui.text.input.TextFieldValue(renameExternalInput, androidx.compose.ui.text.TextRange(renameExternalInput.length)),
+                    onValueChange = { renameExternalInput = it.text },
+                    modifier = Modifier.focusRequester(externalRenameFocusRequester),
+                    singleLine = true,
+                    label = { Text("Tên mới") },
+                    suffix = { Text(".txt") }
+                )
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
-                    val newName = if (source?.isFile == true && !entered.endsWith(".txt", true)) "$entered.txt" else entered
-                    val sourcePath = source?.uri?.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
-                    val hasOpenDescendant = sourcePath != null && tabs.any { doc ->
-                        val openPath = doc.externalUri?.path?.let(::File)?.let { runCatching { it.canonicalFile }.getOrNull() }
-                        doc.isExternal && openPath != null && (openPath == sourcePath || openPath.path.startsWith(sourcePath.path.trimEnd(File.separatorChar) + File.separator))
-                    }
-                    if (source == null || entered.isBlank() || entered.contains('/') || entered.contains('\\')) statusMessage = "Tên không hợp lệ"
-                    else if (hasOpenDescendant) statusMessage = "Hãy đóng các tệp đang mở trong thư mục trước khi đổi tên"
-                    else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true) statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
-                    else if (source.parentFile?.findFile(newName) != null) statusMessage = "Tên đã tồn tại"
-                    else {
+                    val baseName = if (entered.endsWith(".txt", true)) entered.dropLast(4) else entered
+                    val newName = "$baseName.txt"
+                    if (source == null || !source.isFile || !isSafeChildName(baseName)) {
+                        statusMessage = "Tên không hợp lệ"
+                    } else if (tabs.any { doc -> doc.isExternal && doc.externalUri == source.uri }) {
+                        statusMessage = "Hãy đóng tệp đang mở trước khi đổi tên"
+                    } else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true ||
+                        source.parentFile?.let { parent -> isAllowedDevicePath(File(parent, newName)) } != true
+                    ) {
+                        statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
+                    } else if (source.parentFile?.findFile(newName) != null) {
+                        statusMessage = "Tên đã tồn tại"
+                    } else {
                         val oldUri = source.uri
-                        val oldPath = source.uri.path?.let(::File)
-                        val wasDirectory = source.isDirectory
                         val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
                         val oldIcon = themePrefs.getString("memo_icon:external:$oldUri", null)
-                        val ok = runCatching { source.renameTo(File(source.parentFile, newName)) }.getOrDefault(false)
+                        val renamedFile = File(source.parentFile, newName)
+                        val ok = runCatching { source.renameTo(renamedFile) }.getOrDefault(false)
                         if (ok) {
                             val renamed = source.parentFile?.findFile(newName)
                                 ?: source.parentFile?.listFiles()?.firstOrNull { it.name == newName }
                             if (renamed != null) {
-                                if (wasDirectory && oldPath?.parentFile != null) {
-                                    migrateExternalFolderMetadata(oldPath, File(oldPath.parentFile, newName))
-                                }
                                 migratePinnedMemoKeys("external:$oldUri", "external:" + renamed.uri)
-                                val editor = themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri")
-                                if (oldTheme != null) editor.putString("external_theme:${renamed.uri}", oldTheme)
-                                if (oldIcon != null) editor.putString("memo_icon:external:${renamed.uri}", oldIcon)
+                                val editor = themePrefs.edit()
+                                    .remove("external_theme:$oldUri")
+                                    .remove("memo_icon:external:$oldUri")
+                                oldTheme?.let { editor.putString("external_theme:${renamed.uri}", it) }
+                                oldIcon?.let { editor.putString("memo_icon:external:${renamed.uri}", it) }
                                 editor.apply()
-                                statusMessage = if (wasDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
+                                statusMessage = "Đã đổi tên tệp"
                             } else {
-                                statusMessage = "Đã đổi tên nhưng chưa thể cập nhật metadata của mục"
+                                statusMessage = "Đã đổi tên nhưng chưa thể cập nhật metadata của tệp"
                             }
                             refreshKey++
-                        } else statusMessage = "Không thể đổi tên tệp tại vị trí này"
+                        } else {
+                            statusMessage = "Không thể đổi tên tệp tại vị trí này"
+                        }
                     }
                     renameExternalFile = null
                     renameExternalInput = ""
                 }) { Text("Đổi tên") }
             },
-            dismissButton = { TextButton(onClick = { renameExternalFile = null; renameExternalInput = "" }) { Text("Hủy") } }
+            dismissButton = {
+                TextButton(onClick = { renameExternalFile = null; renameExternalInput = "" }) { Text("Hủy") }
+            }
         )
     }
     if (showSaveAsDialog && pendingSaveAs != null) {

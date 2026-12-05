@@ -858,6 +858,7 @@ private fun MemoVaultApp(
     fun isAllowedDevicePath(candidate: File, allowStorageRoot: Boolean = false): Boolean {
         val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return false
         val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
+        if (isInsideRecycleDirectory(canonical)) return false
         if (allowStorageRoot && canonical == storage) return true
         return listOf(File(storage, "Documents"), File(storage, "Download")).any { allowed ->
             val root = runCatching { allowed.canonicalFile }.getOrNull() ?: return@any false
@@ -2896,7 +2897,7 @@ private fun MemoVaultApp(
         val pickerFolder = (saveAsInternalFolder ?: currentFolder).canonicalFile
         val rootFolder = root.canonicalFile
         val childFolders = pickerFolder.listFiles()
-            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) && runCatching { val path = it.canonicalPath; val base = rootFolder.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false) }
+            ?.filter { it.isDirectory && !isInsideRecycleDirectory(it) && !it.name.equals(".recycle", true) && runCatching { val path = it.canonicalPath; val base = rootFolder.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false) }
             ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name, b.name) })
             .orEmpty()
         AlertDialog(

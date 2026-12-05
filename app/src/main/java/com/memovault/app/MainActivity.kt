@@ -711,6 +711,7 @@ private fun MemoVaultApp(
     var showSaveAsInternalFolderPicker by remember { mutableStateOf(false) }
     var saveAsNewFolderName by remember { mutableStateOf("") }
     var showEncodingMenu by remember { mutableStateOf(false) }
+    var showCalculator by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
@@ -1882,6 +1883,10 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
+                                    DropdownMenuItem(text = { Text("Máy tính") }, onClick = {
+                                        showCalculator = true
+                                        showEncodingMenu = false
+                                    })
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
                                         pendingSaveAs = doc.file
                                         saveAsName = doc.title
@@ -2901,6 +2906,10 @@ private fun MemoVaultApp(
             },
             dismissButton = { TextButton(onClick = { showSaveAsInternalFolderPicker = false }) { Text("Hủy") } }
         )
+    }
+
+    if (showCalculator) {
+        CalculatorDialog(onDismiss = { showCalculator = false })
     }
 
     if (showFindDialog && selectedDocument != null) {

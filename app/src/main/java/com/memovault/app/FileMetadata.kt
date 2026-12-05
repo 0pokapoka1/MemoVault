@@ -123,7 +123,7 @@ internal fun containsExternalRecycleDirectory(
 /** Accepts one plain child name, never a path or traversal segment. */
 internal fun isSafeChildName(name: String): Boolean =
     name.isNotBlank() && name != "." && name != ".." &&
-        !name.contains('/') && !name.contains('\\\\') && !File(name).isAbsolute
+        !name.contains('/') && !name.contains('\\') && !File(name).isAbsolute
 
 /** Confirms that a path resolves inside the app-managed Notes root. */
 internal fun isWithinDirectory(root: File, candidate: File): Boolean = runCatching {

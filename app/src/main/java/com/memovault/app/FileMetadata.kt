@@ -170,3 +170,21 @@ internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean
 }.getOrDefault(false)
 internal fun isReservedRecycleFolderName(name: String): Boolean =
     name.equals(".recycle", ignoreCase = true)
+/** Detects a hidden recycle folder before a containing internal directory is deleted. */
+internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean): Boolean {
+    if (!root.isDirectory || !isAllowed(root)) return false
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File): Boolean {
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
+        if (!visitedDirectories.add(canonicalPath)) return false
+        return runCatching {
+            directory.listFiles().orEmpty().any { child ->
+                child.name.equals(".recycle", ignoreCase = true) ||
+                    (child.isDirectory && isAllowed(child) && visit(child))
+            }
+        }.getOrDefault(false)
+    }
+
+    return visit(root)
+}

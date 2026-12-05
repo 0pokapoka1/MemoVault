@@ -2177,7 +2177,7 @@ private fun MemoVaultApp(
                                     } else {
                                         MemoVaultFileIcon(
                                             isFolder = item.isDirectory,
-                                            tint = appThemeAccent,
+                                            tint = if (item.isDirectory) appThemeAccent else colors.first,
                                             modifier = Modifier.size(26.dp),
                                             iconStyle = if (item.isDirectory) defaultFolderIcon else defaultMemoIcon
                                         )
@@ -2421,7 +2421,7 @@ private fun MemoVaultApp(
                                     } else {
                                         MemoVaultFileIcon(
                                             isFolder = file.isDirectory,
-                                            tint = appThemeAccent,
+                                            tint = if (file.isDirectory) appThemeAccent else colors.first,
                                             modifier = Modifier.size(26.dp),
                                             iconStyle = if (file.isDirectory) defaultFolderIcon else defaultMemoIcon
                                         )

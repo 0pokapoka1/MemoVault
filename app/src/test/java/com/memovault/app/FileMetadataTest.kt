@@ -125,4 +125,35 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun childNameValidationRejectsPathTraversalAndSeparators() {
+        assertEquals(true, isSafeChildName("memo.txt"))
+        assertEquals(true, isSafeChildName("Ghi chú mới"))
+        assertEquals(false, isSafeChildName(""))
+        assertEquals(false, isSafeChildName("   "))
+        assertEquals(false, isSafeChildName("."))
+        assertEquals(false, isSafeChildName(".."))
+        assertEquals(false, isSafeChildName("../outside.txt"))
+        assertEquals(false, isSafeChildName("folder/note.txt"))
+        assertEquals(false, isSafeChildName("folder\\\\note.txt"))
+        assertEquals(false, isSafeChildName("/absolute/path.txt"))
+    }
+
+    @Test
+    fun directoryContainmentAcceptsOnlyPathsInsideTheNotesRoot() {
+        val base = Files.createTempDirectory("memovault-path-boundary").toFile()
+        try {
+            val root = File(base, "Notes").apply { mkdirs() }
+            val nested = File(root, "Projects/Nested").apply { mkdirs() }
+            val outside = File(base, "Outside").apply { mkdirs() }
+
+            assertEquals(true, isWithinDirectory(root, root))
+            assertEquals(true, isWithinDirectory(root, File(nested, "memo.txt")))
+            assertEquals(false, isWithinDirectory(root, outside))
+            assertEquals(false, isWithinDirectory(root, File(root, "../Outside/escape.txt")))
+        } finally {
+            base.deleteRecursively()
+        }
+    }
 }

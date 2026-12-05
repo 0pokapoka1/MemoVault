@@ -2614,7 +2614,8 @@ private fun MemoVaultApp(
                 val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true)) "$baseName.txt" else entered)
                 val sourceWasDirectory = src.isDirectory
                 val oldRoot = src.absolutePath
-                val safeRename = isSafeChildName(entered) &&
+                val safeRename = !(sourceWasDirectory && isReservedRecycleFolderName(entered)) &&
+                    isSafeChildName(entered) &&
                     isSafeChildName(renamed.name) &&
                     isSafeChildPath(root, src.parentFile ?: root, renamed)
                 val ok = runCatching { safeRename && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)

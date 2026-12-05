@@ -263,4 +263,23 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun fileTreeTraversalTerminatesOnDirectoryLinkCycles() {
+        val root = Files.createTempDirectory("memovault-tree-cycle").toFile()
+        try {
+            val nested = File(root, "Nested").apply { mkdirs() }
+            File(nested, "memo.txt").writeText("memo")
+            try {
+                Files.createSymbolicLink(File(nested, "back-to-root").toPath(), root.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            val paths = collectFileTreePaths(root).map { it.relativeTo(root).path }.toSet()
+            assertEquals(setOf("", "Nested", "Nested/memo.txt", "Nested/back-to-root"), paths)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

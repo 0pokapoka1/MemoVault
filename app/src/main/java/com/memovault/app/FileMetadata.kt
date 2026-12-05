@@ -3,24 +3,32 @@ package com.memovault.app
 import java.io.File
 
 /**
- * Returns corresponding paths for every node in a copied file tree, including
- * the source and destination roots. The caller owns metadata persistence.
+ * Collects every node in a file tree, including the root.
+ * The caller owns metadata persistence and path mapping.
  */
-internal fun collectFileTreePathPairs(source: File, target: File): List<Pair<File, File>> {
-    val result = mutableListOf<Pair<File, File>>()
+internal fun collectFileTreePaths(root: File): List<File> {
+    val result = mutableListOf<File>()
 
-    fun visit(oldPath: File, newPath: File) {
-        result.add(oldPath to newPath)
-        if (oldPath.isDirectory) {
-            oldPath.listFiles().orEmpty().forEach { child ->
-                visit(child, File(newPath, child.name))
-            }
+    fun visit(path: File) {
+        result.add(path)
+        if (path.isDirectory) {
+            path.listFiles().orEmpty().forEach(::visit)
         }
     }
 
-    visit(source, target)
+    visit(root)
     return result
 }
+
+/**
+ * Returns corresponding paths for every node in a copied file tree, including
+ * the source and destination roots. The caller owns metadata persistence.
+ */
+internal fun collectFileTreePathPairs(source: File, target: File): List<Pair<File, File>> =
+    collectFileTreePaths(source).map { oldPath ->
+        val relativePath = oldPath.relativeTo(source).path
+        oldPath to if (relativePath.isEmpty() || relativePath == ".") target else File(target, relativePath)
+    }
 
 /**
  * Finds metadata-bearing descendants of a device-storage folder.

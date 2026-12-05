@@ -220,4 +220,47 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun safeCopyRejectsCopyingFolderIntoItsOwnDescendant() {
+        val root = Files.createTempDirectory("memovault-copy-self").toFile()
+        try {
+            val source = File(root, "Source").apply { mkdirs() }
+            File(source, "memo.txt").writeText("memo")
+            val target = File(source, "Nested/Copy")
+
+            assertEquals(false, copyFileTreeSafely(source, target, root))
+            assertEquals(false, target.exists())
+            assertEquals("memo", File(source, "memo.txt").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun safeCopyCopiesNestedFilesAndCleansUpAfterLinkCycle() {
+        val root = Files.createTempDirectory("memovault-copy-tree").toFile()
+        try {
+            val source = File(root, "Source").apply { mkdirs() }
+            File(source, "Nested").mkdirs()
+            File(source, "Nested/memo.txt").writeText("memo")
+            val target = File(root, "Copy")
+
+            assertEquals(true, copyFileTreeSafely(source, target, root))
+            assertEquals("memo", File(target, "Nested/memo.txt").readText())
+
+            val cyclic = File(root, "Cyclic").apply { mkdirs() }
+            File(cyclic, "Nested").mkdirs()
+            try {
+                Files.createSymbolicLink(File(cyclic, "Nested/back-to-root").toPath(), cyclic.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+            val failedTarget = File(root, "CyclicCopy")
+            assertEquals(false, copyFileTreeSafely(cyclic, failedTarget, root))
+            assertEquals(false, failedTarget.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

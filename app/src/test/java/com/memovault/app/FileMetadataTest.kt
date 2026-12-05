@@ -152,6 +152,12 @@ class FileMetadataTest {
             assertEquals(true, isWithinDirectory(root, File(nested, "memo.txt")))
             assertEquals(false, isWithinDirectory(root, outside))
             assertEquals(false, isWithinDirectory(root, File(root, "../Outside/escape.txt")))
+            try {
+                Files.createSymbolicLink(File(root, "outside-link").toPath(), outside.toPath())
+                assertEquals(false, isWithinDirectory(root, File(root, "outside-link")))
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
         } finally {
             base.deleteRecursively()
         }

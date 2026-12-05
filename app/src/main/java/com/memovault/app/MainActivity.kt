@@ -926,7 +926,7 @@ private fun MemoVaultApp(
                 val palette = extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
                 doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.0|0|blur-v1"
                 themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
-            }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
+            }.onFailure { statusMessage = "Không thể tạo giao diện từ ảnh" }
         }
     }
     val allFilesSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -1035,7 +1035,7 @@ private fun MemoVaultApp(
                     returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
                 if (editImmediately && canWrite) { autoEditPath = loaded.first.absolutePath; isEditing = true }
-                if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
+                if (!canWrite) statusMessage = "Nguồn tệp chỉ cấp quyền đọc"
                 if (!editImmediately) isEditing = false
             } catch (error: Throwable) {
                 statusMessage = error.message ?: "Không thể đọc tệp này"
@@ -1398,7 +1398,7 @@ private fun MemoVaultApp(
                     else statusMessage = "Đã tạo thư mục"
                 } else if (target.createNewFile()) {
                     openExternalDocument(DocumentFile.fromFile(target), grantedWrite = true, editImmediately = true)
-                } else statusMessage = "Không thể tạo memo tại vị trí này"
+                } else statusMessage = "Không thể tạo ghi chú tại vị trí này"
             }
         } else {
             val safeName = when (mode) {
@@ -1537,7 +1537,7 @@ private fun MemoVaultApp(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(13.dp))
+                                        Icon(Icons.Default.Close, contentDescription = "Đóng thẻ", modifier = Modifier.size(13.dp))
                                     }
                                 }
                             }
@@ -2067,7 +2067,7 @@ private fun MemoVaultApp(
                     canRename = oneExternalEntry != null,
                     canTogglePin = oneExternalFile != null,
                     isPinned = oneExternalFile?.let { isMemoPinned("external:${it.uri}") } == true,
-                    onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim memo" else "Đã bỏ ghim memo" }; selectedExternalFiles.clear(); showActionMenu = false },
+                    onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedExternalFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
                         if (selectedExternalFiles.any { it.isDirectory }) statusMessage = "Chỉ sao chép tệp TXT; thư mục có thể đổi tên hoặc xóa"
@@ -2253,7 +2253,7 @@ private fun MemoVaultApp(
                     Spacer(Modifier.height(4.dp - with(LocalDensity.current) { 3f.toDp() }))
                     }
                 }
-                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
+                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm tệp và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val hasSelection = selectedFiles.isNotEmpty()
                 val oneEntry = selectedFiles.singleOrNull()
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
@@ -2278,7 +2278,7 @@ private fun MemoVaultApp(
                     canRename = oneEntry != null,
                     canTogglePin = oneEntry?.isFile == true,
                     isPinned = oneEntry?.let { isMemoPinned("internal:${it.absolutePath}") } == true,
-                    onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim memo" else "Đã bỏ ghim memo" }; selectedFiles.clear(); showActionMenu = false },
+                    onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
                         val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
@@ -2337,8 +2337,8 @@ private fun MemoVaultApp(
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Icon(Icons.Rounded.StickyNote2, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
-                            Text(if (internalQuery.isBlank()) "Chưa có memo nào" else "Không tìm thấy kết quả", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(if (internalQuery.isBlank()) "Tạo một memo mới để bắt đầu ghi chú." else "Thử tìm bằng tên khác.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (internalQuery.isBlank()) "Chưa có ghi chú nào" else "Không tìm thấy kết quả", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(if (internalQuery.isBlank()) "Tạo một ghi chú mới để bắt đầu." else "Thử tìm bằng tên khác.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -2425,7 +2425,7 @@ private fun MemoVaultApp(
     }
 
     if (showPasteConflictDialog) {
-        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên file bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên tệp bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showPasteConflictDialog = false }) { Text("Đã hiểu") } })
     }
 
@@ -3049,7 +3049,7 @@ private fun MemoVaultApp(
                             val lightHex = "#%06X".format(pickerLightColor.toArgb() and 0xFFFFFF)
                             doc.editorTheme.value = "Custom|$darkHex|$lightHex"
                             themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
-                            statusMessage = "Đã áp dụng theme màu tùy chỉnh"
+                            statusMessage = "Đã áp dụng giao diện màu tùy chỉnh"
                         }
                     }
                     showColorPicker = false
@@ -3114,7 +3114,7 @@ private fun MemoVaultApp(
                     }
                 }
                 Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
-                Text("Khi bật giao diện tối, mọi theme sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Khi bật giao diện tối, mọi giao diện riêng sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val activeDoc = selectedDocument
                 val fileThemes = fileThemePresets
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -3201,7 +3201,7 @@ private fun MemoVaultApp(
             onDismissRequest = { showThemeManager = false },
             title = { Text("Quản lý giao diện riêng") },
             text = {
-                if (savedThemes.isEmpty()) Text("Chưa có theme nào được lưu.")
+                if (savedThemes.isEmpty()) Text("Chưa có giao diện nào được lưu.")
                 else Column(Modifier.verticalScroll(rememberScrollState())) {
                     savedThemes.chunked(4).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3213,14 +3213,14 @@ private fun MemoVaultApp(
                                         selectedDocument?.let { doc ->
                                             doc.editorTheme.value = value
                                             themePrefs.edit().putString(documentThemeKey(doc), value).apply()
-                                            statusMessage = "Đã áp dụng theme"
+                                            statusMessage = "Đã áp dụng giao diện"
                                         }
                                     })
                                     IconButton(onClick = {
                                         savedThemes.remove(entry)
                                         themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
                                     }, modifier = Modifier.align(Alignment.TopEnd).size(22.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Xóa theme", modifier = Modifier.size(13.dp))
+                                        Icon(Icons.Default.Close, contentDescription = "Xóa giao diện", modifier = Modifier.size(13.dp))
                                     }
                                 }
                             }
@@ -3242,7 +3242,7 @@ private fun MemoVaultApp(
                 documentToClose = null
             },
             title = { Text("Có thay đổi chưa lưu") },
-            text = { Text("Bạn muốn lưu nội dung trước khi đóng tab này không?") },
+            text = { Text("Bạn muốn lưu nội dung trước khi đóng thẻ này không?") },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {

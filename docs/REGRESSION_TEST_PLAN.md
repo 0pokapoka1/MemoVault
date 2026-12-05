@@ -117,6 +117,7 @@ The maintenance changes are awaiting the CI run for the final branch head. Each 
 
 Current automated test files:
 - BrowserInteractionTest.kt: internal/external folder selection behavior, supported shared-file MIME types, sort-direction labels, app-theme normalization, memo tile icon resolution, default icon options, exact 18-preset file-theme list, and emoji-source uniqueness.
+- CalculatorExpressionTest.kt: operator precedence, parentheses, unary signs, decimal separators, malformed input, and division by zero.
 - BrowserSortingTest.kt: Vietnamese sorting, folders-first ordering, pinned-first behavior, modified/size sorting, foreground contrast, and exact select-all state detection.
 - FileMetadataTest.kt: metadata tree traversal, path traversal rejection, canonical path containment, symlink-cycle handling, safe recursive copy, internal/external search boundaries, saved legacy-theme compatibility, and device .recycle exclusion.
 - TextEncodingTest.kt: UTF-8, UTF-8 BOM, UTF-16 LE, and UTF-16 BE decoding.
@@ -188,3 +189,10 @@ These cases are added for the current maintenance batch. They are **not marked p
 - Shared imports accept .txt files or text/plain content; unrelated text formats and binary types are rejected.
 - Legacy saved per-file theme names remain resolvable even when they are no longer offered as new presets. The current picker remains exactly 18 presets.
 - These maintenance cases are automated-test coverage; real-device checks remain pending until the single consolidated final test round.
+
+## M. Calculator
+
+- Arithmetic follows standard multiplication/division precedence over addition/subtraction; parentheses and unary signs are supported.
+- Both decimal point and decimal comma are accepted. Division by zero, malformed expressions, and non-finite results are rejected.
+- The four most recent calculations can be recalled while the dialog is open. Closing the dialog discards its expression and history; no calculator data is persisted.
+- Automated parser coverage is in CalculatorExpressionTest.kt. Verify the compact dialog layout and keypad interactions in the final device pass.

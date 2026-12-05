@@ -257,4 +257,27 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun safeChildPathRejectsSymlinkDestinationsOutsideAllowedParent() {
+        val base = Files.createTempDirectory("memovault-child-path").toFile()
+        try {
+            val root = File(base, "Notes").apply { mkdirs() }
+            val parent = File(root, "Folder").apply { mkdirs() }
+            val outside = File(base, "Outside").apply { mkdirs() }
+            val safe = File(parent, "memo.txt")
+            val escape = File(parent, "escape.txt")
+            File(outside, "target.txt").writeText("outside")
+            try {
+                Files.createSymbolicLink(escape.toPath(), File(outside, "target.txt").toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            assertEquals(true, isSafeChildPath(root, parent, safe))
+            assertEquals(false, isSafeChildPath(root, parent, escape))
+        } finally {
+            base.deleteRecursively()
+        }
+    }
 }

@@ -331,6 +331,28 @@ internal fun compareVietnameseNames(first: String, second: String): Int {
     return java.text.Collator.getInstance(locale).compare(first.lowercase(locale), second.lowercase(locale))
 }
 
+internal fun <T> sortBrowserEntries(
+    entries: List<T>,
+    mode: SortMode,
+    descending: Boolean,
+    isDirectory: (T) -> Boolean,
+    name: (T) -> String,
+    lastModified: (T) -> Long,
+    size: (T) -> Long,
+    isPinned: (T) -> Boolean
+): List<T> {
+    val sorted = when (mode) {
+        SortMode.NAME -> entries.sortedWith(Comparator { first, second ->
+            val typeOrder = (!isDirectory(first)).compareTo(!isDirectory(second))
+            if (typeOrder != 0) typeOrder else compareVietnameseNames(name(first), name(second))
+        })
+        SortMode.MODIFIED -> entries.sortedByDescending(lastModified)
+        SortMode.SIZE -> entries.sortedByDescending(size)
+    }
+    return (if (descending) sorted.reversed() else sorted)
+        .sortedByDescending { !isDirectory(it) && isPinned(it) }
+}
+
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 
 internal fun resolveMemoTileIcon(isMemo: Boolean, customIcon: String?): String? =
@@ -471,15 +493,14 @@ private fun customMemoTextColor(background: Color): Color {
     }
     return Color(0xFF202020)
 }
-private fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color {
-    if (contrastRatio(preferred, background) >= minimumContrast) return preferred
+private fun bestContrastingForeground(background: Color): Color {
     val dark = Color(0xFF202020)
     return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
 }
-private fun bestOnColor(background: Color): Color {
-    val dark = Color(0xFF202020)
-    return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
-}
+private fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color =
+    if (contrastRatio(preferred, background) >= minimumContrast) preferred else bestContrastingForeground(background)
+
+private fun bestOnColor(background: Color): Color = bestContrastingForeground(background)
 private fun themeTileTextColor(theme: String, fallback: Color, surface: Color): Color =
     readableForeground(themeTileColors(theme, fallback).first, surface)
 
@@ -2054,15 +2075,16 @@ private fun MemoVaultApp(
                                 }
                             }
                         }
-                        val sorted = when (sortModeSnapshot) {
-                            SortMode.NAME -> found.sortedWith(Comparator { a, b ->
-                                val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
-                                if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty())
-                            })
-                            SortMode.MODIFIED -> found.sortedByDescending { it.lastModified() }
-                            SortMode.SIZE -> found.sortedByDescending { it.length() }
-                        }
-                        (if (sortDescendingSnapshot) sorted.reversed() else sorted).sortedByDescending { it.isFile && "external:${it.uri}" in pinnedSnapshot }
+                        sortBrowserEntries(
+                            found,
+                            sortModeSnapshot,
+                            sortDescendingSnapshot,
+                            isDirectory = { it.isDirectory },
+                            name = { it.name.orEmpty() },
+                            lastModified = { it.lastModified() },
+                            size = { it.length() },
+                            isPinned = { "external:${it.uri}" in pinnedSnapshot }
+                        )
                     }
                     externalItems = sortedItems
                     externalItemsLoading = false
@@ -2237,15 +2259,16 @@ private fun MemoVaultApp(
                         searchDirectory(currentFolder)
                         matches
                     }
-                    val sorted = when (sortMode) {
-                        SortMode.NAME -> base.sortedWith(Comparator { a, b ->
-                            val typeOrder = (!a.isDirectory).compareTo(!b.isDirectory)
-                            if (typeOrder != 0) typeOrder else compareVietnameseNames(a.name, b.name)
-                        })
-                        SortMode.MODIFIED -> base.sortedByDescending { it.lastModified() }
-                        SortMode.SIZE -> base.sortedByDescending { it.length() }
-                    }
-                    (if (sortDescending) sorted.reversed() else sorted).sortedByDescending { it.isFile && isMemoPinned("internal:${it.absolutePath}") }
+                    sortBrowserEntries(
+                        base,
+                        sortMode,
+                        sortDescending,
+                        isDirectory = { it.isDirectory },
+                        name = { it.name },
+                        lastModified = { it.lastModified() },
+                        size = { it.length() },
+                        isPinned = { isMemoPinned("internal:${it.absolutePath}") }
+                    )
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),

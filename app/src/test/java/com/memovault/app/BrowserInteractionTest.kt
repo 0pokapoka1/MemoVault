@@ -172,12 +172,12 @@ class DefaultIconOptionsTest {
 
 class MemoThemePresetTest {
     @Test
-    fun memoThemePresetsContainExactlyTwentyChoices() {
-        assertEquals(20, fileThemePresets.size)
+    fun memoThemePresetsContainExactlyEighteenChoices() {
+        assertEquals(18, fileThemePresets.size)
         assertEquals(
             listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
                 "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
-                "Blossom", "Lagoon", "Citrine", "Carbon"),
+                "Blossom", "Lagoon"),
             fileThemePresets
         )
     }

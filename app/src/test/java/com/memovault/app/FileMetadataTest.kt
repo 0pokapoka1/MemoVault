@@ -16,21 +16,24 @@ class FileMetadataTest {
             File(source, "Folder/Nested/note.txt").writeText("memo")
             File(source, "root.txt").writeText("root")
 
+            val expectedPaths = setOf(
+                "",
+                "Folder",
+                "Folder/Nested",
+                "Folder/Nested/note.txt",
+                "root.txt"
+            )
+            assertEquals(
+                expectedPaths,
+                collectFileTreePaths(source).map { it.relativeTo(source).path }.toSet()
+            )
+
             val pairs = collectFileTreePathPairs(source, target)
             val relativePairs = pairs.map { (oldPath, newPath) ->
                 oldPath.relativeTo(source).path to newPath.relativeTo(target).path
             }.toSet()
 
-            assertEquals(
-                setOf(
-                    "" to "",
-                    "Folder" to "Folder",
-                    "Folder/Nested" to "Folder/Nested",
-                    "Folder/Nested/note.txt" to "Folder/Nested/note.txt",
-                    "root.txt" to "root.txt"
-                ),
-                relativePairs
-            )
+            assertEquals(expectedPaths.map { it to it }.toSet(), relativePairs)
         } finally {
             base.deleteRecursively()
         }

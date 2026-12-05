@@ -1048,7 +1048,7 @@ private fun MemoVaultApp(
                 ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
                 ?: "Memo.txt"
             val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (!displayName.endsWith(".txt", true) && mimeType != "text/plain" && !mimeType.startsWith("text/")) {
+            if (!displayName.endsWith(".txt", true) && mimeType != "text/plain") {
                 error("MemoVault chỉ hỗ trợ mở tệp văn bản TXT")
             }
             val writeFlag = incomingFlags and android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0

@@ -4,6 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BrowserInteractionTest {
+
+    @Test
+    fun sharedImportsAcceptOnlyTxtFilesOrPlainTextMime() {
+        assertEquals(true, isSupportedSharedText("note.TXT", "application/octet-stream"))
+        assertEquals(true, isSupportedSharedText("note", "text/plain"))
+        assertEquals(false, isSupportedSharedText("page.html", "text/html"))
+        assertEquals(false, isSupportedSharedText("style.css", "text/css"))
+        assertEquals(false, isSupportedSharedText("archive.bin", "application/octet-stream"))
+    }
+
     @Test
     fun internalFolderIsSelectedWhenActionModeIsActive() {
         assertEquals(

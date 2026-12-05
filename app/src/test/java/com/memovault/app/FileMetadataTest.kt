@@ -230,4 +230,31 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun externalSearchExcludesRecycleButFindsVisibleTxtMemos() {
+        val root = Files.createTempDirectory("memovault-external-search").toFile()
+        try {
+            File(root, ".recycle/hidden.txt").apply {
+                parentFile?.mkdirs()
+                writeText("hidden")
+            }
+            val isAllowed: (File) -> Boolean = { candidate ->
+                runCatching {
+                    val rootPath = root.canonicalPath
+                    val candidatePath = candidate.canonicalPath
+                    candidatePath == rootPath || candidatePath.startsWith(rootPath + File.separator)
+                }.getOrDefault(false)
+            }
+
+            assertEquals(false, containsExternalTxtMemo(root, isAllowed))
+            File(root, "Nested/visible.TXT").apply {
+                parentFile?.mkdirs()
+                writeText("visible")
+            }
+            assertEquals(true, containsExternalTxtMemo(root, isAllowed))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

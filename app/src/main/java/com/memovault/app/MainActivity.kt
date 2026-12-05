@@ -1416,12 +1416,18 @@ private fun MemoVaultApp(
                 CreateMode.FOLDER -> name
             }
             val target = File(currentFolder, safeName)
-            if (!target.exists()) {
+            if (!isSafeChildName(safeName) || !isWithinDirectory(root, currentFolder) ||
+                !isWithinDirectory(root, target) ||
+                runCatching { target.canonicalFile.parentFile != currentFolder.canonicalFile }.getOrDefault(true)
+            ) {
+                statusMessage = "Tên không hợp lệ"
+            } else if (!target.exists()) {
                 if (mode == CreateMode.FILE) {
                     target.parentFile?.mkdirs()
                     if (target.createNewFile()) openFile(target, editImmediately = true)
-                } else target.mkdirs()
-            }
+                    else statusMessage = "Không thể tạo ghi chú"
+                } else if (!target.mkdir()) statusMessage = "Không thể tạo thư mục"
+            } else statusMessage = "Tên đã tồn tại"
         }
         refreshKey++
         createMode = null
@@ -2643,7 +2649,12 @@ private fun MemoVaultApp(
                 val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true)) "$baseName.txt" else entered)
                 val sourceWasDirectory = src.isDirectory
                 val oldRoot = src.absolutePath
-                val ok = runCatching { entered.isNotBlank() && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
+                val safeRename = isSafeChildName(entered) &&
+                    isSafeChildName(renamed.name) &&
+                    isWithinDirectory(root, src.parentFile ?: root) &&
+                    isWithinDirectory(root, renamed) &&
+                    runCatching { renamed.canonicalFile.parentFile == src.parentFile?.canonicalFile }.getOrDefault(false)
+                val ok = runCatching { safeRename && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
                     moveThemePrefsRecursively(src, renamed)
                     migratePinnedMemoKeys("internal:$oldRoot", "internal:" + renamed.absolutePath, sourceWasDirectory)

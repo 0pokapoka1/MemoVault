@@ -327,4 +327,23 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun safeChildPathRejectsSymlinkDestinationsEvenInsideTheSameParent() {
+        val root = Files.createTempDirectory("memovault-child-link").toFile()
+        try {
+            val parent = File(root, "Folder").apply { mkdirs() }
+            File(parent, "real.txt").writeText("real")
+            val alias = File(parent, "alias.txt")
+            try {
+                Files.createSymbolicLink(alias.toPath(), File(parent, "real.txt").toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            assertEquals(false, isSafeChildPath(root, parent, alias))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

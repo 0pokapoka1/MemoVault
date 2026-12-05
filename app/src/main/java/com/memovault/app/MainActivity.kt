@@ -1921,7 +1921,7 @@ private fun MemoVaultApp(
                         Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(start = 9.dp, top = 2.dp, end = 9.dp, bottom = 7.dp)) {
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Sổ ghi chú", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
+                                    Text("Sổ ghi chú", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 }
                                 Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }

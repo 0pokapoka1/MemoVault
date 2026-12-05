@@ -140,11 +140,11 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
         return if (currentSource.isDirectory) {
             val canonicalPath = runCatching { currentSource.canonicalPath }.getOrNull() ?: return false
             if (!visitedDirectories.add(canonicalPath)) return false
-            val children = currentSource.listFiles() ?: return false
+            val children = runCatching { currentSource.listFiles() }.getOrNull() ?: return false
             if (!currentTarget.mkdir()) return false
-            val copied = children.all { child ->
-                copy(child, File(currentTarget, child.name))
-            }
+            val copied = runCatching {
+                children.all { child -> copy(child, File(currentTarget, child.name)) }
+            }.getOrDefault(false)
             if (!copied) currentTarget.deleteRecursively()
             copied
         } else {

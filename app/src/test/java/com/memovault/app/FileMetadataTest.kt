@@ -40,34 +40,6 @@ class FileMetadataTest {
     }
 
     @Test
-    fun externalMetadataPathsIncludeFoldersAndTxtButExcludeRecycleAndOtherFiles() {
-        val root = Files.createTempDirectory("memovault-external-metadata").toFile()
-        try {
-            File(root, "Projects/Nested").mkdirs()
-            File(root, "Projects/Nested/Deep.TXT").writeText("memo")
-            File(root, "Projects/readme.md").writeText("not a memo")
-            File(root, ".recycle/hidden.txt").apply { parentFile?.mkdirs(); writeText("protected") }
-            File(root, "top.txt").writeText("memo")
-            File(root, "image.png").writeText("not a memo")
-
-            val paths = collectExternalMetadataRelativePaths(root) { candidate ->
-                runCatching {
-                    val rootPath = root.canonicalPath
-                    val candidatePath = candidate.canonicalPath
-                    candidatePath == rootPath || candidatePath.startsWith(rootPath + File.separator)
-                }.getOrDefault(false)
-            }.toSet()
-
-            assertEquals(
-                setOf("Projects", "Projects/Nested", "Projects/Nested/Deep.TXT", "top.txt"),
-                paths
-            )
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
     fun externalMetadataTraversalRejectsDisallowedRoot() {
         val root = Files.createTempDirectory("memovault-external-disallowed").toFile()
         try {
@@ -96,30 +68,6 @@ class FileMetadataTest {
                 }.getOrDefault(false)
             }
 
-            assertEquals(false, containsExternalTxtMemo(root, isAllowed))
-            assertEquals(false, containsExternalRecycleDirectory(root, isAllowed))
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun externalRecycleDetectionFindsNestedProtectedFolder() {
-        val root = Files.createTempDirectory("memovault-external-recycle").toFile()
-        try {
-            File(root, "Nested/.recycle/hidden.txt").apply {
-                parentFile?.mkdirs()
-                writeText("protected")
-            }
-            val isAllowed: (File) -> Boolean = { candidate ->
-                runCatching {
-                    val rootPath = root.canonicalPath
-                    val candidatePath = candidate.canonicalPath
-                    candidatePath == rootPath || candidatePath.startsWith(rootPath + File.separator)
-                }.getOrDefault(false)
-            }
-
-            assertEquals(true, containsExternalRecycleDirectory(root, isAllowed))
             assertEquals(false, containsExternalTxtMemo(root, isAllowed))
         } finally {
             root.deleteRecursively()

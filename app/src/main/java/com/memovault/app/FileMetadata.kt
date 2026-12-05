@@ -34,42 +34,6 @@ internal fun collectFileTreePathPairs(source: File, target: File): List<Pair<Fil
     }
 
 /**
- * Finds metadata-bearing descendants of a device-storage folder.
- * Folders are included because their themes are stored independently; files
- * are included only when they are TXT memos. The root is handled by callers.
- */
-internal fun collectExternalMetadataRelativePaths(
-    root: File,
-    isAllowed: (File) -> Boolean
-): List<String> {
-    if (!root.isDirectory || !isAllowed(root)) return emptyList()
-
-    val result = mutableListOf<String>()
-    val visitedDirectories = mutableSetOf<String>()
-
-    fun visit(directory: File) {
-        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return
-        if (!visitedDirectories.add(canonicalPath)) return
-
-        directory.listFiles().orEmpty().forEach { child ->
-            if (!isAllowed(child) || child.name.equals(".recycle", ignoreCase = true)) return@forEach
-
-            when {
-                child.isDirectory -> {
-                    result.add(child.relativeTo(root).path)
-                    visit(child)
-                }
-                child.isFile && child.extension.equals("txt", ignoreCase = true) -> {
-                    result.add(child.relativeTo(root).path)
-                }
-            }
-        }
-    }
-
-    visit(root)
-    return result
-}
-/**
  * Checks whether a device-storage directory contains a TXT memo.
  * Canonical-path tracking prevents symlink cycles from recursing forever.
  */
@@ -97,32 +61,6 @@ internal fun containsExternalTxtMemo(
     return visit(root)
 }
 
-/**
- * Detects protected recycle folders before a device-storage directory is deleted.
- * A visited set also makes the check safe when the tree contains directory links.
- */
-internal fun containsExternalRecycleDirectory(
-    root: File,
-    isAllowed: (File) -> Boolean
-): Boolean {
-    if (!root.isDirectory) return false
-
-    val visitedDirectories = mutableSetOf<String>()
-
-    fun visit(directory: File): Boolean {
-        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
-        if (!visitedDirectories.add(canonicalPath)) return false
-
-        return runCatching {
-            directory.listFiles().orEmpty().any { child ->
-                child.name.equals(".recycle", ignoreCase = true) ||
-                    (child.isDirectory && isAllowed(child) && visit(child))
-            }
-        }.getOrDefault(false)
-    }
-
-    return visit(root)
-}
 /** Accepts one plain child name, never a path or traversal segment. */
 internal fun isSafeChildName(name: String): Boolean =
     name.isNotBlank() && name != "." && name != ".." &&

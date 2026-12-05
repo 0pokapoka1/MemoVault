@@ -27,9 +27,9 @@ class BrowserInteractionTest {
     }
 
     @Test
-    fun externalFolderRemainsNavigationOnlyDuringSelectionMode() {
+    fun externalFolderCanBeSelectedWhenActionModeIsActive() {
         assertEquals(
-            BrowserEntryAction.OPEN_FOLDER,
+            BrowserEntryAction.SELECT,
             resolveExternalBrowserEntryAction(
                 isDirectory = true,
                 selectionMode = true
@@ -51,10 +51,10 @@ class BrowserInteractionTest {
 
 
     @Test
-    fun externalFoldersRemainNavigationOnlyEvenWhenFilesAreSelected() {
+    fun externalFolderTapNavigatesWhenSelectionModeIsInactive() {
         assertEquals(
             BrowserEntryAction.OPEN_FOLDER,
-            resolveExternalBrowserEntryAction(isDirectory = true, selectionMode = true)
+            resolveExternalBrowserEntryAction(isDirectory = true, selectionMode = false)
         )
     }
 

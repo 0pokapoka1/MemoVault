@@ -21,7 +21,7 @@ Device storage access is optional and requires Android's MANAGE_EXTERNAL_STORAGE
 - At the device-storage root, search checks both supported folders recursively. Inside a folder, search is limited to that folder and its descendants.
 - Search results include TXT files and folders; folders can be opened to continue browsing.
 - The browser does not provide general access to arbitrary shared-storage locations or other apps' private Android/data and Android/obb directories.
-- If the required permission is not granted, the device browser is unavailable. There is no SAF folder-picker fallback in the current implementation.
+- If the required permission is not granted, the device browser is unavailable. Device storage is accessed directly through filesystem paths; no document-tree picker is used.
 - Android/provider permissions can affect whether an external TXT file can be read or written.
 
 MemoVault's own private storage remains available without device-storage permission.

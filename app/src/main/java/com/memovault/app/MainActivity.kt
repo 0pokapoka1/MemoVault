@@ -2150,7 +2150,7 @@ private fun MemoVaultApp(
                             val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = folder?.uri != externalRoot?.uri)) {
+                                    when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
                                         BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                         BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                         BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)

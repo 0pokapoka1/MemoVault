@@ -1750,8 +1750,14 @@ private fun MemoVaultApp(
                                         if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        post {
-                                            if (doc.scrollY > 0) scrollTo(0, doc.scrollY)
+                                        val savedScrollY = doc.scrollY
+                                        if (savedScrollY > 0) {
+                                            // Restore after the editor has completed its first layout pass.
+                                            post {
+                                                postOnAnimation {
+                                                    scrollTo(0, savedScrollY)
+                                                }
+                                            }
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)

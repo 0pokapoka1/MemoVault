@@ -2459,25 +2459,35 @@ private fun MemoVaultApp(
                 statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
             } else {
                 val failed = mutableListOf<File>()
+                var recycleProtected = false
                 selectedFiles.toList().forEach { file ->
-                    val rootPath = file.absolutePath
-                    val wasDirectory = file.isDirectory
-                    val themeKeys = collectThemeKeysRecursively(file)
-                    val deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
-                    removeThemePrefs(themeKeys.filter { !File(it).exists() })
-                    tabs.filter { doc ->
-                        (doc.file.absolutePath == rootPath || (wasDirectory && doc.file.absolutePath.startsWith(rootPath + File.separator))) &&
-                            !doc.file.exists()
-                    }.forEach { doc ->
-                        tabs.remove(doc)
-                        if (selectedDocument == doc) selectedDocument = null
+                    if (file.isDirectory && containsRecycleDirectory(file) { isWithinDirectory(root, it) }) {
+                        recycleProtected = true
+                        failed.add(file)
+                    } else {
+                        val rootPath = file.absolutePath
+                        val wasDirectory = file.isDirectory
+                        val themeKeys = collectThemeKeysRecursively(file)
+                        val deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
+                        removeThemePrefs(themeKeys.filter { !File(it).exists() })
+                        tabs.filter { doc ->
+                            (doc.file.absolutePath == rootPath || (wasDirectory && doc.file.absolutePath.startsWith(rootPath + File.separator))) &&
+                                !doc.file.exists()
+                        }.forEach { doc ->
+                            tabs.remove(doc)
+                            if (selectedDocument == doc) selectedDocument = null
+                        }
+                        if (!deleted && file.exists()) failed.add(file)
                     }
-                    if (!deleted && file.exists()) failed.add(file)
                 }
                 selectedFiles.clear()
                 selectedFiles.addAll(failed)
                 showActionMenu = failed.isNotEmpty()
-                statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn" else "Không thể xóa hoàn toàn: ${failed.joinToString { it.name }}"
+                statusMessage = when {
+                    recycleProtected -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
+                    failed.isEmpty() -> "Đã xóa các mục đã chọn"
+                    else -> "Không thể xóa hoàn toàn: ${failed.joinToString { it.name }}"
+                }
                 refreshKey++
             }
             showBulkDeleteConfirm = false

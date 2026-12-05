@@ -1350,47 +1350,45 @@ private fun MemoVaultApp(
             val destination = externalFolder
             val destinationPath = destination?.uri?.path?.let(::File)
             if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
-                statusMessage = "Chỉ có thể dán TXT bên trong Documents hoặc Download"
+                statusMessage = "Chỉ có thể dán bên trong Documents hoặc Download"
                 return
             }
             clipboardExternalFiles.toList().forEach { src ->
-                val name = src.name ?: "Memo.txt"
-                val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
-                if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
-                else if (destination.findFile(name) != null) pasteConflictNames.add(name)
-                else {
-                    var target: File? = null
-                    val copied = runCatching {
-                        val targetFile = File(destinationPath, name)
-                        check(isSafeChildName(name) && !java.nio.file.Files.isSymbolicLink(targetFile.toPath()) && isAllowedDevicePath(targetFile) &&
-                            runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
-                        ) { "Đường dẫn đích không hợp lệ" }
-                        check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
-                        target = targetFile
-                        openStorageInputStream(src.uri)?.use { input -> targetFile.outputStream().use { output -> input.copyTo(output) } }
-                            ?: error("Không đọc được tệp nguồn")
-                        true
-                    }.getOrElse { target?.delete(); false }
-                    if (copied) {
-                        success++
-                        val oldUri = src.uri
-                        val newUri = target!!.uri
-                        val editor = themePrefs.edit()
-                        themePrefs.getString("external_theme:$oldUri", null)?.let { editor.putString("external_theme:$newUri", it) }
-                        themePrefs.getString("memo_icon:external:$oldUri", null)?.let { editor.putString("memo_icon:external:$newUri", it) }
-                        editor.apply()
-                        if (isMemoPinned("external:$oldUri")) {
-                            pinnedMemoKeys = pinnedMemoKeys + "external:$newUri"
-                            persistPinnedMemoKeys()
-                        }
-                        completedExternal.add(src)
-                        if (clipboardIsCut) {
-                            if (src.delete()) {
-                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
-                                pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
-                                persistPinnedMemoKeys()
-                            } else moveDeleteFailed = true
-                        }
+                val sourcePath = src.uri.path?.let(::File)
+                val name = sourcePath?.name ?: src.name ?: "Mục"
+                val openDirty = tabs.any { doc ->
+                    doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                        openPath == sourcePath?.absolutePath ||
+                            (sourcePath?.isDirectory == true && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                    } == true && !doc.savedState.value
+                }
+                val target = File(destinationPath, name)
+                when {
+                    sourcePath == null || !isAllowedDevicePath(sourcePath) || isExternalRootFolder(sourcePath) ->
+                        blockedReason = "Nguồn không nằm trong Documents hoặc Download"
+                    sourcePath.isFile && !sourcePath.extension.equals("txt", true) ->
+                        blockedReason = "Chỉ hỗ trợ tệp TXT và thư mục"
+                    clipboardIsCut && openDirty ->
+                        blockedReason = "Hãy lưu các tệp đang mở trong ${name} trước khi di chuyển"
+                    destination.findFile(name) != null -> pasteConflictNames.add(name)
+                    sourcePath.isDirectory && runCatching { destinationPath.canonicalPath.startsWith(sourcePath.canonicalPath + File.separator) }.getOrDefault(true) ->
+                        blockedReason = "Không thể dán thư mục vào bên trong chính nó"
+                    !isSafeChildName(name) || !isAllowedDevicePath(target) ||
+                        java.nio.file.Files.isSymbolicLink(target.toPath()) ||
+                        !runCatching { target.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false) ->
+                        blockedReason = "Đường dẫn đích không hợp lệ"
+                    else -> {
+                        val pathsBefore = externalTreePaths(sourcePath)
+                        val copied = pathsBefore != null && copyExternalTreeSafely(sourcePath, target)
+                        if (copied) {
+                            copyExternalMetadata(sourcePath, target)
+                            completedExternal.add(src)
+                            success++
+                            if (clipboardIsCut) {
+                                if (deleteExternalTreeSafely(sourcePath)) removeExternalMetadata(pathsBefore!!.map { it.uri })
+                                else moveDeleteFailed = true
+                            }
+                        } else blockedReason = "Không thể sao chép ${name}"
                     }
                 }
             }

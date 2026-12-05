@@ -15,7 +15,7 @@ These notes describe the current implementation, not a proposed future architect
 2. **Device storage browsing** requires the optional Android `MANAGE_EXTERNAL_STORAGE` permission.
 3. The MemoVault device browser deliberately permits navigation and file operations only under shared-storage `Documents` and `Download`. It does not expose arbitrary shared-storage folders.
 4. Device search recursively searches the current allowed folder; at the device-storage root it searches the supported `Documents` and `Download` roots. External file results are limited to TXT files. Folder results are navigation entries.
-5. `.recycle` is excluded from device-storage browsing and recursive search. Device-storage folders are navigation-only, so the UI does not offer folder rename, copy, move, or delete actions. Android's own restrictions on `Android/data` and `Android/obb` still apply.
+5. `.recycle` is excluded from device-storage browsing and recursive search. Existing device-storage folders are navigation-only; creating new folders is supported, but the UI does not offer folder rename, copy, move, or delete actions. Android's own restrictions on `Android/data` and `Android/obb` still apply.
 6. Device storage uses direct filesystem paths under `MANAGE_EXTERNAL_STORAGE`. There is no SAF folder picker, `DocumentFile` wrapper, persisted tree URI handling, or active tree-URI preference state. Any legacy grants/preferences from an older installation are not used by the current implementation.
 7. URI stream helpers still support both `file://` and `content://` for individual external document intents and provider-backed saves. This does not add SAF folder-tree browsing.
 

@@ -497,10 +497,10 @@ private fun bestContrastingForeground(background: Color): Color {
     val dark = Color(0xFF202020)
     return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
 }
-private fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color =
+internal fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color =
     if (contrastRatio(preferred, background) >= minimumContrast) preferred else bestContrastingForeground(background)
 
-private fun bestOnColor(background: Color): Color = bestContrastingForeground(background)
+internal fun bestOnColor(background: Color): Color = bestContrastingForeground(background)
 private fun themeTileTextColor(theme: String, fallback: Color, surface: Color): Color =
     readableForeground(themeTileColors(theme, fallback).first, surface)
 

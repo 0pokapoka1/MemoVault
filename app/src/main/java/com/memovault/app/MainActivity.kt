@@ -355,6 +355,10 @@ internal fun <T> sortBrowserEntries(
         .sortedByDescending { !isDirectory(it) && isPinned(it) }
 }
 
+
+internal fun <T> areAllEntriesSelected(selected: Collection<T>, entries: Collection<T>): Boolean =
+    entries.isNotEmpty() && selected.size == entries.size && selected.toSet() == entries.toSet()
+
 internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
 
 internal fun resolveMemoTileIcon(isMemo: Boolean, customIcon: String?): String? =
@@ -1970,6 +1974,8 @@ private fun MemoVaultApp(
                             Row(
                                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                                     filterExternalTxt = !filterExternalTxt
+                                    selectedExternalFiles.clear()
+                                    showActionMenu = false
                                     externalAccessPrefs.edit().putBoolean("filter_txt_only", filterExternalTxt).apply()
                                 }.padding(horizontal = 7.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1987,7 +1993,7 @@ private fun MemoVaultApp(
                         }
                     }
                 }
-                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong Documents và Download", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
+                OutlinedTextField(value = externalQuery, onValueChange = { query -> if (query != externalQuery) { externalQuery = query; selectedExternalFiles.clear(); showActionMenu = false } }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong Documents và Download", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 androidx.compose.runtime.LaunchedEffect(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
                     externalItemsLoading = true
                     externalItems = emptyList()
@@ -2076,10 +2082,11 @@ private fun MemoVaultApp(
                     onDismissSort = { showSortMenu = false },
                     accent = appThemeAccent,
                     selectAllEnabled = externalItems.any { it.isFile },
-                    selectAllDescription = if (selectedExternalFiles.size == externalItems.count { it.isFile } && externalItems.any { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả",
+                    selectAllDescription = if (areAllEntriesSelected(selectedExternalFiles, externalItems.filter { it.isFile })) "Bỏ chọn tất cả" else "Chọn tất cả",
                     onSelectAll = {
-                        if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear()
-                        else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) }
+                        val selectableFiles = externalItems.filter { it.isFile }
+                        if (areAllEntriesSelected(selectedExternalFiles, selectableFiles)) selectedExternalFiles.clear()
+                        else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(selectableFiles) }
                     },
                     hasSelection = hasExternalSelection,
                     canPaste = hasClipboard && folder?.uri != externalRoot?.uri,
@@ -2274,7 +2281,7 @@ private fun MemoVaultApp(
                     Spacer(Modifier.height(4.dp - with(LocalDensity.current) { 3f.toDp() }))
                     }
                 }
-                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm tệp và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
+                OutlinedTextField(value = internalQuery, onValueChange = { query -> if (query != internalQuery) { internalQuery = query; selectedFiles.clear(); showActionMenu = false } }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm tệp và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
                 val hasSelection = selectedFiles.isNotEmpty()
                 val oneEntry = selectedFiles.singleOrNull()
                 val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
@@ -2288,9 +2295,9 @@ private fun MemoVaultApp(
                     onDismissSort = { showSortMenu = false },
                     accent = appThemeAccent,
                     selectAllEnabled = entries.isNotEmpty(),
-                    selectAllDescription = if (selectedFiles.size == entries.size && entries.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả",
+                    selectAllDescription = if (areAllEntriesSelected(selectedFiles, entries)) "Bỏ chọn tất cả" else "Chọn tất cả",
                     onSelectAll = {
-                        if (selectedFiles.size == entries.size && entries.isNotEmpty()) selectedFiles.clear()
+                        if (areAllEntriesSelected(selectedFiles, entries)) selectedFiles.clear()
                         else { selectedFiles.clear(); selectedFiles.addAll(entries) }
                     },
                     hasSelection = hasSelection,

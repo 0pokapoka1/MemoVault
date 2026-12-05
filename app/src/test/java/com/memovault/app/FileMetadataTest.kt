@@ -306,4 +306,25 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun safeCopyRejectsSymbolicLinkDirectorySources() {
+        val root = Files.createTempDirectory("memovault-copy-symlink").toFile()
+        try {
+            val realFolder = File(root, "Real").apply { mkdirs() }
+            File(realFolder, "memo.txt").writeText("memo")
+            val link = File(root, "Alias")
+            try {
+                Files.createSymbolicLink(link.toPath(), realFolder.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            assertEquals(false, copyFileTreeSafely(link, File(root, "AliasCopy"), root))
+            assertEquals(false, File(root, "AliasCopy").exists())
+            assertEquals(setOf("", "Real", "Real/memo.txt", "Alias"), collectFileTreePaths(root).map { it.relativeTo(root).path }.toSet())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

@@ -1207,6 +1207,9 @@ private fun MemoVaultApp(
                     var createdTarget: File? = null
                     val copied = runCatching {
                         val targetFile = File(destinationPath, src.name)
+                        check(isSafeChildName(src.name) && isAllowedDevicePath(targetFile) &&
+                            runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
+                        ) { "Đường dẫn đích không hợp lệ" }
                         check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
                         val target = targetFile
                         createdTarget = target
@@ -1256,6 +1259,9 @@ private fun MemoVaultApp(
                     var target: File? = null
                     val copied = runCatching {
                         val targetFile = File(destinationPath, name)
+                        check(isSafeChildName(name) && isAllowedDevicePath(targetFile) &&
+                            runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
+                        ) { "Đường dẫn đích không hợp lệ" }
                         check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
                         target = targetFile
                         openStorageInputStream(src.uri)?.use { input -> targetFile.outputStream().use { output -> input.copyTo(output) } }
@@ -1293,6 +1299,7 @@ private fun MemoVaultApp(
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
                 if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(name)
+                else if (!isSafeChildName(name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else {
                     val copied = runCatching {
                         try {
@@ -1330,6 +1337,7 @@ private fun MemoVaultApp(
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
                 if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
+                else if (!isSafeChildName(src.name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else if ((if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root))) {
                     success++; completed.add(src)
                     if (clipboardIsCut) {
@@ -1369,7 +1377,9 @@ private fun MemoVaultApp(
             } else {
                 val safeName = if (mode == CreateMode.FILE && !name.endsWith(".txt", true)) "$name.txt" else name
                 val target = File(parent, safeName)
-                if (safeName.contains('/') || safeName.contains('\\') || !isAllowedDevicePath(target)) statusMessage = "Tên không hợp lệ"
+                if (!isSafeChildName(safeName) || !isAllowedDevicePath(target) ||
+                    runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false).not()
+                ) statusMessage = "Tên không hợp lệ"
                 else if (target.exists()) statusMessage = "Tên đã tồn tại"
                 else if (mode == CreateMode.FOLDER) {
                     if (!target.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
@@ -2642,7 +2652,11 @@ private fun MemoVaultApp(
                     } else if (tabs.any { doc -> doc.isExternal && doc.externalUri == source.uri }) {
                         statusMessage = "Hãy đóng tệp đang mở trước khi đổi tên"
                     } else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true ||
-                        source.parentFile?.let { parent -> isAllowedDevicePath(File(parent, newName)) } != true
+                        source.parentFile?.let { parent ->
+                            val destination = File(parent, newName)
+                            isAllowedDevicePath(destination) &&
+                                runCatching { destination.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false)
+                        } != true
                     ) {
                         statusMessage = "Chỉ có thể đổi tên bên trong Documents hoặc Download"
                     } else if (source.parentFile?.findFile(newName) != null) {

@@ -12,7 +12,7 @@ internal fun collectFileTreePaths(root: File): List<File> {
 
     fun visit(path: File) {
         result.add(path)
-        if (path.isDirectory) {
+        if (path.isDirectory && !java.nio.file.Files.isSymbolicLink(path.toPath())) {
             val canonicalPath = runCatching { path.canonicalPath }.getOrNull() ?: return
             if (!visitedDirectories.add(canonicalPath)) return
             path.listFiles().orEmpty().forEach(::visit)
@@ -138,6 +138,7 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
         if (!isWithinDirectory(allowedRoot, currentSource) || currentTarget.exists()) return false
 
         return if (currentSource.isDirectory) {
+            if (java.nio.file.Files.isSymbolicLink(currentSource.toPath())) return false
             val canonicalPath = runCatching { currentSource.canonicalPath }.getOrNull() ?: return false
             if (!visitedDirectories.add(canonicalPath)) return false
             val children = runCatching { currentSource.listFiles() }.getOrNull() ?: return false

@@ -23,7 +23,7 @@ class FileMetadataTest {
 
             assertEquals(
                 setOf(
-                    "." to ".",
+                    "" to "",
                     "Folder" to "Folder",
                     "Folder/Nested" to "Folder/Nested",
                     "Folder/Nested/note.txt" to "Folder/Nested/note.txt",

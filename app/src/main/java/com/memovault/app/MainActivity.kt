@@ -370,6 +370,9 @@ internal fun resolveBrowserEntryAction(isDirectory: Boolean, selectionMode: Bool
     else -> BrowserEntryAction.OPEN_FILE
 }
 
+internal fun resolveExternalBrowserEntryAction(isDirectory: Boolean, selectionMode: Boolean): BrowserEntryAction =
+    resolveBrowserEntryAction(isDirectory, selectionMode, allowDirectorySelection = false)
+
 internal fun nextSortDirectionLabel(mode: SortMode, sortReversed: Boolean): String {
     val nextOrderIsDescending = when (mode) {
         SortMode.NAME -> !sortReversed
@@ -973,7 +976,10 @@ private fun MemoVaultApp(
         val target = folder?.uri?.path?.let(::File)
         val valid = target != null && isAllowedDevicePath(target, allowStorageRoot = true)
         val next = if (valid) folder else externalRoot
-        if (externalFolder?.uri != next?.uri) selectedExternalFiles.clear()
+        if (externalFolder?.uri != next?.uri) {
+            selectedExternalFiles.clear()
+            showActionMenu = false
+        }
         externalFolder = next
         if (next?.uri?.scheme == "file") externalAccessPrefs.edit().putString("last_folder_path", next.uri.path).apply()
     }
@@ -2157,12 +2163,12 @@ private fun MemoVaultApp(
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
-                                when (resolveBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty(), allowDirectorySelection = folder?.uri != externalRoot?.uri)) {
+                                when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
                                     BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
                                     BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                     BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
                                 }
-                            }, onLongClick = { if (folder?.uri != externalRoot?.uri) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
+                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
                         }
                     }
                 } else {
@@ -2178,7 +2184,7 @@ private fun MemoVaultApp(
                                         BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
                                         BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
                                     }
-                                }, onLongClick = { if (folder?.uri != externalRoot?.uri) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null

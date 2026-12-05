@@ -1072,12 +1072,17 @@ private fun MemoVaultApp(
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val uri = doc.externalUri
             if (uri != null) {
-                val output = openStorageOutputStream(uri, "wt")
-                    ?: error("Không được cấp quyền ghi vào file bên ngoài")
-                output.use {
-                    it.write(doc.encoding.bom)
-                    it.write(text.toByteArray(doc.encoding.charset))
-                    it.flush()
+                if (uri.scheme == "file") {
+                    val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
+                    saveTextSafely(externalFile, text, doc.encoding)
+                } else {
+                    val output = openStorageOutputStream(uri, "wt")
+                        ?: error("Không được cấp quyền ghi vào file bên ngoài")
+                    output.use {
+                        it.write(doc.encoding.bom)
+                        it.write(text.toByteArray(doc.encoding.charset))
+                        it.flush()
+                    }
                 }
                 saveTextSafely(doc.file, text, doc.encoding)
             } else saveTextSafely(doc.file, text, doc.encoding)

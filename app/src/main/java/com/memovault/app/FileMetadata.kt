@@ -131,3 +131,11 @@ internal fun isWithinDirectory(root: File, candidate: File): Boolean = runCatchi
     val candidatePath = candidate.canonicalPath
     candidatePath == rootPath || candidatePath.startsWith(rootPath.trimEnd(File.separatorChar) + File.separator)
 }.getOrDefault(false)
+/** Keeps legacy saved file-theme values readable in the theme manager. */
+internal fun resolveSavedFileTheme(entry: String): String {
+    val name = entry.substringBefore("|")
+    val legacyNames = setOf("Night", "Emerald", "Cloud", "Sky", "Cocoa", "Slate", "Yellow", "Citrine", "Carbon")
+    return if (entry.startsWith("Photo|") || name == "Custom" ||
+        name in fileThemePresets || name in legacyNames
+    ) entry else entry.substringAfter("|", "Default")
+}

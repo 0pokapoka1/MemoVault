@@ -92,4 +92,13 @@ class ForegroundContrastTest {
     fun readableForegroundUsesTheSharedBestContrastFallback() {
         assertEquals(bestOnColor(Color.White), readableForeground(Color.White, Color.White))
     }
+
+    @Test
+    fun selectAllDetectionUsesEntryIdentityNotOnlyMatchingCounts() {
+        val first = listOf("a.txt", "b.txt")
+        assertEquals(true, areAllEntriesSelected(first, first))
+        assertEquals(false, areAllEntriesSelected(listOf("a.txt", "folder"), first))
+        assertEquals(false, areAllEntriesSelected(listOf("a.txt"), first))
+        assertEquals(false, areAllEntriesSelected(emptyList<String>(), emptyList()))
+    }
 }

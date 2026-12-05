@@ -66,3 +66,57 @@ internal fun collectExternalMetadataRelativePaths(
     visit(root)
     return result
 }
+/**
+ * Checks whether a device-storage directory contains a TXT memo.
+ * Canonical-path tracking prevents symlink cycles from recursing forever.
+ */
+internal fun containsExternalTxtMemo(
+    root: File,
+    isAllowed: (File) -> Boolean
+): Boolean {
+    if (!root.isDirectory || !isAllowed(root)) return false
+
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File): Boolean {
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
+        if (!visitedDirectories.add(canonicalPath)) return false
+
+        return runCatching {
+            directory.listFiles().orEmpty().any { child ->
+                if (!isAllowed(child) || child.name.equals(".recycle", ignoreCase = true)) false
+                else if (child.isDirectory) visit(child)
+                else child.isFile && child.extension.equals("txt", ignoreCase = true)
+            }
+        }.getOrDefault(false)
+    }
+
+    return visit(root)
+}
+
+/**
+ * Detects protected recycle folders before a device-storage directory is deleted.
+ * A visited set also makes the check safe when the tree contains directory links.
+ */
+internal fun containsExternalRecycleDirectory(
+    root: File,
+    isAllowed: (File) -> Boolean
+): Boolean {
+    if (!root.isDirectory) return false
+
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File): Boolean {
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
+        if (!visitedDirectories.add(canonicalPath)) return false
+
+        return runCatching {
+            directory.listFiles().orEmpty().any { child ->
+                child.name.equals(".recycle", ignoreCase = true) ||
+                    (child.isDirectory && isAllowed(child) && visit(child))
+            }
+        }.getOrDefault(false)
+    }
+
+    return visit(root)
+}

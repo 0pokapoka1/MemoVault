@@ -2225,26 +2225,7 @@ private fun MemoVaultApp(
                 }
             } else {
                 val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery, pinnedMemoKeys) {
-                    val base = if (internalQuery.isBlank()) {
-                        currentFolder.listFiles()?.filterNot { it.isDirectory && it.name.equals(".recycle", true) }?.toList().orEmpty()
-                    } else {
-                        val matches = mutableListOf<File>()
-                        fun searchDirectory(directory: File) {
-                            val children = runCatching { directory.listFiles().orEmpty() }.getOrDefault(emptyArray())
-                            children.forEach { child ->
-                                if (child.isDirectory) {
-                                    if (!child.name.equals(".recycle", true)) {
-                                        if (child.name.contains(internalQuery, true)) matches.add(child)
-                                        searchDirectory(child)
-                                    }
-                                } else if (child.name.contains(internalQuery, true)) {
-                                    matches.add(child)
-                                }
-                            }
-                        }
-                        searchDirectory(currentFolder)
-                        matches
-                    }
+                    val base = collectInternalBrowserEntries(root, currentFolder, internalQuery)
                     sortBrowserEntries(
                         base,
                         sortMode,

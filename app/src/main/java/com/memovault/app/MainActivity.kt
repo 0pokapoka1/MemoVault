@@ -2190,7 +2190,7 @@ private fun MemoVaultApp(
                                     }
                                 }
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
-                                    style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
+                                    style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else resolveMemoFilenameColor(theme, if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, colors.first))
                                 if (item.isFile && isMemoPinned("external:${item.uri}")) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.padding(start = 8.dp).size(16.dp))
                                 if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.padding(start = 10.dp).size(18.dp))
@@ -2434,7 +2434,7 @@ private fun MemoVaultApp(
                                     }
                                 }
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
-                                    style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
+                                    style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium) else MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else resolveMemoFilenameColor(theme, if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, tileTextColor))
                                 if (file.isFile && isMemoPinned("internal:${file.absolutePath}")) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.padding(start = 8.dp).size(16.dp))
                                 if (file in selectedFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.padding(start = 10.dp).size(18.dp))
@@ -3665,7 +3665,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         displayEntryName(file.name, !isMemo),
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
                         color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                         textAlign = TextAlign.Start,
                         maxLines = 1,
@@ -3696,7 +3696,7 @@ private fun FileTile(file: File, selected: Boolean, pinned: Boolean, fileIcon: S
                         if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
                     ),
                     style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                        else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                        else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
                     color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                     textAlign = TextAlign.Center,
                     maxLines = if (columns == 4) 2 else 1,
@@ -3749,7 +3749,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         displayEntryName(item.name, !isMemo),
                         modifier = Modifier.weight(1f),
                         style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
                         color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                         textAlign = TextAlign.Start,
                         maxLines = 1,
@@ -3781,7 +3781,7 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                         if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
                     ),
                     style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                        else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                        else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
                     color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
                     textAlign = TextAlign.Center,
                     maxLines = if (columns == 4) 2 else 1,

@@ -347,4 +347,25 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun recycleAliasesAreExcludedByResolvedPathNotOnlyTheirVisibleName() {
+        val root = Files.createTempDirectory("memovault-recycle-alias").toFile()
+        try {
+            val recycle = File(root, ".recycle").apply { mkdirs() }
+            File(recycle, "hidden.txt").writeText("hidden")
+            val alias = File(root, "visible-folder")
+            try {
+                Files.createSymbolicLink(alias.toPath(), recycle.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            assertEquals(true, isInsideRecycleDirectory(alias))
+            assertEquals(false, collectInternalBrowserEntries(root, root, "").contains(alias))
+            assertEquals(true, containsRecycleDirectory(root) { isWithinDirectory(root, it) })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

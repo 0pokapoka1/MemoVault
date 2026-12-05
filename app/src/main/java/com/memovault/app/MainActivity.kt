@@ -1754,16 +1754,12 @@ private fun MemoVaultApp(
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                         if (doc.scrollY > 0) {
                                             val savedScrollY = doc.scrollY
-                                            val restoreScrollListener = object : android.view.ViewTreeObserver.OnPreDrawListener {
-                                                override fun onPreDraw(): Boolean {
-                                                    if (viewTreeObserver.isAlive) {
-                                                        viewTreeObserver.removeOnPreDrawListener(this)
-                                                    }
+                                            // Restore after Sora has completed its first layout pass.
+                                            post {
+                                                postOnAnimation {
                                                     scrollTo(0, savedScrollY)
-                                                    return true
                                                 }
                                             }
-                                            viewTreeObserver.addOnPreDrawListener(restoreScrollListener)
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)

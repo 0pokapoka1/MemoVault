@@ -440,6 +440,9 @@ private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> 
         val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "")) }.getOrDefault(fallback.copy(alpha = 0.14f).compositeOver(Color.White))
         return accent to background
     }
+    if (parts.firstOrNull() == "Default") {
+        return fallback to fallback.copy(alpha = 0.14f).compositeOver(Color.White)
+    }
     val base = themeAccent(theme, fallback)
     return base.copy(alpha = 0.78f).compositeOver(Color.Black) to base.copy(alpha = 0.14f).compositeOver(Color.White)
 }

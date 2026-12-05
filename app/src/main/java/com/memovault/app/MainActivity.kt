@@ -319,9 +319,9 @@ internal val appThemePalette = listOf(
 )
 
 internal val fileThemePresets = listOf(
-    "Default", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight",
-    "Peach", "Plum", "Aqua", "Lemon", "Blue", "Paper", "Red", "Blossom",
-    "Lagoon", "Gray"
+    "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
+    "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Gray", "Blue", "Red",
+    "Blossom", "Lagoon"
 )
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }

@@ -174,4 +174,50 @@ class FileMetadataTest {
         assertEquals("Default", resolveSavedFileTheme("UnknownLegacyTheme"))
         assertEquals("Paper", resolveSavedFileTheme("OldLabel|Paper"))
     }
+
+    @Test
+    fun internalBrowserSearchStaysInsideNotesAndSkipsRecycle() {
+        val base = Files.createTempDirectory("memovault-internal-search").toFile()
+        try {
+            val root = File(base, "Notes").apply { mkdirs() }
+            File(root, "Projects/Nested").mkdirs()
+            File(root, "Projects/Nested/needle.txt").writeText("memo")
+            File(root, ".recycle/needle-hidden.txt").apply {
+                parentFile?.mkdirs()
+                writeText("hidden")
+            }
+            val outside = File(base, "Outside").apply { mkdirs() }
+            File(outside, "needle-outside.txt").writeText("outside")
+            try {
+                Files.createSymbolicLink(File(root, "outside-link").toPath(), outside.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            val results = collectInternalBrowserEntries(root, root, "needle")
+            assertEquals(setOf("Projects/Nested/needle.txt"), results.map { it.relativeTo(root).path }.toSet())
+            assertEquals(false, collectInternalBrowserEntries(root, root, "").any { it.name == "outside-link" })
+        } finally {
+            base.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun internalBrowserSearchTerminatesOnDirectoryLinkCycles() {
+        val root = Files.createTempDirectory("memovault-internal-cycle").toFile()
+        try {
+            val nested = File(root, "Nested").apply { mkdirs() }
+            File(nested, "needle.txt").writeText("memo")
+            try {
+                Files.createSymbolicLink(File(nested, "back-to-root").toPath(), root.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+
+            val results = collectInternalBrowserEntries(root, root, "needle")
+            assertEquals(setOf("Nested/needle.txt"), results.map { it.relativeTo(root).path }.toSet())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

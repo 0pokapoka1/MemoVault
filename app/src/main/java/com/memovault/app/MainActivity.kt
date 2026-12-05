@@ -861,9 +861,8 @@ private fun MemoVaultApp(
         return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }
     }
 
-    fun containsProtectedRecycle(directory: File): Boolean = directory.listFiles().orEmpty().any { child ->
-        child.name.equals(".recycle", true) || (child.isDirectory && isAllowedDevicePath(child) && containsProtectedRecycle(child))
-    }
+    fun containsProtectedRecycle(directory: File): Boolean =
+        containsExternalRecycleDirectory(directory, ::isAllowedDevicePath)
 
     fun externalMetadataUrisRecursively(root: File): List<Uri> =
         collectExternalMetadataRelativePaths(root) { isAllowedDevicePath(it) }
@@ -2007,14 +2006,12 @@ private fun MemoVaultApp(
                     val pinnedSnapshot = pinnedMemoKeys
                     val sortedItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val found = mutableListOf<File>()
-                        fun containsMatchingTxt(directory: File): Boolean = runCatching {
-                            directory.listFiles().orEmpty().any { child ->
-                                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) false
-                                else if (child.isDirectory) containsMatchingTxt(child)
-                                else child.isFile && child.extension.equals("txt", true)
-                            }
-                        }.getOrDefault(false)
+                        fun containsMatchingTxt(directory: File): Boolean =
+                            containsExternalTxtMemo(directory, ::isAllowedDevicePath)
+                        val visitedSearchDirectories = mutableSetOf<String>()
                         fun searchMatchingEntries(directory: File) {
+                            val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return
+                            if (!visitedSearchDirectories.add(canonicalPath)) return
                             val children = runCatching { directory.listFiles().orEmpty() }.getOrDefault(emptyArray())
                             children.forEach { child ->
                                 if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach

@@ -2743,7 +2743,7 @@ private fun MemoVaultApp(
                                 }
                             } else {
                                 val internalDestinationFolder = saveAsInternalFolder ?: currentFolder
-                                check(internalDestinationFolder.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())) { "Chỉ có thể lưu trong MemoVault" }
+                                check(runCatching { val path = internalDestinationFolder.canonicalPath; val base = root.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false)) { "Chỉ có thể lưu trong MemoVault" }
                                 val destination = File(internalDestinationFolder, fileName)
                                 check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
                                 source.copyTo(destination, overwrite = false)
@@ -2836,7 +2836,7 @@ private fun MemoVaultApp(
         val pickerFolder = (saveAsInternalFolder ?: currentFolder).canonicalFile
         val rootFolder = root.canonicalFile
         val childFolders = pickerFolder.listFiles()
-            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) && runCatching { it.canonicalFile.toPath().startsWith(rootFolder.toPath()) }.getOrDefault(false) }
+            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) && runCatching { val path = it.canonicalPath; val base = rootFolder.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false) }
             ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name, b.name) })
             .orEmpty()
         AlertDialog(
@@ -2850,7 +2850,7 @@ private fun MemoVaultApp(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (pickerFolder != rootFolder) {
-                        TextButton(onClick = { saveAsInternalFolder = pickerFolder.parentFile?.takeIf { parent -> runCatching { parent.canonicalFile.toPath().startsWith(rootFolder.toPath()) }.getOrDefault(false) } ?: rootFolder }) { Text("↑ Thư mục cha") }
+                        TextButton(onClick = { saveAsInternalFolder = pickerFolder.parentFile?.takeIf { parent -> runCatching { val path = parent.canonicalPath; val base = rootFolder.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false) } ?: rootFolder }) { Text("↑ Thư mục cha") }
                     }
                     if (childFolders.isEmpty()) Text("Không có thư mục con.", style = MaterialTheme.typography.bodySmall)
                     childFolders.forEach { child ->

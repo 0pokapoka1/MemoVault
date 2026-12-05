@@ -1384,10 +1384,7 @@ private fun MemoVaultApp(
                 CreateMode.FOLDER -> name
             }
             val target = File(currentFolder, safeName)
-            if (!isSafeChildName(safeName) || !isWithinDirectory(root, currentFolder) ||
-                !isWithinDirectory(root, target) ||
-                runCatching { target.canonicalFile.parentFile != currentFolder.canonicalFile }.getOrDefault(true)
-            ) {
+            if (!isSafeChildName(safeName) || !isSafeChildPath(root, currentFolder, target)) {
                 statusMessage = "Tên không hợp lệ"
             } else if (!target.exists()) {
                 if (mode == CreateMode.FILE) {
@@ -2592,9 +2589,7 @@ private fun MemoVaultApp(
                 val oldRoot = src.absolutePath
                 val safeRename = isSafeChildName(entered) &&
                     isSafeChildName(renamed.name) &&
-                    isWithinDirectory(root, src.parentFile ?: root) &&
-                    isWithinDirectory(root, renamed) &&
-                    runCatching { renamed.canonicalFile.parentFile == src.parentFile?.canonicalFile }.getOrDefault(false)
+                    isSafeChildPath(root, src.parentFile ?: root, renamed)
                 val ok = runCatching { safeRename && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
                     moveThemePrefsRecursively(src, renamed)
@@ -2759,6 +2754,9 @@ private fun MemoVaultApp(
                             if (saveAsTarget == "device") {
                                 check(canSaveToDevice && deviceFolder != null && deviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
                                 val destinationFile = File(deviceFolder!!.uri.path ?: error("Không xác định được thư mục đích"), fileName)
+                                check(isAllowedDevicePath(destinationFile) &&
+                                    runCatching { destinationFile.canonicalFile.parentFile == deviceFolder.canonicalFile }.getOrDefault(false)
+                                ) { "Chỉ có thể lưu trực tiếp trong Documents hoặc Download" }
                                 check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
                                 check(destinationFile.createNewFile()) { "Không thể tạo tệp tại vị trí đã chọn" }
                                 try {
@@ -2771,6 +2769,7 @@ private fun MemoVaultApp(
                                 val internalDestinationFolder = saveAsInternalFolder ?: currentFolder
                                 check(runCatching { val path = internalDestinationFolder.canonicalPath; val base = root.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false)) { "Chỉ có thể lưu trong MemoVault" }
                                 val destination = File(internalDestinationFolder, fileName)
+                                check(isSafeChildPath(root, internalDestinationFolder, destination)) { "Chỉ có thể lưu trực tiếp trong thư mục MemoVault đã chọn" }
                                 check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
                                 source.copyTo(destination, overwrite = false)
                             }

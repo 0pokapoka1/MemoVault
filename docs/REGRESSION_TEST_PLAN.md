@@ -75,7 +75,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 |---|---|---|
 | ST-01 | Internal app-managed folders and memos can be browsed, opened, created, renamed, moved, and deleted as permitted. | Device — pending |
 | ST-02 | With all-files access granted, the device browser opens the shared-storage root but permits navigation and file operations only inside Documents and Download. Permission survives app restart; when permission is unavailable or revoked, the device browser remains unavailable and the app handles this safely. | Device — pending |
-| ST-03 | With all-files access, recursive search is limited to the current allowed folder, or Documents and Download when at the device root. Matching TXT files and matching folders are shown according to the TXT filter; .recycle is excluded. Android/data and Android/obb remain inaccessible. Device-storage folders are navigation-only and cannot be selected; select-all applies only to TXT files. | Search behavior — user-tested pass; remaining scope checks pending |
+| ST-03 | With all-files access, recursive search is limited to the current allowed folder, or Documents and Download when at the device root. Matching TXT files and matching folders are shown according to the TXT filter; .recycle is excluded. Android/data and Android/obb remain inaccessible. Existing device-storage folders are navigation-only and cannot be selected; creating new folders remains supported. Select-all applies only to TXT files. | Search behavior — user-tested pass; remaining scope checks pending |
 | ST-04 | External TXT opens, edits, saves, and reopens without losing content or writing to the wrong destination. | Device — pending |
 | ST-05 | Read-only/permission-denied cases are handled; failed writes never report success. | Device — pending |
 | ST-06 | Rename, copy, and move between internal MemoVault storage and supported device storage preserve memo theme, custom icon, and pinned state where applicable. | Device — pending |
@@ -182,7 +182,7 @@ These cases are added for the current maintenance batch. They are **not marked p
 - Internal and device-storage search use canonical-path containment and visited-directory tracking so symlinks cannot escape the approved roots or create recursive loops.
 - Internal create, rename, Save As, and paste operations validate that destinations resolve as direct children of the intended folder. Device-storage writes additionally remain inside Documents or Download.
 - Internal folder copy rejects copying a folder into itself or a descendant and removes partial destinations after a failed recursive copy.
-- Device-storage folders are navigation-only in grid and list layouts. Select, copy, cut, rename, and delete actions apply to supported TXT files only.
+- Existing device-storage folders are navigation-only in grid and list layouts; creating new folders remains supported. Select, copy, cut, rename, and delete actions apply to supported TXT files only.
 - External copy is blocked when the source TXT has unsaved edits in an open tab; users must save first to avoid copying stale on-disk content.
 - Changing search/filter scope clears stale selection. Select-all state compares the actual selected entries rather than only their counts.
 - Shared imports accept .txt files or text/plain content; unrelated text formats and binary types are rejected.

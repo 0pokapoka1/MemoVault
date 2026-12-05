@@ -1210,7 +1210,7 @@ private fun MemoVaultApp(
                     var createdTarget: File? = null
                     val copied = runCatching {
                         val targetFile = File(destinationPath, src.name)
-                        check(isSafeChildName(src.name) && isAllowedDevicePath(targetFile) &&
+                        check(isSafeChildName(src.name) && !java.nio.file.Files.isSymbolicLink(targetFile.toPath()) && isAllowedDevicePath(targetFile) &&
                             runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
                         ) { "Đường dẫn đích không hợp lệ" }
                         check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
@@ -1262,7 +1262,7 @@ private fun MemoVaultApp(
                     var target: File? = null
                     val copied = runCatching {
                         val targetFile = File(destinationPath, name)
-                        check(isSafeChildName(name) && isAllowedDevicePath(targetFile) &&
+                        check(isSafeChildName(name) && !java.nio.file.Files.isSymbolicLink(targetFile.toPath()) && isAllowedDevicePath(targetFile) &&
                             runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
                         ) { "Đường dẫn đích không hợp lệ" }
                         check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
@@ -1382,7 +1382,7 @@ private fun MemoVaultApp(
                 val target = File(parent, safeName)
                 if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
                     statusMessage = "Tên thư mục này được dành riêng"
-                } else if (!isSafeChildName(safeName) || !isAllowedDevicePath(target) ||
+                } else if (!isSafeChildName(safeName) || java.nio.file.Files.isSymbolicLink(target.toPath()) || !isAllowedDevicePath(target) ||
                     runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false).not()
                 ) statusMessage = "Tên không hợp lệ"
                 else if (target.exists()) statusMessage = "Tên đã tồn tại"
@@ -2671,7 +2671,7 @@ private fun MemoVaultApp(
                     } else if (source.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } != true ||
                         source.parentFile?.let { parent ->
                             val destination = File(parent, newName)
-                            isAllowedDevicePath(destination) &&
+                            !java.nio.file.Files.isSymbolicLink(destination.toPath()) && isAllowedDevicePath(destination) &&
                                 runCatching { destination.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false)
                         } != true
                     ) {
@@ -2785,7 +2785,7 @@ private fun MemoVaultApp(
                             if (saveAsTarget == "device") {
                                 check(canSaveToDevice && deviceFolder != null && deviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
                                 val destinationFile = File(deviceFolder!!.uri.path ?: error("Không xác định được thư mục đích"), fileName)
-                                check(isAllowedDevicePath(destinationFile) &&
+                                check(!java.nio.file.Files.isSymbolicLink(destinationFile.toPath()) && isAllowedDevicePath(destinationFile) &&
                                     runCatching { destinationFile.canonicalFile.parentFile == deviceFolder.canonicalFile }.getOrDefault(false)
                                 ) { "Chỉ có thể lưu trực tiếp trong Documents hoặc Download" }
                                 check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
@@ -2854,7 +2854,10 @@ private fun MemoVaultApp(
                                 statusMessage = "Tên thư mục không hợp lệ"
                             } else {
                                 val created = File(parent, name)
-                                if (created.exists()) statusMessage = "Tên thư mục đã tồn tại"
+                                if (java.nio.file.Files.isSymbolicLink(created.toPath()) || !isAllowedDevicePath(created) ||
+                                    runCatching { created.canonicalFile.parentFile != parent.canonicalFile }.getOrDefault(true)
+                                ) statusMessage = "Tên thư mục không hợp lệ"
+                                else if (created.exists()) statusMessage = "Tên thư mục đã tồn tại"
                                 else if (!created.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
                                 else {
                                     saveAsFolder = created

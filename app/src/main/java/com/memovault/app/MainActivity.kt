@@ -1173,20 +1173,16 @@ private fun MemoVaultApp(
 
     fun moveThemePrefsRecursively(source: File, target: File) {
         val mappings = mutableListOf<Triple<String, String, String>>()
-        fun visit(oldPath: File, newPath: File) {
+        collectFileTreePaths(target).forEach { newPath ->
+            val relativePath = newPath.relativeTo(target).path
+            val oldPath = if (relativePath.isEmpty() || relativePath == ".") source else File(source, relativePath)
             themePrefs.getString(oldPath.absolutePath, null)?.let { value ->
                 mappings.add(Triple(oldPath.absolutePath, newPath.absolutePath, value))
             }
             themePrefs.getString("memo_icon:internal:${oldPath.absolutePath}", null)?.let { value ->
                 mappings.add(Triple("memo_icon:internal:${oldPath.absolutePath}", "memo_icon:internal:${newPath.absolutePath}", value))
             }
-            if (newPath.isDirectory) {
-                newPath.listFiles().orEmpty().forEach { child ->
-                    visit(File(oldPath, child.name), child)
-                }
-            }
         }
-        visit(source, target)
         if (mappings.isNotEmpty()) {
             val editor = themePrefs.edit()
             mappings.forEach { (oldKey, newKey, value) ->
@@ -1196,13 +1192,8 @@ private fun MemoVaultApp(
         }
     }
 
-    fun collectThemeKeysRecursively(source: File): List<String> {
-        val keys = mutableListOf(source.absolutePath)
-        if (source.isDirectory) source.listFiles().orEmpty().forEach { child ->
-            keys.addAll(collectThemeKeysRecursively(child))
-        }
-        return keys
-    }
+    fun collectThemeKeysRecursively(source: File): List<String> =
+        collectFileTreePaths(source).map { it.absolutePath }
 
     fun removeThemePrefs(keys: List<String>) {
         if (keys.isEmpty()) return

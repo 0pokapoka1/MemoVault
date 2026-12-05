@@ -957,7 +957,6 @@ private fun MemoVaultApp(
 
     fun requestAllFilesAccess() {
         if (Build.VERSION.SDK_INT >= 30) {
-            externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
             showAllFilesPermissionDialog = false
             val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName))
             runCatching { allFilesSettingsLauncher.launch(intent) }.onFailure {
@@ -2462,7 +2461,6 @@ private fun MemoVaultApp(
     if (showAllFilesPermissionDialog) {
         AlertDialog(
             onDismissRequest = {
-                externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
                 showAllFilesPermissionDialog = false
             },
             title = { Text("Cho phép truy cập tất cả tệp?") },

@@ -1944,7 +1944,7 @@ private fun MemoVaultApp(
                         val deviceRelativePath = folder?.uri?.path?.let(::File)
                             ?.relativeToOrNull(Environment.getExternalStorageDirectory())?.path
                         val devicePathLabel = if (deviceRelativePath.isNullOrBlank() || deviceRelativePath == ".") {
-                            "Thiết bị"
+                            "Thiết bị /"
                         } else {
                             "Thiết bị / " + deviceRelativePath.split(File.separatorChar).filter { it.isNotBlank() }.joinToString(" / ")
                         }
@@ -2215,7 +2215,7 @@ private fun MemoVaultApp(
                             val relativePath = currentFolder.relativeTo(root).path
                             val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
                             Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Notes /", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                Text("Notes", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
                                 Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                                     if (currentFolder != root) IconButton(onClick = { resetBrowserInteractionState(); currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
                                         Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
@@ -3454,13 +3454,13 @@ private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier
         val stroke=androidx.compose.ui.graphics.drawscope.Stroke(width=sw,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
         fun line(x1:Float,y1:Float,x2:Float,y2:Float,width:Float=sw){drawLine(tint,androidx.compose.ui.geometry.Offset(w*x1,h*y1),androidx.compose.ui.geometry.Offset(w*x2,h*y2),width)}
         if(isFolder){
-            val folder=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.30f);lineTo(w*.42f,h*.30f);lineTo(w*.52f,h*.42f);lineTo(w*.88f,h*.42f);lineTo(w*.88f,h*.80f);quadraticTo(w*.88f,h*.88f,w*.80f,h*.88f);lineTo(w*.18f,h*.88f);quadraticTo(w*.11f,h*.88f,w*.11f,h*.80f);lineTo(w*.11f,h*.38f);quadraticTo(w*.11f,h*.30f,w*.19f,h*.30f);close()}
+            val folder=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.20f);lineTo(w*.42f,h*.20f);lineTo(w*.52f,h*.32f);lineTo(w*.88f,h*.32f);lineTo(w*.88f,h*.70f);quadraticTo(w*.88f,h*.78f,w*.80f,h*.78f);lineTo(w*.18f,h*.78f);quadraticTo(w*.11f,h*.78f,w*.11f,h*.70f);lineTo(w*.11f,h*.28f);quadraticTo(w*.11f,h*.20f,w*.19f,h*.20f);close()}
             if(iconStyle=="folder_open"){
-                val back=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.35f);lineTo(w*.43f,h*.35f);lineTo(w*.53f,h*.46f);lineTo(w*.88f,h*.46f);lineTo(w*.78f,h*.86f);lineTo(w*.15f,h*.86f);close()};drawPath(back,tint,style=stroke)
-                val front=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.49f);lineTo(w*.89f,h*.49f);lineTo(w*.77f,h*.86f);lineTo(w*.12f,h*.86f);close()};drawPath(front,tint,style=stroke)
+                val back=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.25f);lineTo(w*.43f,h*.25f);lineTo(w*.53f,h*.36f);lineTo(w*.88f,h*.36f);lineTo(w*.78f,h*.76f);lineTo(w*.15f,h*.76f);close()};drawPath(back,tint,style=stroke)
+                val front=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.39f);lineTo(w*.89f,h*.39f);lineTo(w*.77f,h*.76f);lineTo(w*.12f,h*.76f);close()};drawPath(front,tint,style=stroke)
             }else{drawPath(folder,tint,style=stroke)
-                if(iconStyle=="folder_check"){line(.38f,.62f,.48f,.72f);line(.48f,.72f,.68f,.51f)}
-                if(iconStyle=="folder_heart"){val heart=androidx.compose.ui.graphics.Path().apply{moveTo(w*.62f,h*.57f);cubicTo(w*.48f,h*.45f,w*.36f,h*.62f,w*.62f,h*.79f);cubicTo(w*.88f,h*.62f,w*.76f,h*.45f,w*.62f,h*.57f)};drawPath(heart,tint,style=stroke)}
+                if(iconStyle=="folder_check"){line(.38f,.52f,.48f,.62f);line(.48f,.62f,.68f,.41f)}
+                if(iconStyle=="folder_heart"){val heart=androidx.compose.ui.graphics.Path().apply{moveTo(w*.62f,h*.47f);cubicTo(w*.48f,h*.35f,w*.36f,h*.52f,w*.62f,h*.69f);cubicTo(w*.88f,h*.52f,w*.76f,h*.35f,w*.62f,h*.47f)};drawPath(heart,tint,style=stroke)}
             }
         }else{
             val page=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.09f);lineTo(w*.61f,h*.09f);lineTo(w*.82f,h*.30f);lineTo(w*.82f,h*.88f);quadraticTo(w*.82f,h*.94f,w*.75f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.15f,h*.94f,w*.15f,h*.87f);lineTo(w*.15f,h*.16f);quadraticTo(w*.15f,h*.09f,w*.22f,h*.09f);close()}

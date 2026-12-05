@@ -168,3 +168,5 @@ internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean
         isWithinDirectory(root, canonicalCandidate) &&
         canonicalCandidate.parentFile == canonicalParent
 }.getOrDefault(false)
+internal fun isReservedRecycleFolderName(name: String): Boolean =
+    name.equals(".recycle", ignoreCase = true)

@@ -3110,7 +3110,7 @@ private fun MemoVaultApp(
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f ->
                         SegmentedButton(selected = fontFamily == f, onClick = { fontFamily = f },
-                            shape = SegmentedButtonDefaults.itemShape(i, 3), colors = SegmentedButtonDefaults.colors(activeContainerColor = Color(0xFFE1E6E9), activeContentColor = Color(0xFF39434B), inactiveContainerColor = Color(0xFFF0F2F3), inactiveContentColor = Color(0xFF59636D))) { Text(when (f) { "Sans" -> "Không chân"; "Serif" -> "Có chân"; else -> "Đơn cách" }) }
+                            shape = SegmentedButtonDefaults.itemShape(i, 3), colors = SegmentedButtonDefaults.colors(activeContainerColor = Color(0xFFE1E6E9), activeContentColor = Color(0xFF39434B), inactiveContainerColor = Color(0xFFF0F2F3), inactiveContentColor = Color(0xFF59636D))) { Text(when (f) { "Sans" -> "Sans"; "Serif" -> "Serif"; else -> "Code" }) }
                     }
                 }
                 Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)

@@ -319,9 +319,9 @@ internal val appThemePalette = listOf(
 )
 
 internal val fileThemePresets = listOf(
-    "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
-    "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
-    "Blossom", "Lagoon"
+    "Default", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight",
+    "Peach", "Plum", "Aqua", "Lemon", "Blue", "Paper", "Red", "Blossom",
+    "Lagoon", "Gray"
 )
 
 internal enum class SortMode { NAME, MODIFIED, SIZE }
@@ -399,7 +399,7 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
         return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
     }
     return when (parts.firstOrNull()) {
-        "Default" -> Color(0xFF59636D)
+        "Default" -> fallback
         "Paper" -> Color(0xFFB58A46)
         "Mint", "Emerald" -> Color(0xFF34856A)
         "Lavender" -> Color(0xFF8067B7)
@@ -419,7 +419,7 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
         "Lemon" -> Color(0xFF9A843E)
         "Yellow" -> Color(0xFFB38B16)
         "Blue" -> Color(0xFF477BBE)
-        "Gray" -> Color(0xFF68737D)
+        "Gray" -> Color(0xFF59636D)
         "Blossom" -> Color(0xFFBC6F8F)
         "Lagoon" -> Color(0xFF3E8F8A)
         "Citrine" -> Color(0xFFB8942E)

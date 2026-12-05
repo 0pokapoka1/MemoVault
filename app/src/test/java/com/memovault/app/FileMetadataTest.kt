@@ -156,4 +156,16 @@ class FileMetadataTest {
             base.deleteRecursively()
         }
     }
+
+    @Test
+    fun savedThemeResolutionPreservesCurrentAndLegacyThemeValues() {
+        assertEquals("Default", resolveSavedFileTheme("Default"))
+        assertEquals("Custom|#112233|#DDEEFF", resolveSavedFileTheme("Custom|#112233|#DDEEFF"))
+        assertEquals("Photo|/tmp/theme.jpg|#112233", resolveSavedFileTheme("Photo|/tmp/theme.jpg|#112233"))
+        listOf("Night", "Emerald", "Cloud", "Sky", "Cocoa", "Slate", "Yellow", "Citrine", "Carbon").forEach {
+            assertEquals(it, resolveSavedFileTheme(it))
+        }
+        assertEquals("Default", resolveSavedFileTheme("UnknownLegacyTheme"))
+        assertEquals("Paper", resolveSavedFileTheme("OldLabel|Paper"))
+    }
 }

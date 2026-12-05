@@ -1356,11 +1356,11 @@ private fun MemoVaultApp(
             clipboardExternalFiles.toList().forEach { src ->
                 val sourcePath = src.uri.path?.let(::File)
                 val name = sourcePath?.name ?: src.name ?: "Mục"
-                val openDirty = tabs.any { doc ->
+                val openSource = tabs.any { doc ->
                     doc.isExternal && doc.externalUri?.path?.let { openPath ->
                         openPath == sourcePath?.absolutePath ||
                             (sourcePath?.isDirectory == true && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
-                    } == true && !doc.savedState.value
+                    } == true
                 }
                 val target = File(destinationPath, name)
                 when {
@@ -1368,8 +1368,8 @@ private fun MemoVaultApp(
                         blockedReason = "Nguồn không nằm trong Documents hoặc Download"
                     sourcePath.isFile && !sourcePath.extension.equals("txt", true) ->
                         blockedReason = "Chỉ hỗ trợ tệp TXT và thư mục"
-                    clipboardIsCut && openDirty ->
-                        blockedReason = "Hãy lưu các tệp đang mở trong ${name} trước khi di chuyển"
+                    clipboardIsCut && openSource ->
+                        blockedReason = "Hãy đóng các tệp đang mở trong ${name} trước khi di chuyển"
                     destination.findFile(name) != null -> pasteConflictNames.add(name)
                     sourcePath.isDirectory && runCatching { destinationPath.canonicalPath.startsWith(sourcePath.canonicalPath + File.separator) }.getOrDefault(true) ->
                         blockedReason = "Không thể dán thư mục vào bên trong chính nó"
@@ -2200,11 +2200,11 @@ private fun MemoVaultApp(
                     },
                     onCut = {
                         val invalidRoot = selectedExternalFiles.any(::isExternalRootFolder)
-                        val dirtyExternal = selectedExternalFiles.firstOrNull { item ->
-                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) && !doc.savedState.value }
+                        val openExternal = selectedExternalFiles.firstOrNull { item ->
+                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) }
                         }
                         if (invalidRoot) statusMessage = "Không thể cắt trực tiếp Documents hoặc Download"
-                        else if (dirtyExternal != null) statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi di chuyển"
+                        else if (openExternal != null) statusMessage = "Hãy đóng ${openExternal.name} trước khi di chuyển"
                         else {
                             clipboardFiles.clear(); clipboardExternalFiles.clear()
                             clipboardExternalFiles.addAll(selectedExternalFiles)

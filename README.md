@@ -7,7 +7,7 @@ MemoVault is a local-first Android TXT manager and editor built with Kotlin and 
 - Create and organize TXT files and nested folders in MemoVault's private app storage.
 - Browse files in grid or list layouts, with configurable column count and sorting.
 - Search recursively through file and folder names in the current internal folder and its descendants. The recycle area is excluded.
-- Create, rename, move, copy, cut, paste, and delete files and folders, with safeguards for unsafe operations and unsaved documents.
+- In private storage, create, rename, move, copy, cut, paste, and delete files and folders, with safeguards for unsafe operations and unsaved documents.
 - Open multiple documents in tabs. Documents open read-only by default; editing and saving are explicit.
 - Use editor tools including Undo/Redo, font controls, and the UTF toolbar.
 - Customize the appearance of individual files with preset colors or image-based themes. Imported theme images are stored inside the app.
@@ -19,10 +19,11 @@ Device storage access is optional and requires Android's MANAGE_EXTERNAL_STORAGE
 
 - The device browser is deliberately limited to the shared-storage Documents and Download folders.
 - At the device-storage root, search checks both supported folders recursively. Inside a folder, search is limited to that folder and its descendants.
-- Search results include TXT files and folders; folders can be opened to continue browsing.
+- Search results include TXT files and folders; folders are navigation-only and can be opened to continue browsing. Device-storage actions apply to TXT files, not folders.
+- Select-all, copy, cut, rename, and delete are limited to supported TXT files. Unrelated file types are not modified.
 - The browser does not provide general access to arbitrary shared-storage locations or other apps' private Android/data and Android/obb directories.
 - If the required permission is not granted, the device browser is unavailable. Device storage is accessed directly through filesystem paths; no document-tree picker is used.
-- Android/provider permissions can affect whether an external TXT file can be read or written.
+- Android/provider permissions can affect whether an external TXT file can be read or written. Shared-file imports accept TXT files or plain-text content.
 
 MemoVault's own private storage remains available without device-storage permission.
 

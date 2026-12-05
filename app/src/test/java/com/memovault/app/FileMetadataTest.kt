@@ -77,4 +77,52 @@ class FileMetadataTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun externalTraversalHandlesDirectoryLinkCycles() {
+        val root = Files.createTempDirectory("memovault-external-cycle").toFile()
+        try {
+            val nested = File(root, "Nested").apply { mkdirs() }
+            try {
+                Files.createSymbolicLink(File(nested, "back-to-root").toPath(), root.toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException(error)
+            }
+            val isAllowed: (File) -> Boolean = { candidate ->
+                runCatching {
+                    val rootPath = root.canonicalPath
+                    val candidatePath = candidate.canonicalPath
+                    candidatePath == rootPath || candidatePath.startsWith(rootPath + File.separator)
+                }.getOrDefault(false)
+            }
+
+            assertEquals(false, containsExternalTxtMemo(root, isAllowed))
+            assertEquals(false, containsExternalRecycleDirectory(root, isAllowed))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun externalRecycleDetectionFindsNestedProtectedFolder() {
+        val root = Files.createTempDirectory("memovault-external-recycle").toFile()
+        try {
+            File(root, "Nested/.recycle/hidden.txt").apply {
+                parentFile?.mkdirs()
+                writeText("protected")
+            }
+            val isAllowed: (File) -> Boolean = { candidate ->
+                runCatching {
+                    val rootPath = root.canonicalPath
+                    val candidatePath = candidate.canonicalPath
+                    candidatePath == rootPath || candidatePath.startsWith(rootPath + File.separator)
+                }.getOrDefault(false)
+            }
+
+            assertEquals(true, containsExternalRecycleDirectory(root, isAllowed))
+            assertEquals(false, containsExternalTxtMemo(root, isAllowed))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

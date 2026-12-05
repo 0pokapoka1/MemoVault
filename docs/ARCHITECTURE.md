@@ -6,6 +6,7 @@ These notes describe the current implementation, not a proposed future architect
 
 - **UI and interaction:** a Jetpack Compose application, with the main application and browser/editor flows currently coordinated in `MainActivity.kt`.
 - **Document editing:** the Sora editor is hosted by the Compose screen. Each open document keeps its own text, encoding, saved state, selection/scroll state, and editor-related state while the app process remains alive.
+- **Calculator:** a Compose dialog uses a small recursive-descent expression parser; the four most recent results are held in dialog state only and are not persisted.
 - **Storage:** MemoVault's private app-managed filesystem for its own folders and memos; direct device-filesystem access for the supported external TXT area.
 - **Preferences and metadata:** SharedPreferences stores app/editor settings, themes, custom icons, pinned items, and device-browser preferences.
 

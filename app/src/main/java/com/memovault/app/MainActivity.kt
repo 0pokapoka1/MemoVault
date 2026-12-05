@@ -2097,7 +2097,11 @@ private fun MemoVaultApp(
                     onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedExternalFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
+                        val dirtyExternal = selectedExternalFiles.firstOrNull { item ->
+                            tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri && !doc.savedState.value }
+                        }
                         if (selectedExternalFiles.any { it.isDirectory }) statusMessage = "Chỉ sao chép tệp TXT; thư mục có thể đổi tên hoặc xóa"
+                        else if (dirtyExternal != null) statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi sao chép"
                         else {
                             clipboardFiles.clear(); clipboardExternalFiles.clear()
                             clipboardExternalFiles.addAll(selectedExternalFiles)

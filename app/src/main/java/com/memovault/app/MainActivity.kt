@@ -710,7 +710,9 @@ private fun MemoVaultApp(
     var saveAsName by remember { mutableStateOf("") }
     var saveAsTarget by remember { mutableStateOf("internal") }
     var saveAsFolder by remember { mutableStateOf<DocumentFile?>(null) }
+    var saveAsInternalFolder by remember { mutableStateOf<File?>(null) }
     var showSaveAsFolderPicker by remember { mutableStateOf(false) }
+    var showSaveAsInternalFolderPicker by remember { mutableStateOf(false) }
     var saveAsNewFolderName by remember { mutableStateOf("") }
     var showEncodingMenu by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
@@ -1893,6 +1895,7 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
                                         pendingSaveAs = doc.file
                                         saveAsName = doc.title
+                                        saveAsInternalFolder = currentFolder
                                         saveAsFolder = externalFolder?.takeIf { it.uri != externalRoot?.uri && it.canWrite() && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
                                             ?: deviceFolder("Documents") ?: deviceFolder("Download")
                                         saveAsTarget = if (saveAsFolder?.canWrite() == true) "device" else "internal"
@@ -2705,11 +2708,13 @@ private fun MemoVaultApp(
                     val destinationLabel = if (saveAsTarget == "device" && canSaveToDevice) {
                         "Bộ nhớ thiết bị · ${deviceFolder?.name ?: "thư mục hiện tại"}"
                     } else {
-                        "MemoVault / Notes / ${currentFolder.relativeToOrNull(root)?.path ?: ""}"
+                        "MemoVault / Notes / ${(saveAsInternalFolder ?: currentFolder).relativeToOrNull(root)?.path ?: ""}"
                     }
                     Text(destinationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (saveAsTarget == "device" && canSaveToDevice) {
                         TextButton(onClick = { showSaveAsFolderPicker = true }) { Text("Chọn thư mục lưu…") }
+                    } else {
+                        TextButton(onClick = { showSaveAsInternalFolderPicker = true }) { Text("Chọn thư mục lưu…") }
                     }
                 }
             },
@@ -2737,7 +2742,9 @@ private fun MemoVaultApp(
                                     throw error
                                 }
                             } else {
-                                val destination = File(currentFolder, fileName)
+                                val internalDestinationFolder = saveAsInternalFolder ?: currentFolder
+                                check(internalDestinationFolder.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())) { "Chỉ có thể lưu trong MemoVault" }
+                                val destination = File(internalDestinationFolder, fileName)
                                 check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
                                 source.copyTo(destination, overwrite = false)
                             }
@@ -2822,6 +2829,49 @@ private fun MemoVaultApp(
                 Button(enabled = pickerPath != null && isAllowedDevicePath(pickerPath), onClick = { saveAsTarget = "device"; saveAsFolder = pickerFolder; showSaveAsFolderPicker = false }) { Text("Chọn thư mục này") }
             },
             dismissButton = { TextButton(onClick = { showSaveAsFolderPicker = false }) { Text("Hủy") } }
+        )
+    }
+
+    if (showSaveAsInternalFolderPicker) {
+        val pickerFolder = (saveAsInternalFolder ?: currentFolder).canonicalFile
+        val rootFolder = root.canonicalFile
+        val childFolders = pickerFolder.listFiles()
+            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) && runCatching { it.canonicalFile.toPath().startsWith(rootFolder.toPath()) }.getOrDefault(false) }
+            ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name, b.name) })
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = { showSaveAsInternalFolderPicker = false },
+            title = { Text("Chọn thư mục lưu") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(
+                        "MemoVault / Notes / ${pickerFolder.relativeToOrNull(rootFolder)?.path ?: ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (pickerFolder != rootFolder) {
+                        TextButton(onClick = { saveAsInternalFolder = pickerFolder.parentFile?.takeIf { parent -> runCatching { parent.canonicalFile.toPath().startsWith(rootFolder.toPath()) }.getOrDefault(false) } ?: rootFolder }) { Text("↑ Thư mục cha") }
+                    }
+                    if (childFolders.isEmpty()) Text("Không có thư mục con.", style = MaterialTheme.typography.bodySmall)
+                    childFolders.forEach { child ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { saveAsInternalFolder = child }
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.FolderOpen, null, tint = appThemeAccent)
+                            Text(child.name, Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = { saveAsInternalFolder = pickerFolder; saveAsTarget = "internal"; showSaveAsInternalFolderPicker = false }) { Text("Chọn thư mục này") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveAsInternalFolderPicker = false }) { Text("Hủy") } }
         )
     }
 

@@ -287,6 +287,7 @@ class FileMetadataTest {
         assertEquals(true, isReservedRecycleFolderName(".RECYCLE"))
         assertEquals(false, isReservedRecycleFolderName("recycle"))
         assertEquals(false, isReservedRecycleFolderName(".recycle.txt"))
+        assertEquals(true, isReservedRecycleFolderName(".Recycle"))
     }
 
     @Test

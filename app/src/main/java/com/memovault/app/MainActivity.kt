@@ -1995,30 +1995,49 @@ private fun MemoVaultApp(
                             directory.listFiles().orEmpty().any { child ->
                                 if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) false
                                 else if (child.isDirectory) containsMatchingTxt(child)
-                                else child.isFile && child.extension.equals("txt", true) &&
-                                    (querySnapshot.isBlank() || child.name.contains(querySnapshot, true))
+                                else child.isFile && child.extension.equals("txt", true)
                             }
                         }.getOrDefault(false)
+                        fun searchMatchingEntries(directory: File) {
+                            val children = runCatching { directory.listFiles().orEmpty() }.getOrDefault(emptyArray())
+                            children.forEach { child ->
+                                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                                if (child.isDirectory) {
+                                    if (child.name.contains(querySnapshot, true) &&
+                                        (!filterSnapshot || containsMatchingTxt(child))) {
+                                        found.add(DocumentFile.fromFile(child))
+                                    }
+                                    searchMatchingEntries(child)
+                                } else if (child.isFile && child.extension.equals("txt", true) &&
+                                    child.name.contains(querySnapshot, true)) {
+                                    found.add(DocumentFile.fromFile(child))
+                                }
+                            }
+                        }
                         if (currentFolderSnapshot != null && hasAllFilesAccess && currentFolderSnapshot.uri.scheme == "file") {
                             val currentPath = runCatching { File(currentFolderSnapshot.uri.path ?: "/").canonicalFile }.getOrNull()
                             val storagePath = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull()
                             if (currentPath != null && storagePath != null && currentPath == storagePath) {
                                 listOf(File(storagePath, "Documents"), File(storagePath, "Download")).forEach { rootDir ->
-                                    if (rootDir.isDirectory && isAllowedDevicePath(rootDir) &&
-                                        (querySnapshot.isBlank() || containsMatchingTxt(rootDir)) &&
-                                        (!filterSnapshot || containsMatchingTxt(rootDir))) {
-                                        found.add(DocumentFile.fromFile(rootDir))
+                                    if (rootDir.isDirectory && isAllowedDevicePath(rootDir)) {
+                                        if (querySnapshot.isNotBlank()) {
+                                            searchMatchingEntries(rootDir)
+                                        } else if (!filterSnapshot || containsMatchingTxt(rootDir)) {
+                                            found.add(DocumentFile.fromFile(rootDir))
+                                        }
                                     }
                                 }
                             } else if (currentPath != null && isAllowedDevicePath(currentPath)) {
-                                currentPath.listFiles().orEmpty().forEach { child ->
-                                    if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
-                                    if (child.isDirectory) {
-                                        if (!filterSnapshot && querySnapshot.isBlank()) found.add(DocumentFile.fromFile(child))
-                                        else if (containsMatchingTxt(child)) found.add(DocumentFile.fromFile(child))
-                                    } else if (child.isFile && child.extension.equals("txt", true) &&
-                                        (querySnapshot.isBlank() || child.name.contains(querySnapshot, true))) {
-                                        found.add(DocumentFile.fromFile(child))
+                                if (querySnapshot.isNotBlank()) {
+                                    searchMatchingEntries(currentPath)
+                                } else {
+                                    currentPath.listFiles().orEmpty().forEach { child ->
+                                        if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                                        if (child.isDirectory) {
+                                            if (!filterSnapshot || containsMatchingTxt(child)) found.add(DocumentFile.fromFile(child))
+                                        } else if (child.isFile && child.extension.equals("txt", true)) {
+                                            found.add(DocumentFile.fromFile(child))
+                                        }
                                     }
                                 }
                             }

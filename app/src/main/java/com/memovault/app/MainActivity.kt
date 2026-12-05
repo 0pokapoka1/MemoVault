@@ -45,6 +45,7 @@ import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
+import io.github.rosemoe.sora.event.ScrollEvent
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import androidx.documentfile.provider.DocumentFile
@@ -1752,11 +1753,13 @@ private fun MemoVaultApp(
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                         val savedScrollY = doc.scrollY
                                         if (savedScrollY > 0) {
-                                            // Restore after the editor has completed its first layout pass.
+                                            // Restore through Sora Editor's internal scroller, not Android View.scrollY.
                                             post {
-                                                postOnAnimation {
-                                                    scrollTo(0, savedScrollY)
-                                                }
+                                                val targetY = savedScrollY.coerceIn(0, getScrollMaxY())
+                                                val editorScroller = scroller
+                                                editorScroller.forceFinished(true)
+                                                editorScroller.startScroll(0, targetY, 0, 0, 0)
+                                                editorScroller.abortAnimation()
                                             }
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
@@ -1795,8 +1798,8 @@ private fun MemoVaultApp(
                                                 searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
                                             }
                                         }
-                                        setOnScrollChangeListener { _, _, currentScrollY, _, _ ->
-                                            doc.scrollY = currentScrollY
+                                        subscribeEvent(ScrollEvent::class.java) { _, _ ->
+                                            doc.scrollY = offsetY.toInt().coerceAtLeast(0)
                                         }
                                         doc.editorRevision.value++
                                     }
@@ -1826,7 +1829,7 @@ private fun MemoVaultApp(
                                 onRelease = { editor ->
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
-                                    doc.scrollY = editor.scrollY
+                                    doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++

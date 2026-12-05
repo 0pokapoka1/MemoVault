@@ -73,11 +73,11 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ID | Check | Status |
 |---|---|---|
 | ST-01 | Internal app-managed folders and memos can be browsed, opened, created, renamed, moved, and deleted as permitted. | Device — pending |
-| ST-02 | With all-files access granted, the external browser opens the shared-storage root and can navigate ordinary folders such as Download and Pictures; permission survives app restart and revocation falls back safely to SAF. | Source change included — device pending |
-| ST-03 | With all-files access, recursive TXT search covers shared-storage folders and displays matching child folders; with permission denied, browsing/search remains restricted to the SAF-granted tree. Android's Android/data and Android/obb restrictions are respected. Folders remain navigation-only, not bulk-selectable. | Source change included — device pending |
+| ST-02 | With all-files access granted, the device browser opens the shared-storage root but permits navigation and file operations only inside Documents and Download. Permission survives app restart; when permission is unavailable or revoked, the device browser remains unavailable and the app handles this safely. | Device — pending |
+| ST-03 | With all-files access, recursive search is limited to the current allowed folder, or Documents and Download when at the device root. Matching TXT files and matching folders are shown according to the TXT filter; .recycle is excluded. Android/data and Android/obb remain inaccessible. Folders are navigation-only, not bulk-selectable. | Device — passed by user test on 2026-12-05 |
 | ST-04 | External TXT opens, edits, saves, and reopens without losing content or writing to the wrong destination. | Device — pending |
 | ST-05 | Read-only/permission-denied cases are handled; failed writes never report success. | Device — pending |
-| ST-06 | Rename, copy, and move between internal storage and SAF preserve memo theme, custom icon, and pinned state where applicable. | Source fix included — device pending |
+| ST-06 | Rename, copy, and move between internal MemoVault storage and supported device storage preserve memo theme, custom icon, and pinned state where applicable. | Device — pending |
 | ST-07 | Delete and move failures do not partially delete source data; retry behavior is safe. | Device — pending |
 | ST-08 | Selection, select-all/deselect-all, copy, cut, paste, cancel clipboard, and delete work in both storage contexts. | Device — pending |
 | ST-09 | External bulk actions remain limited to supported TXT files; unrelated file types are not modified. | Device — pending |
@@ -90,7 +90,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | BR-01 | Grid/list toggle preserves current folder and visible file context. | Device — pending |
 | BR-02 | 2-, 3-, and 4-column layouts render correctly in internal and external storage. | Device — pending |
 | BR-03 | Sort by name, modified date, and size; direction labels and actual order are correct in both storage contexts. | Source fix included — device pending |
-| BR-04 | Search filters TXT filenames without changing or deleting files; in SAF mode, matching TXT files nested in descendant folders keep their direct child folder visible as a search result. | Source fix included — device pending |
+| BR-04 | Search recursively matches TXT filenames and folder names within the permitted search scope without changing or deleting files. Opening a matching folder clears the query so its contents can be browsed. | Device — passed by user test on 2026-12-05 |
 | BR-05 | Selection toolbar actions remain available and do not overlap on smaller screens. | Device — pending |
 | BR-06 | Empty folder, empty search, permission-denied, and no-TXT states display correctly. | Device — pending |
 | BR-07 | Internal list mode scrolls vertically when the current folder contains more entries than fit on screen. | Source fix included — device pending |
@@ -146,13 +146,13 @@ Release gate:
 - The initial TXT/Memo choice is NotebookPen, which is option index 2 (third item) in the seven-item list; the folder default is Folder.
 
 
-## J. Optional all-files access with SAF fallback
+## J. Optional all-files access and current device-storage scope
 
-- `MANAGE_EXTERNAL_STORAGE` is declared for Android 11+ but is never requested or prompted on app launch. The explanatory dialog appears only after the user taps **Bộ nhớ thiết bị**; the user can grant broad access, choose a SAF folder instead, or defer. The permission can also be requested later from the external browser.
-- When granted, the browser uses the shared-storage root and recursively indexes TXT files on an IO dispatcher. The index excludes Android/data and Android/obb, which remain restricted by Android. When not granted, the app uses only the persisted SAF tree or asks the user to choose one.
-- Verify app launch never displays the all-files permission dialog. Tapping **Bộ nhớ thiết bị** displays the explanation; choosing “Để sau” leaves the user in the app, choosing “Chọn thư mục” opens SAF, and granting broad access opens the shared-storage root, including Download and Pictures when present. Verify revoking access returns safely to the permission prompt/SAF path without crashing.
-- Verify recursive indexing handles inaccessible folders and large directory trees without blocking the UI; verify search, folder navigation, open/edit/save, rename, copy/move, delete, and metadata migration in all-files mode.
-- Device — pending: verify permission grant/revoke, app restart, Download/Pictures visibility, deep TXT search, large folders, Android/data and Android/obb restrictions, SAF fallback, cross-storage operations, and Export.
+- `MANAGE_EXTERNAL_STORAGE` is declared for Android 11+ and is requested only after the user enters **Bộ nhớ thiết bị** and chooses to open Android's permission settings. The user can defer the request. The app does not prompt on launch.
+- When granted, the browser uses the shared-storage root as its navigation anchor, but the app's path guard permits browsing and operations only under `Documents` and `Download`. Search is recursive within the current allowed folder; at the root it searches those two supported folders. `.recycle` is excluded. Android/data and Android/obb remain restricted by Android.
+- The current implementation has no SAF folder-picker fallback. If permission is not granted or is revoked, the external browser is unavailable and must fail safely. Legacy SAF tree permissions and preference keys are released/cleared during initialization; retain this cleanup unless a deliberate migration decision replaces it.
+- Verify app launch never displays the permission dialog. Tapping **Bộ nhớ thiết bị** displays the explanation; choosing “Để sau” leaves the user in the app; granting access opens the supported device browser. Verify revoking access and restarting the app do not crash or expose unsupported paths.
+- Device — pending: verify permission grant/revoke, app restart, Documents/Download scope, deep TXT and folder-name search, large folders, `.recycle` protection, Android/data and Android/obb restrictions, cross-storage operations, and Export.
 
 
 ## K. New user-requested improvements — regression suite
@@ -164,7 +164,7 @@ These cases are added for the current maintenance batch. They are **not marked p
 | MV-001 | Tap **Tạo memo**. | The name field is focused immediately, the caret is visible, and typing can begin without an extra tap. | Source change included — device pending |
 | MV-002 | Sort internal and device TXT/folder names containing `a`, `ă`, `â`, `b`, `z`, and tone marks. | Vietnamese collation is used; `ă` and `â` appear after the `a` group and before `b`, never after `z`. | Automated comparator test + device pending |
 | MV-003 | In app settings and memo/editor settings, change several options, then press **Đóng**; repeat and press **Hoàn tất**. | **Đóng** restores all values from before opening the dialog, including persisted values. **Hoàn tất** keeps the changes. | Source change included — device pending |
-| MV-004 | Navigate into a nested device-storage folder, leave the browser, close/reopen MemoVault, and enter device storage again. Repeat with SAF access. | The last accessible folder is restored. If it no longer exists or its permission is unavailable, the browser safely falls back to the accessible root. | Source change included — device pending |
+| MV-004 | Navigate into a nested folder under Documents or Download, leave the browser, close/reopen MemoVault, and enter device storage again. | The last accessible folder is restored when it still exists and permission is available; otherwise the browser safely returns to the supported root. | Source change included — device pending |
 | MV-005 | Browse folders containing `.recycle` at root and nested levels, with all-files and SAF access. | `.recycle` folders and their contents are omitted from browsing/search. No folder or file is deleted. | Source change included — device pending |
 | MV-006 | Open a memo and inspect the editor toolbar. | Left-to-right: memo icon, Save, saved-status text immediately after Save, then the remaining icons aligned right in their previous relative order. | Source change included — device pending |
 | MV-007 | Open **Lưu thành/Export**, choose device storage, navigate to `Documents` or `Download` and a nested folder, then save. | Folder selection stays inside MemoVault's own UI, saves to the exact selected folder, uses a neutral non-Lavender selection background, and does not change the existing Notes export destination. | Source change included — device pending |

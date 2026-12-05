@@ -1948,7 +1948,12 @@ private fun MemoVaultApp(
                         } else {
                             "Thiết bị / " + deviceRelativePath.split(File.separatorChar).filter { it.isNotBlank() }.joinToString(" / ")
                         }
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .offset(y = -with(LocalDensity.current) { 4f.toDp() })
+                                .padding(start = 9.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             IconButton(
                                 enabled = folder != null && folder.uri != externalRoot?.uri,
                                 onClick = { setExternalFolder(folder?.parentFile ?: externalRoot); externalQuery = "" },

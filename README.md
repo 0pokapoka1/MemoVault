@@ -19,7 +19,7 @@ Device storage access is optional and requires Android's MANAGE_EXTERNAL_STORAGE
 
 - The device browser is deliberately limited to the shared-storage Documents and Download folders.
 - At the device-storage root, search checks both supported folders recursively. Inside a folder, search is limited to that folder and its descendants.
-- Search results include TXT files and folders; folders are navigation-only and can be opened to continue browsing. Device-storage actions apply to TXT files, not folders.
+- Search results include TXT files and folders; existing folders are navigation-only and can be opened to continue browsing. Creating new folders within Documents or Download is supported; other device-storage actions apply to TXT files, not folders.
 - Select-all, copy, cut, rename, and delete are limited to supported TXT files. Unrelated file types are not modified.
 - The browser does not provide general access to arbitrary shared-storage locations or other apps' private Android/data and Android/obb directories.
 - If the required permission is not granted, the device browser is unavailable. Device storage is accessed directly through filesystem paths; no document-tree picker is used.

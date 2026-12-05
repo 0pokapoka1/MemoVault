@@ -66,8 +66,8 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | TH-06 | Photo background retains its original full content height while the keyboard is open; editor viewport and bottom toolbar continue using the original adjustResize behavior. | Source fix separates photo-layer height from IME-resized editor viewport — device pending |
 | TH-07 | Photo brightness and blur controls visibly change the background and retain selected values. | Device — pending |
 | TH-08 | Text remains readable over bright/dark photos and after brightness/blur changes. | Device — pending |
-| TH-09 | App theme palette contains only the 20 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated — prior CI pass; latest batch pending CI |
-| TH-10 | Per-file theme picker retains exactly 18 approved presets; previously saved legacy preset names remain readable and selectable. | Automated tests added — latest CI pending |
+| TH-09 | App theme palette contains only the 20 approved colors; removed legacy choices normalize to a retained color and custom HEX remains available. | Automated — pass in CI #505 |
+| TH-10 | Per-file theme picker retains exactly 18 approved presets; previously saved legacy preset names remain readable and selectable. | Automated — pass in CI #505 |
 
 ## D. Internal storage and external TXT storage
 
@@ -83,7 +83,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ST-08 | Selection, select-all/deselect-all, copy, cut, paste, cancel clipboard, and delete work in both storage contexts. | Device — pending |
 | ST-09 | External bulk actions remain limited to supported TXT files; unrelated file types and device-storage folders are not modified. | Device — pending |
 | ST-10 | Device-storage folders remain navigation-only in both grid and list layouts, including while file selection is active. Changing folders, search queries, or the TXT filter clears stale selection. | Regression fix included — device pending |
-| ST-11 | Create, rename, Save As, copy, and move destinations cannot escape their approved root through path traversal or symbolic links. Copying an internal folder into itself or one of its descendants is rejected without partial output. | Automated tests added — latest CI pending |
+| ST-11 | Create, rename, Save As, copy, and move destinations cannot escape their approved root through path traversal or symbolic links. Copying an internal folder into itself or one of its descendants is rejected without partial output. | Automated — pass in CI #505; device pending |
 
 ## E. File browser, sorting, and navigation
 
@@ -96,7 +96,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | BR-05 | Selection toolbar actions remain available and do not overlap on smaller screens. | Device — pending |
 | BR-06 | Empty folder, empty search, permission-denied, and no-TXT states display correctly. | Device — pending |
 | BR-07 | Internal list mode scrolls vertically when the current folder contains more entries than fit on screen. | Source fix included — device pending |
-| BR-08 | Changing a search query or device TXT filter clears hidden selections; select-all/deselect-all compares the actual selected entries, not only item counts. | Automated test added — latest CI pending; device — pending |
+| BR-08 | Changing a search query or device TXT filter clears hidden selections; select-all/deselect-all compares the actual selected entries, not only item counts. | Automated — pass in CI #505; device pending |
 
 ## F. Text encoding and Android integration
 
@@ -109,17 +109,17 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | EN-05 | Open a TXT from Android file manager via View/Edit/Share intent; correct document opens. | Device — pending |
 | EN-06 | Export creates a TXT copy in the selected writable destination and refreshes the correct browser list without leaving MemoVault. | Device — pending |
 | EN-07 | If an internal TXT cannot be read, opening reports the read error and never presents an empty buffer that could later overwrite the original. | Source fix included — device pending |
-| EN-08 | Android share/open intents accept .txt files or text/plain content only; HTML, CSS, and unrelated binary files are rejected. | Automated test added — latest CI pending |
+| EN-08 | Android share/open intents accept .txt files or text/plain content only; HTML, CSS, and unrelated binary files are rejected. | Automated — pass in CI #505 |
 
 ## G. Automated coverage and release gate
 
-The maintenance changes are awaiting the CI run for the final branch head. Each final source update must be covered by that run; a successful build does not substitute for device verification.
+The final source/test batch at commit ec01ec7 passed CI run #505: unit tests and the signed Release APK build both succeeded. Physical-device verification remains a separate pending gate.
 
 Current automated test files:
 - BrowserInteractionTest.kt: internal/external folder selection behavior, supported shared-file MIME types, sort-direction labels, app-theme normalization, memo tile icon resolution, default icon options, exact 18-preset file-theme list, and emoji-source uniqueness.
 - CalculatorExpressionTest.kt: operator precedence, parentheses, unary signs, decimal separators, malformed input, and division by zero.
 - BrowserSortingTest.kt: Vietnamese sorting, folders-first ordering, pinned-first behavior, modified/size sorting, foreground contrast, and exact select-all state detection.
-- FileMetadataTest.kt: metadata tree traversal, path traversal rejection, canonical path containment, symlink-cycle handling, safe recursive copy, internal/external search boundaries, saved legacy-theme compatibility, and device .recycle exclusion.
+- FileMetadataTest.kt: metadata tree traversal, path traversal rejection, canonical path containment, symlink-cycle handling, safe recursive copy, internal/external search boundaries, saved legacy-theme compatibility, reserved .recycle names, parent-delete protection, and symlink-alias exclusion.
 - TextEncodingTest.kt: UTF-8, UTF-8 BOM, UTF-16 LE, and UTF-16 BE decoding.
 
 Release gate:
@@ -188,7 +188,8 @@ These cases are added for the current maintenance batch. They are **not marked p
 - Changing search/filter scope clears stale selection. Select-all state compares the actual selected entries rather than only their counts.
 - Shared imports accept .txt files or text/plain content; unrelated text formats and binary types are rejected.
 - Legacy saved per-file theme names remain resolvable even when they are no longer offered as new presets. The current picker remains exactly 18 presets.
-- These maintenance cases are automated-test coverage; real-device checks remain pending until the single consolidated final test round.
+- Hidden .recycle directories are reserved against creation/rename, excluded by resolved path even through symlink aliases, and protected from parent-folder deletion.
+- The automated maintenance suite passed in CI run #505. Real-device checks remain pending until the single consolidated final test round.
 
 ## M. Calculator
 

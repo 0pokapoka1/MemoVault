@@ -8,10 +8,13 @@ import java.io.File
  */
 internal fun collectFileTreePaths(root: File): List<File> {
     val result = mutableListOf<File>()
+    val visitedDirectories = mutableSetOf<String>()
 
     fun visit(path: File) {
         result.add(path)
         if (path.isDirectory) {
+            val canonicalPath = runCatching { path.canonicalPath }.getOrNull() ?: return
+            if (!visitedDirectories.add(canonicalPath)) return
             path.listFiles().orEmpty().forEach(::visit)
         }
     }

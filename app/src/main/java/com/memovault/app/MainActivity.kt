@@ -1930,7 +1930,7 @@ private fun MemoVaultApp(
                                 Column(Modifier.weight(1f)) {
                                     Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.width(32.dp))
+                                        Spacer(Modifier.width(44.dp))
                                         Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(24.dp))
                                     }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1949,7 +1949,11 @@ private fun MemoVaultApp(
                             "Thiết bị / " + deviceRelativePath.split(File.separatorChar).filter { it.isNotBlank() }.joinToString(" / ")
                         }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
+                            IconButton(
+                                enabled = folder != null && folder.uri != externalRoot?.uri,
+                                onClick = { setExternalFolder(folder?.parentFile ?: externalRoot); externalQuery = "" },
+                                modifier = Modifier.size(30.dp)
+                            ) { Icon(Icons.Default.ArrowBack, "Thư mục trước", modifier = Modifier.size(18.dp)) }
                             TailEllipsizedText(
                                 devicePathLabel,
                                 modifier = Modifier.weight(1f).padding(start = 8.dp, end = 6.dp),
@@ -2234,7 +2238,7 @@ private fun MemoVaultApp(
                             Column(Modifier.weight(1f)) {
                                 Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.width(32.dp))
+                                    Spacer(Modifier.width(44.dp))
                                     Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(24.dp))
                                 }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

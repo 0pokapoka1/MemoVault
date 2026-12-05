@@ -175,9 +175,9 @@ class MemoThemePresetTest {
     fun memoThemePresetsContainExactlyEighteenChoices() {
         assertEquals(18, fileThemePresets.size)
         assertEquals(
-            listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
-                "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Yellow", "Blue", "Red",
-                "Blossom", "Lagoon"),
+            listOf("Default", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
+                "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Blue", "Paper", "Red",
+                "Blossom", "Lagoon", "Gray"),
             fileThemePresets
         )
     }

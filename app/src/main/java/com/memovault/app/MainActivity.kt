@@ -851,6 +851,7 @@ private fun MemoVaultApp(
         if (allowStorageRoot && canonical == storage) return true
         return listOf(File(storage, "Documents"), File(storage, "Download")).any { allowed ->
             val root = runCatching { allowed.canonicalFile }.getOrNull() ?: return@any false
+            if (!isWithinDirectory(storage, root)) return@any false
             canonical == root || canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
         }
     }

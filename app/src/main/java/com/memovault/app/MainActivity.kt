@@ -220,6 +220,7 @@ private data class OpenDocument(
     val externalUri: Uri? = null,
     val externalCanWrite: Boolean = true,
     val returnExternalFolder: DocumentFile? = null,
+    var editorContent: Content? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
@@ -1725,14 +1726,13 @@ private fun MemoVaultApp(
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }
-                        key(doc, isEditing) {
+                        key(doc) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
-                                        // Each CodeEditor owns its own Sora Content instance.
-                                        // Persist plain text between editor instances instead of sharing mutable Content.
-                                        setText(doc.textState.value)
+                                        setText(doc.editorContent ?: doc.textState.value)
+                                        doc.editorContent = text
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                         setEditable(editableNow)
@@ -1829,6 +1829,7 @@ private fun MemoVaultApp(
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
                                     doc.scrollY = editor.scrollY
+                                    doc.editorContent = content
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++

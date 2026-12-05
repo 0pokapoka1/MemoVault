@@ -174,6 +174,7 @@ internal fun isReservedRecycleFolderName(name: String): Boolean =
     name.equals(".recycle", ignoreCase = true)
 /** Detects a hidden recycle folder before a containing internal directory is deleted. */
 internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean): Boolean {
+    if (isInsideRecycleDirectory(root)) return true
     if (!root.isDirectory || !isAllowed(root)) return false
     val visitedDirectories = mutableSetOf<String>()
 

@@ -1667,6 +1667,59 @@ private fun MemoVaultApp(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
+                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(19.2.dp))
+                        }
+                        Text(
+                            activeDoc.title,
+                            modifier = Modifier.widthIn(max = 220.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = themeAccent(activeDoc.editorTheme.value, appThemeAccent)
+                        )
+                        Box {
+                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                            }
+                            DropdownMenu(
+                                expanded = showOpenFilesMenu,
+                                onDismissRequest = { showOpenFilesMenu = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                tabs.forEach { tab ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                tab.title + if (!tab.savedState.value) " •" else "",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedDocument = tab
+                                            showOpenFilesMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 10.dp, end = 12.dp, top = 1.dp, bottom = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         activeDoc.editorRevision.value
                         IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
@@ -1728,59 +1781,6 @@ private fun MemoVaultApp(
                         }, modifier = Modifier.size(38.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 10.dp, end = 12.dp, top = 1.dp, bottom = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(19.2.dp))
-                        }
-                        Text(
-                            activeDoc.title,
-                            modifier = Modifier.widthIn(max = 220.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = themeAccent(activeDoc.editorTheme.value, appThemeAccent)
-                        )
-                        Box {
-                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
-                            }
-                            DropdownMenu(
-                                expanded = showOpenFilesMenu,
-                                onDismissRequest = { showOpenFilesMenu = false },
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp
-                            ) {
-                                tabs.forEach { tab ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                tab.title + if (!tab.savedState.value) " •" else "",
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        onClick = {
-                                            selectedDocument = tab
-                                            showOpenFilesMenu = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }

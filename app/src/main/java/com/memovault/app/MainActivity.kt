@@ -1717,7 +1717,7 @@ private fun MemoVaultApp(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(appSurfaceColor)
                             .padding(start = 10.dp, end = 12.dp, top = 0.8.dp, bottom = 0.8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

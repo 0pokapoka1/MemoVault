@@ -2247,7 +2247,7 @@ private fun MemoVaultApp(
                                         isEditing = !isEditing
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = editorPalette.accent
                                 )
                                 Text(
                                     "Save",
@@ -2260,12 +2260,12 @@ private fun MemoVaultApp(
                                         }
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent else editorPalette.secondaryText.copy(alpha = 0.55f)
                                 )
                                 Spacer(Modifier.width(7.dp))
-                                Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
+                                Box(Modifier.width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Box {
-                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorPalette.text) }
                                 DropdownMenu(
                                     expanded = showEncodingMenu,
                                     onDismissRequest = { showEncodingMenu = false },

@@ -188,7 +188,13 @@ private class MemoVaultTextActionWindow(
                 setTextColor(
                     targetEditor.getColorScheme().getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
                 )
-                setBackgroundResource(android.R.attr.selectableItemBackground)
+                val selectableBackground = android.util.TypedValue()
+                if (targetEditor.context.theme.resolveAttribute(
+                        android.R.attr.selectableItemBackground, selectableBackground, true
+                    ) && selectableBackground.resourceId != 0
+                ) {
+                    setBackgroundResource(selectableBackground.resourceId)
+                }
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     (targetEditor.dpUnit * 40f).toInt(),
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT

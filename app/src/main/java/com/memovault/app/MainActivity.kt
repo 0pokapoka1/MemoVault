@@ -635,6 +635,43 @@ private fun blendTitleSurface(background: Color, foreground: Color, amount: Floa
     )
 }
 
+private fun fileThemeContentBackgroundColor(theme: String, darkTheme: Boolean, fallbackBackground: Color): Color {
+    val parts = theme.split("|")
+    val id = parts.firstOrNull() ?: "Default"
+    if (darkTheme && id != "Photo" && id != "Custom") return Color(0xFF171C20)
+    return when (id) {
+        "Paper" -> Color(0xFFFFF8E9)
+        "Mint" -> Color(0xFFECF8F2)
+        "Lavender" -> Color(0xFFF2EEFC)
+        "Red" -> Color(0xFFFFECEB)
+        "Night" -> Color(0xFF1D2029)
+        "Ocean" -> Color(0xFFEAF4FA)
+        "Rose" -> Color(0xFFFFF0F2)
+        "Sage" -> Color(0xFFEEF4EC)
+        "Mocha" -> Color(0xFFF4EDE4)
+        "Midnight" -> Color(0xFF171F32)
+        "Emerald" -> Color(0xFFE9F4EF)
+        "Cloud" -> Color(0xFFF1F3F5)
+        "Sky" -> Color(0xFFEAF3FB)
+        "Peach" -> Color(0xFFFFF1E8)
+        "Plum" -> Color(0xFFF5EDF5)
+        "Cocoa" -> Color(0xFFF2EAE3)
+        "Aqua" -> Color(0xFFE8F5F4)
+        "Slate" -> Color(0xFFE9EEF2)
+        "Lemon" -> Color(0xFFFFF8DE)
+        "Yellow" -> Color(0xFFFFF7D6)
+        "Blue" -> Color(0xFFEAF2FC)
+        "Gray" -> Color(0xFFEFF1F3)
+        "Blossom" -> Color(0xFFFFF0F5)
+        "Lagoon" -> Color(0xFFE5F5F4)
+        "Citrine" -> Color(0xFFFFF8D9)
+        "Carbon" -> Color(0xFFE8EAED)
+        "Custom" -> themeTileColors(theme, fallbackBackground).second
+        "Photo" -> Color(0xFFE8E8E8)
+        else -> fallbackBackground
+    }
+}
+
 private fun fileThemeTitleBarColor(
     theme: String,
     darkTheme: Boolean,
@@ -1908,7 +1945,7 @@ private fun MemoVaultApp(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .background(appSurfaceColor)
+                            .background(fileThemeContentBackgroundColor(activeDoc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background))
                             .padding(start = 10.dp, end = 12.dp, top = 0.8.dp, bottom = 0.8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

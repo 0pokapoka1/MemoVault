@@ -147,8 +147,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
 
-
-
 class MainActivity : ComponentActivity() {
     private var launchIntentState by mutableStateOf<Intent?>(null)
 

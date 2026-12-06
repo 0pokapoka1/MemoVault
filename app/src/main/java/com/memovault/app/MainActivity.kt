@@ -42,6 +42,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
+import io.github.rosemoe.sora.widget.SelectionMovement
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -146,6 +148,103 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
+
+
+/**
+ * Adds precise keyboard-like controls to Sora's native text action window.
+ * Sora tracks the active selection endpoint when either selection handle is dragged;
+ * extendSelection() moves that endpoint while keeping the opposite endpoint fixed.
+ */
+private class MemoVaultTextActionWindow(
+    private val targetEditor: CodeEditor
+) : EditorTextActionWindow(targetEditor) {
+
+    init {
+        val root = getView()
+        val scroll = root.getChildAt(0) as? android.widget.HorizontalScrollView
+            ?: error("Sora text action layout changed: horizontal scroll view not found")
+        val actions = scroll.getChildAt(0) as? android.widget.LinearLayout
+            ?: error("Sora text action layout changed: action row not found")
+
+        val movements = listOf(
+            "←" to SelectionMovement.LEFT,
+            "↑" to SelectionMovement.UP,
+            "↓" to SelectionMovement.DOWN,
+            "→" to SelectionMovement.RIGHT
+        )
+        movements.forEach { (symbol, movement) ->
+            val button = android.widget.TextView(targetEditor.context).apply {
+                text = symbol
+                textSize = 20f
+                gravity = android.view.Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                contentDescription = when (movement) {
+                    SelectionMovement.LEFT -> "Di chuyển điểm chọn sang trái"
+                    SelectionMovement.UP -> "Di chuyển điểm chọn lên trên"
+                    SelectionMovement.DOWN -> "Di chuyển điểm chọn xuống dưới"
+                    else -> "Di chuyển điểm chọn sang phải"
+                }
+                setTextColor(
+                    targetEditor.getColorScheme().getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
+                )
+                setBackgroundResource(android.R.attr.selectableItemBackground)
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    (targetEditor.dpUnit * 40f).toInt(),
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setOnClickListener {
+                    targetEditor.requestFocus()
+                    if (targetEditor.cursor.isSelected) {
+                        // Sora's selection anchor identifies the opposite, fixed endpoint.
+                        targetEditor.extendSelection(movement)
+                    } else {
+                        targetEditor.moveSelection(movement)
+                    }
+                }
+            }
+            actions.addView(button)
+        }
+    }
+
+    override fun displayWindow() {
+        super.displayWindow()
+        if (!isShowing()) return
+
+        val contentWidth = getView().measuredWidth
+        val popupWidth = contentWidth.coerceAtMost(targetEditor.width).coerceAtLeast(1)
+        setSize(popupWidth, getHeight())
+
+        val cursor = targetEditor.cursor
+        val top = if (cursor.isSelected) {
+            val left = targetEditor.getLeftHandleDescriptor().position
+            val right = targetEditor.getRightHandleDescriptor().position
+            fun selectTop(rect: android.graphics.RectF): Int {
+                val rowHeight = targetEditor.rowHeight
+                return if (rect.top - rowHeight * 1.5f > getHeight()) {
+                    (rect.top - rowHeight * 1.5f - getHeight()).toInt()
+                } else {
+                    (rect.bottom + rowHeight / 2f).toInt()
+                }
+            }
+            minOf(selectTop(left), selectTop(right))
+        } else {
+            val rect = targetEditor.getInsertHandleDescriptor().position
+            val rowHeight = targetEditor.rowHeight
+            if (rect.top - rowHeight * 1.5f > getHeight()) {
+                (rect.top - rowHeight * 1.5f - getHeight()).toInt()
+            } else {
+                (rect.bottom + rowHeight / 2f).toInt()
+            }
+        }.coerceIn(0, (targetEditor.height - getHeight() - 5).coerceAtLeast(0))
+
+        val leftX = targetEditor.getOffset(cursor.leftLine, cursor.leftColumn)
+        val rightX = targetEditor.getOffset(cursor.rightLine, cursor.rightColumn)
+        val centerX = ((leftX + rightX) / 2f).toInt()
+        val panelX = (centerX - popupWidth / 2).coerceIn(0, (targetEditor.width - popupWidth).coerceAtLeast(0))
+        setLocationAbsolutely(panelX, top)
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private var launchIntentState by mutableStateOf<Intent?>(null)
@@ -1835,6 +1934,10 @@ private fun MemoVaultApp(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
+                                        replaceComponent(
+                                            EditorTextActionWindow::class.java,
+                                            MemoVaultTextActionWindow(this)
+                                        )
                                         setText(doc.textState.value)
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)

@@ -643,45 +643,42 @@ private fun fileThemeTitleBarColor(
 ): Color {
     val parts = theme.split("|")
     val id = parts.firstOrNull() ?: "Default"
-    val colors = if (darkTheme && id != "Photo" && id != "Custom") {
-        Color(0xFF171C20) to Color(0xFFE4E9EC)
+    val contentBackground = if (darkTheme && id != "Photo" && id != "Custom") {
+        Color(0xFF171C20)
     } else when (id) {
-        "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
-        "Mint" -> Color(0xFFECF8F2) to Color(0xFF24463B)
-        "Lavender" -> Color(0xFFF2EEFC) to Color(0xFF39314F)
-        "Red" -> Color(0xFFFFECEB) to Color(0xFF67302E)
-        "Night" -> Color(0xFF1D2029) to Color(0xFFE6E8F0)
-        "Ocean" -> Color(0xFFEAF4FA) to Color(0xFF18394F)
-        "Rose" -> Color(0xFFFFF0F2) to Color(0xFF56313D)
-        "Sage" -> Color(0xFFEEF4EC) to Color(0xFF2F4433)
-        "Mocha" -> Color(0xFFF4EDE4) to Color(0xFF49372C)
-        "Midnight" -> Color(0xFF171F32) to Color(0xFFE8EDF8)
-        "Emerald" -> Color(0xFFE9F4EF) to Color(0xFF1D4638)
-        "Cloud" -> Color(0xFFF1F3F5) to Color(0xFF39434B)
-        "Sky" -> Color(0xFFEAF3FB) to Color(0xFF294761)
-        "Peach" -> Color(0xFFFFF1E8) to Color(0xFF593B2D)
-        "Plum" -> Color(0xFFF5EDF5) to Color(0xFF4C354B)
-        "Cocoa" -> Color(0xFFF2EAE3) to Color(0xFF4B392E)
-        "Aqua" -> Color(0xFFE8F5F4) to Color(0xFF254B49)
-        "Slate" -> Color(0xFFE9EEF2) to Color(0xFF344653)
-        "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
-        "Yellow" -> Color(0xFFFFF7D6) to Color(0xFF57451A)
-        "Blue" -> Color(0xFFEAF2FC) to Color(0xFF263D5C)
-        "Gray" -> Color(0xFFEFF1F3) to Color(0xFF39434B)
-        "Blossom" -> Color(0xFFFFF0F5) to Color(0xFF583746)
-        "Lagoon" -> Color(0xFFE5F5F4) to Color(0xFF244C4A)
-        "Citrine" -> Color(0xFFFFF8D9) to Color(0xFF51451F)
-        "Carbon" -> Color(0xFFE8EAED) to Color(0xFF303941)
-        "Custom" -> {
-            val background = themeTileColors(theme, fallbackText).second
-            background to customMemoTextColor(background)
-        }
+        "Paper" -> Color(0xFFFFF8E9)
+        "Mint" -> Color(0xFFECF8F2)
+        "Lavender" -> Color(0xFFF2EEFC)
+        "Red" -> Color(0xFFFFECEB)
+        "Night" -> Color(0xFF1D2029)
+        "Ocean" -> Color(0xFFEAF4FA)
+        "Rose" -> Color(0xFFFFF0F2)
+        "Sage" -> Color(0xFFEEF4EC)
+        "Mocha" -> Color(0xFFF4EDE4)
+        "Midnight" -> Color(0xFF171F32)
+        "Emerald" -> Color(0xFFE9F4EF)
+        "Cloud" -> Color(0xFFF1F3F5)
+        "Sky" -> Color(0xFFEAF3FB)
+        "Peach" -> Color(0xFFFFF1E8)
+        "Plum" -> Color(0xFFF5EDF5)
+        "Cocoa" -> Color(0xFFF2EAE3)
+        "Aqua" -> Color(0xFFE8F5F4)
+        "Slate" -> Color(0xFFE9EEF2)
+        "Lemon" -> Color(0xFFFFF8DE)
+        "Yellow" -> Color(0xFFFFF7D6)
+        "Blue" -> Color(0xFFEAF2FC)
+        "Gray" -> Color(0xFFEFF1F3)
+        "Blossom" -> Color(0xFFFFF0F5)
+        "Lagoon" -> Color(0xFFE5F5F4)
+        "Citrine" -> Color(0xFFFFF8D9)
+        "Carbon" -> Color(0xFFE8EAED)
+        "Custom" -> themeTileColors(theme, fallbackText).second
         "Photo" -> {
             val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }
                 .getOrDefault(fallbackBackground)
             val brightness = (parts.getOrNull(10)?.toFloatOrNull()
                 ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f)).coerceIn(-0.90f, 0.90f)
-            val adjusted = if (brightness < 0f) {
+            if (brightness < 0f) {
                 Color(base.red * (1f + brightness), base.green * (1f + brightness), base.blue * (1f + brightness))
             } else {
                 Color(
@@ -690,10 +687,8 @@ private fun fileThemeTitleBarColor(
                     base.blue + (1f - base.blue) * brightness
                 )
             }
-            val luminance = 0.2126f * adjusted.red + 0.7152f * adjusted.green + 0.0722f * adjusted.blue
-            adjusted to if (luminance > 0.48f) Color(0xFF242424) else Color.White
         }
-        else -> if (darkTheme) Color(0xFF171C20) to Color(0xFFE4E9EC) else fallbackBackground to fallbackText
+        else -> if (darkTheme) Color(0xFF171C20) else fallbackBackground
     }
     if (id == "Custom") {
         val savedTitleColor = parts.getOrNull(3)?.takeIf { it.isNotBlank() }?.let {
@@ -701,7 +696,8 @@ private fun fileThemeTitleBarColor(
         }
         if (savedTitleColor != null) return savedTitleColor
     }
-    return blendTitleSurface(colors.first, colors.second)
+    val filenameColor = themeAccent(theme, fallbackText)
+    return blendTitleSurface(contentBackground, filenameColor)
 }
 private fun bestContrastingForeground(background: Color): Color {
     val dark = Color(0xFF202020)
@@ -3561,8 +3557,8 @@ private fun MemoVaultApp(
                         Text("Chỉ màu chủ đạo của ứng dụng thay đổi; các vùng khác giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(onClick = { pickerColorSlot = "dark" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerDarkColor)) { Text("Nền nội dung", color = bestOnColor(pickerDarkColor), maxLines = 1) }
-                            Button(onClick = { pickerColorSlot = "light" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerLightColor)) { Text("Màu chữ", color = bestOnColor(pickerLightColor), maxLines = 1) }
+                            Button(onClick = { pickerColorSlot = "dark" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerDarkColor)) { Text("Tên file", color = bestOnColor(pickerDarkColor), maxLines = 1) }
+                            Button(onClick = { pickerColorSlot = "light" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerLightColor)) { Text("Nền nội dung", color = bestOnColor(pickerLightColor), maxLines = 1) }
                             Button(onClick = { pickerColorSlot = "title" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerTitleColor)) { Text("Thanh tiêu đề", color = bestOnColor(pickerTitleColor), maxLines = 1) }
                         }
                         val selectedPickerColor = when (pickerColorSlot) {
@@ -3571,7 +3567,7 @@ private fun MemoVaultApp(
                             else -> pickerTitleColor
                         }
                         ColorHslPicker(
-                            when (pickerColorSlot) { "dark" -> "Chỉnh màu nền nội dung"; "light" -> "Chỉnh màu chữ"; else -> "Chỉnh màu thanh tiêu đề" },
+                            when (pickerColorSlot) { "dark" -> "Chỉnh màu tên file"; "light" -> "Chỉnh màu nền nội dung"; else -> "Chỉnh màu thanh tiêu đề" },
                             selectedPickerColor
                         ) { color ->
                             when (pickerColorSlot) {
@@ -3585,7 +3581,7 @@ private fun MemoVaultApp(
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerTitleColor))
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerLightColor))
                         }
-                        Text("Ba màu lần lượt dùng cho nền nội dung, thanh tiêu đề và chữ.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Ba màu lần lượt dùng cho tên file, nền nội dung và thanh tiêu đề.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },

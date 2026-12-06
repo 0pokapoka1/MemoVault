@@ -1675,7 +1675,7 @@ private fun MemoVaultApp(
                             val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
                             scope.launch {
                                 runCatching { saveDocument(activeDoc, currentText) }
-                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
+                                    .onSuccess { statusMessage = "Đã lưu" }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
                         }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
@@ -2032,29 +2032,26 @@ private fun MemoVaultApp(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
-                                if (!isEditing) {
-                                    Text(
-                                        "Close",
-                                        modifier = Modifier.clickable { closeTab(doc) }.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                }
                                 Text(
-                                    if (isEditing) "Save" else "Edit",
-                                    modifier = Modifier.offset(x = (-5).dp).clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
-                                        if (isEditing) {
-                                            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
-                                            scope.launch {
-                                                runCatching { saveDocument(doc, currentText) }
-                                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
-                                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
-                                            }
-                                        } else isEditing = true
+                                    "Edit",
+                                    modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
+                                        isEditing = !isEditing
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "Save",
+                                    modifier = Modifier.clickable(enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)) {
+                                        val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+                                        scope.launch {
+                                            runCatching { saveDocument(doc, currentText) }
+                                                .onSuccess { statusMessage = "Đã lưu" }
+                                                .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                        }
+                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                                 )
                                 Spacer(Modifier.width(7.dp))
                                 Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
@@ -2084,6 +2081,10 @@ private fun MemoVaultApp(
                                         saveAsTarget = if (saveAsFolder?.canWrite() == true) "device" else "internal"
                                         showSaveAsDialog = true
                                         showEncodingMenu = false
+                                    })
+                                    DropdownMenuItem(text = { Text("Close") }, onClick = {
+                                        showEncodingMenu = false
+                                        closeTab(doc)
                                     })
                                     HorizontalDivider()
                                 }

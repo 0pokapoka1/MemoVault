@@ -1759,7 +1759,8 @@ private fun MemoVaultApp(
                         ) {
                             Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
                         }
-                        Text(if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "CHỈNH SỬA" else "ĐỌC", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }

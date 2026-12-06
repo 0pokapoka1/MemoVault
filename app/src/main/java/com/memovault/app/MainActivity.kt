@@ -421,13 +421,13 @@ private fun ToolbarLineIcon(
         when (icon) {
             "arrow-left" -> {
                 line(19f, 12f, 5f, 12f)
-                shape { moveTo(point(12f, 5f)); lineTo(point(5f, 12f)); lineTo(point(12f, 19f)) }
+                shape { moveTo(12f, 5f); lineTo(5f, 12f); lineTo(12f, 19f) }
             }
             "chevron-down" -> shape {
-                moveTo(point(6f, 9f)); lineTo(point(12f, 15f)); lineTo(point(18f, 9f))
+                moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f)
             }
             "chevron-up" -> shape {
-                moveTo(point(6f, 15f)); lineTo(point(12f, 9f)); lineTo(point(18f, 15f))
+                moveTo(6f, 15f); lineTo(12f, 9f); lineTo(18f, 15f)
             }
             "image" -> {
                 drawRoundRect(
@@ -438,43 +438,41 @@ private fun ToolbarLineIcon(
                 )
                 circle(8f, 9f, 1.4f)
                 shape {
-                    moveTo(point(4.5f, 18f)); lineTo(point(10f, 12f))
-                    lineTo(point(13f, 15f)); lineTo(point(16f, 11f)); lineTo(point(20f, 16f))
+                    moveTo(4.5f, 18f); lineTo(10f, 12f)
+                    lineTo(13f, 15f); lineTo(16f, 11f); lineTo(20f, 16f)
                 }
             }
             "save" -> {
                 shape {
-                    moveTo(point(5f, 3f)); lineTo(point(16f, 3f)); lineTo(point(21f, 8f))
-                    lineTo(point(21f, 20f)); lineTo(point(3f, 20f)); lineTo(point(3f, 5f))
-                    lineTo(point(5f, 3f))
+                    moveTo(5f, 3f); lineTo(16f, 3f); lineTo(21f, 8f)
+                    lineTo(21f, 20f); lineTo(3f, 20f); lineTo(3f, 5f)
+                    lineTo(5f, 3f)
                 }
                 shape {
-                    moveTo(point(7f, 3.5f)); lineTo(point(7f, 9f)); lineTo(point(17f, 9f))
-                    lineTo(point(17f, 4f))
+                    moveTo(7f, 3.5f); lineTo(7f, 9f); lineTo(17f, 9f); lineTo(17f, 4f)
                 }
                 shape {
-                    moveTo(point(7f, 20f)); lineTo(point(7f, 13f)); lineTo(point(17f, 13f))
-                    lineTo(point(17f, 20f))
+                    moveTo(7f, 20f); lineTo(7f, 13f); lineTo(17f, 13f); lineTo(17f, 20f)
                 }
             }
             "undo" -> {
-                shape { moveTo(point(9f, 7f)); lineTo(point(4f, 12f)); lineTo(point(9f, 17f)) }
+                shape { moveTo(9f, 7f); lineTo(4f, 12f); lineTo(9f, 17f) }
                 shape {
-                    moveTo(point(4.5f, 12f)); lineTo(point(14f, 12f))
-                    cubicTo(point(18f, 12f), point(20f, 14f), point(20f, 17f))
+                    moveTo(4.5f, 12f); lineTo(14f, 12f)
+                    cubicTo(18f, 12f, 20f, 14f, 20f, 17f)
                 }
             }
             "redo" -> {
-                shape { moveTo(point(15f, 7f)); lineTo(point(20f, 12f)); lineTo(point(15f, 17f)) }
+                shape { moveTo(15f, 7f); lineTo(20f, 12f); lineTo(15f, 17f) }
                 shape {
-                    moveTo(point(19.5f, 12f)); lineTo(point(10f, 12f))
-                    cubicTo(point(6f, 12f), point(4f, 14f), point(4f, 17f))
+                    moveTo(19.5f, 12f); lineTo(10f, 12f)
+                    cubicTo(6f, 12f, 4f, 14f, 4f, 17f)
                 }
             }
             "edit" -> {
                 shape {
-                    moveTo(point(4f, 20f)); lineTo(point(5f, 15f)); lineTo(point(16.5f, 3.5f))
-                    lineTo(point(20.5f, 7.5f)); lineTo(point(9f, 19f)); lineTo(point(4f, 20f))
+                    moveTo(4f, 20f); lineTo(5f, 15f); lineTo(16.5f, 3.5f)
+                    lineTo(20.5f, 7.5f); lineTo(9f, 19f); lineTo(4f, 20f)
                 }
                 line(14f, 6f, 18f, 10f)
             }
@@ -488,14 +486,14 @@ private fun ToolbarLineIcon(
             }
             "palette" -> {
                 shape {
-                    moveTo(point(12f, 3f))
-                    cubicTo(point(7f, 3f), point(3f, 7f), point(3f, 12f))
-                    cubicTo(point(3f, 17f), point(7f, 21f), point(12f, 21f))
-                    lineTo(point(14f, 21f))
-                    cubicTo(point(16f, 21f), point(17f, 19f), point(16f, 17f))
-                    cubicTo(point(15f, 15f), point(17f, 14f), point(19f, 14f))
-                    cubicTo(point(21f, 14f), point(22f, 12f), point(21f, 10f))
-                    cubicTo(point(20f, 6f), point(16f, 3f), point(12f, 3f))
+                    moveTo(12f, 3f)
+                    cubicTo(7f, 3f, 3f, 7f, 3f, 12f)
+                    cubicTo(3f, 17f, 7f, 21f, 12f, 21f)
+                    lineTo(14f, 21f)
+                    cubicTo(16f, 21f, 17f, 19f, 16f, 17f)
+                    cubicTo(15f, 15f, 17f, 14f, 19f, 14f)
+                    cubicTo(21f, 14f, 22f, 12f, 21f, 10f)
+                    cubicTo(20f, 6f, 16f, 3f, 12f, 3f)
                 }
                 circle(7.5f, 10f, 0.8f)
                 circle(10f, 7f, 0.8f)

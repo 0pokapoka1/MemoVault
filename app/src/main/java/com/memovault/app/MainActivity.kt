@@ -1733,7 +1733,7 @@ private fun MemoVaultApp(
                             onClick = {
                                 activeDoc.editor?.let { editor ->
                                     editor.requestFocus()
-                                    if (!isEditing && editor.cursor.isSelected) {
+                                    if (editor.cursor.isSelected) {
                                         editor.extendSelection(SelectionMovement.LEFT)
                                     } else {
                                         editor.moveSelection(SelectionMovement.LEFT)
@@ -1748,7 +1748,7 @@ private fun MemoVaultApp(
                             onClick = {
                                 activeDoc.editor?.let { editor ->
                                     editor.requestFocus()
-                                    if (!isEditing && editor.cursor.isSelected) {
+                                    if (editor.cursor.isSelected) {
                                         editor.extendSelection(SelectionMovement.RIGHT)
                                     } else {
                                         editor.moveSelection(SelectionMovement.RIGHT)

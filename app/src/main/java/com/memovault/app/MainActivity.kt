@@ -168,8 +168,6 @@ private class MemoVaultTextActionWindow(
 
         val movements = listOf(
             "←" to SelectionMovement.LEFT,
-            "↑" to SelectionMovement.UP,
-            "↓" to SelectionMovement.DOWN,
             "→" to SelectionMovement.RIGHT
         )
         movements.forEach { (symbol, movement) ->
@@ -179,11 +177,10 @@ private class MemoVaultTextActionWindow(
                 gravity = android.view.Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                contentDescription = when (movement) {
-                    SelectionMovement.LEFT -> "Di chuyển điểm chọn sang trái"
-                    SelectionMovement.UP -> "Di chuyển điểm chọn lên trên"
-                    SelectionMovement.DOWN -> "Di chuyển điểm chọn xuống dưới"
-                    else -> "Di chuyển điểm chọn sang phải"
+                contentDescription = if (movement == SelectionMovement.LEFT) {
+                    "Di chuyển điểm chọn sang trái"
+                } else {
+                    "Di chuyển điểm chọn sang phải"
                 }
                 setTextColor(
                     targetEditor.getColorScheme().getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)

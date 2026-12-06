@@ -72,6 +72,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1657,6 +1658,7 @@ private fun MemoVaultApp(
                 }
                 val activeDoc = selectedDocument
                 if (activeDoc != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -1738,7 +1740,7 @@ private fun MemoVaultApp(
                         }
                         Text(
                             activeDoc.title,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.widthIn(max = 220.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleSmall,
@@ -1751,7 +1753,9 @@ private fun MemoVaultApp(
                             }
                             DropdownMenu(
                                 expanded = showOpenFilesMenu,
-                                onDismissRequest = { showOpenFilesMenu = false }
+                                onDismissRequest = { showOpenFilesMenu = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
                             ) {
                                 tabs.forEach { tab ->
                                     DropdownMenuItem(
@@ -1993,7 +1997,7 @@ private fun MemoVaultApp(
                             Row(Modifier.fillMaxWidth().background(if (darkTheme) editorColors.first.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceVariant).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
-                                Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 IconButton(
                                     onClick = {
                                         doc.editor?.let { editor ->
@@ -2024,6 +2028,7 @@ private fun MemoVaultApp(
                                 ) {
                                     Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                Spacer(Modifier.weight(1f))
                                 Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
                                 if (!isEditing) {
                                     Text(

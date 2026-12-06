@@ -2001,7 +2001,7 @@ private fun MemoVaultApp(
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("redo", "Làm lại", if (activeDoc.editor?.canRedo() == true && isEditing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f), Modifier.size(20.dp)) }
+                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("redo", "Làm lại", if (activeDoc.editor?.canRedo() == true && isEditing) toolbarPalette.text else toolbarPalette.text.copy(alpha = 0.38f), Modifier.size(20.dp)) }
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(30.4.dp)) {
                             ToolbarLineIcon("edit", if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", toolbarPalette.accent, Modifier.size(20.dp))
                         }
@@ -2050,7 +2050,6 @@ private fun MemoVaultApp(
                 val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f
                 val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
                 val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
-                val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
                 val editorPalette = fileThemePalette(doc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background, appThemeAccent)
                 val editorColors = editorPalette.background to editorPalette.text
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
@@ -2223,7 +2222,7 @@ private fun MemoVaultApp(
                                     },
                                     modifier = Modifier.size(30.dp)
                                 ) {
-                                    Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = editorPalette.text)
                                 }
                                 IconButton(
                                     onClick = {
@@ -2238,10 +2237,10 @@ private fun MemoVaultApp(
                                     },
                                     modifier = Modifier.size(30.dp)
                                 ) {
-                                    Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = editorPalette.text)
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
+                                Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Text(
                                     "Edit",
                                     modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {

@@ -1,0 +1,197 @@
+package com.memovault.app
+
+import java.io.File
+
+/**
+ * Collects every node in a file tree, including the root.
+ * The caller owns metadata persistence and path mapping.
+ */
+internal fun collectFileTreePaths(root: File): List<File> {
+    val result = mutableListOf<File>()
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(path: File) {
+        result.add(path)
+        if (path.isDirectory && !java.nio.file.Files.isSymbolicLink(path.toPath())) {
+            val canonicalPath = runCatching { path.canonicalPath }.getOrNull() ?: return
+            if (!visitedDirectories.add(canonicalPath)) return
+            path.listFiles().orEmpty().forEach(::visit)
+        }
+    }
+
+    visit(root)
+    return result
+}
+
+/**
+ * Returns corresponding paths for every node in a copied file tree, including
+ * the source and destination roots. The caller owns metadata persistence.
+ */
+internal fun collectFileTreePathPairs(source: File, target: File): List<Pair<File, File>> =
+    collectFileTreePaths(source).map { oldPath ->
+        val relativePath = oldPath.relativeTo(source).path
+        oldPath to if (relativePath.isEmpty() || relativePath == ".") target else File(target, relativePath)
+    }
+
+/**
+ * Checks whether a device-storage directory contains a TXT memo.
+ * Canonical-path tracking prevents symlink cycles from recursing forever.
+ */
+internal fun containsExternalTxtMemo(
+    root: File,
+    isAllowed: (File) -> Boolean
+): Boolean {
+    if (!root.isDirectory || !isAllowed(root)) return false
+
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File): Boolean {
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
+        if (!visitedDirectories.add(canonicalPath)) return false
+
+        return runCatching {
+            directory.listFiles().orEmpty().any { child ->
+                if (!isAllowed(child) || isInsideRecycleDirectory(child) || child.name.equals(".recycle", ignoreCase = true)) false
+                else if (child.isDirectory) visit(child)
+                else child.isFile && child.extension.equals("txt", ignoreCase = true)
+            }
+        }.getOrDefault(false)
+    }
+
+    return visit(root)
+}
+
+/** Accepts one plain child name, never a path or traversal segment. */
+internal fun isSafeChildName(name: String): Boolean =
+    name.isNotBlank() && name != "." && name != ".." &&
+        !name.contains('/') && !name.contains('\\') && !File(name).isAbsolute
+
+/** Confirms that a path resolves inside the app-managed Notes root. */
+internal fun isWithinDirectory(root: File, candidate: File): Boolean = runCatching {
+    val rootPath = root.canonicalPath
+    val candidatePath = candidate.canonicalPath
+    candidatePath == rootPath || candidatePath.startsWith(rootPath.trimEnd(File.separatorChar) + File.separator)
+}.getOrDefault(false)
+/** Keeps legacy saved file-theme values readable in the theme manager. */
+internal fun resolveSavedFileTheme(entry: String): String {
+    val name = entry.substringBefore("|")
+    val legacyNames = setOf("Night", "Emerald", "Cloud", "Sky", "Cocoa", "Slate", "Yellow", "Citrine", "Carbon")
+    return if (entry.startsWith("Photo|") || name == "Custom" ||
+        name in fileThemePresets || name in legacyNames
+    ) entry else entry.substringAfter("|", "Default")
+}
+/**
+ * Lists or searches an internal browser folder without escaping the Notes root.
+ * Canonical directory tracking prevents recursive searches from following link cycles.
+ */
+internal fun collectInternalBrowserEntries(
+    root: File,
+    currentFolder: File,
+    query: String
+): List<File> {
+    if (!isWithinDirectory(root, currentFolder)) return emptyList()
+
+    if (query.isBlank()) {
+        return currentFolder.listFiles().orEmpty().filter { child ->
+            isWithinDirectory(root, child) && !isInsideRecycleDirectory(child) &&
+                !(child.isDirectory && child.name.equals(".recycle", ignoreCase = true))
+        }
+    }
+
+    val matches = mutableListOf<File>()
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File) {
+        if (!isWithinDirectory(root, directory)) return
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return
+        if (!visitedDirectories.add(canonicalPath)) return
+
+        directory.listFiles().orEmpty().forEach { child ->
+            if (!isWithinDirectory(root, child) || isInsideRecycleDirectory(child)) return@forEach
+            if (child.isDirectory) {
+                if (!child.name.equals(".recycle", ignoreCase = true)) {
+                    if (child.name.contains(query, ignoreCase = true)) matches.add(child)
+                    visit(child)
+                }
+            } else if (child.name.contains(query, ignoreCase = true)) {
+                matches.add(child)
+            }
+        }
+    }
+
+    visit(currentFolder)
+    return matches
+}
+/**
+ * Copies an internal file tree without following paths outside Notes, recursing
+ * through directory-link cycles, or copying a directory into itself.
+ */
+internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): Boolean {
+    if (target.exists() || !isWithinDirectory(allowedRoot, source) ||
+        !isWithinDirectory(allowedRoot, target) ||
+        (source.isDirectory && isWithinDirectory(source, target))
+    ) return false
+
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun copy(currentSource: File, currentTarget: File): Boolean {
+        if (!isWithinDirectory(allowedRoot, currentSource) || currentTarget.exists()) return false
+
+        return if (currentSource.isDirectory) {
+            if (java.nio.file.Files.isSymbolicLink(currentSource.toPath())) return false
+            val canonicalPath = runCatching { currentSource.canonicalPath }.getOrNull() ?: return false
+            if (!visitedDirectories.add(canonicalPath)) return false
+            val children = runCatching { currentSource.listFiles() }.getOrNull() ?: return false
+            if (!currentTarget.mkdir()) return false
+            val copied = runCatching {
+                children.all { child -> copy(child, File(currentTarget, child.name)) }
+            }.getOrDefault(false)
+            if (!copied) currentTarget.deleteRecursively()
+            copied
+        } else {
+            runCatching {
+                currentSource.copyTo(currentTarget, overwrite = false)
+                true
+            }.getOrElse {
+                currentTarget.delete()
+                false
+            }
+        }
+    }
+
+    return runCatching { copy(source, target) }.getOrDefault(false)
+}
+/** Confirms that a destination resolves as a direct child of an allowed parent. */
+internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean = runCatching {
+    val canonicalParent = parent.canonicalFile
+    val canonicalCandidate = candidate.canonicalFile
+    !java.nio.file.Files.isSymbolicLink(candidate.toPath()) &&
+        isWithinDirectory(root, canonicalParent) &&
+        isWithinDirectory(root, canonicalCandidate) &&
+        canonicalCandidate.parentFile == canonicalParent
+}.getOrDefault(false)
+internal fun isReservedRecycleFolderName(name: String): Boolean =
+    name.equals(".recycle", ignoreCase = true)
+/** Detects a hidden recycle folder before a containing internal directory is deleted. */
+internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean): Boolean {
+    if (isInsideRecycleDirectory(root)) return true
+    if (!root.isDirectory || !isAllowed(root)) return false
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(directory: File): Boolean {
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
+        if (!visitedDirectories.add(canonicalPath)) return false
+        return runCatching {
+            directory.listFiles().orEmpty().any { child ->
+                child.name.equals(".recycle", ignoreCase = true) || isInsideRecycleDirectory(child) ||
+                    (child.isDirectory && isAllowed(child) && visit(child))
+            }
+        }.getOrDefault(false)
+    }
+
+    return visit(root)
+}
+/** Detects a path whose resolved location is inside the hidden recycle area. */
+internal fun isInsideRecycleDirectory(path: File): Boolean = runCatching {
+    path.canonicalPath.split(File.separatorChar).any { it.equals(".recycle", ignoreCase = true) }
+}.getOrDefault(true)

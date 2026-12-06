@@ -1,41 +1,40 @@
 package com.memovault.app
 
 import kotlin.math.pow
-import kotlin.math.atan2
-import kotlin.math.sqrt
 
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment
-import android.content.Intent
-import android.provider.MediaStore
 import android.provider.Settings
+import android.content.Intent
 import android.app.Activity
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
@@ -44,12 +43,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.SelectionMovement
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
+import io.github.rosemoe.sora.event.ScrollEvent
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
-import androidx.documentfile.provider.DocumentFile
 import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,36 +61,43 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.ContentPaste
@@ -99,6 +106,8 @@ import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
@@ -108,6 +117,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.darkColorScheme
@@ -201,26 +211,8 @@ private fun resolveIncomingDocumentUri(intent: Intent?): Uri? {
     return null
 }
 
-private fun queryIndexedTxtFiles(context: android.content.Context): List<File> {
-    if (Build.VERSION.SDK_INT < 29) return emptyList()
-    val result = mutableListOf<File>()
-    val collection = MediaStore.Files.getContentUri("external")
-    val projection = arrayOf(MediaStore.Files.FileColumns.DATA)
-    val selection = "LOWER(" + MediaStore.Files.FileColumns.DISPLAY_NAME + ") LIKE ?"
-    runCatching {
-        context.contentResolver.query(collection, projection, selection, arrayOf("%.txt"), null)?.use { cursor ->
-            val dataColumn = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATA)
-            if (dataColumn >= 0) {
-                while (cursor.moveToNext()) {
-                    val path = cursor.getString(dataColumn) ?: continue
-                    val file = File(path)
-                    if (file.isFile && file.extension.equals("txt", true)) result.add(file)
-                }
-            }
-        }
-    }
-    return result.distinctBy { it.absolutePath }
-}
+private val File.uri: Uri get() = Uri.fromFile(this)
+private fun File.findFile(name: String): File? = File(this, name).takeIf { it.exists() }
 
 private data class OpenDocument(
     var file: File,
@@ -233,13 +225,9 @@ private data class OpenDocument(
     val isExternal: Boolean = false,
     val externalUri: Uri? = null,
     val externalCanWrite: Boolean = true,
-    val returnExternalFolder: DocumentFile? = null,
+    val returnExternalFolder: File? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
-    var cursorLeftLine: Int = 0,
-    var cursorLeftColumn: Int = 0,
-    var cursorRightLine: Int = 0,
-    var cursorRightColumn: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false,
@@ -271,15 +259,143 @@ private data class EditorUiConfig(
 
 private enum class CreateMode { FILE, FOLDER }
 private enum class FileAction { RENAME }
-private enum class SortMode { NAME, MODIFIED, SIZE }
+
+private data class AppSettingsSnapshot(val darkTheme: Boolean, val appTheme: String, val defaultMemoIcon: String, val defaultFolderIcon: String)
+private data class EditorSettingsSnapshot(
+    val document: OpenDocument?,
+    val lineNumbers: Boolean,
+    val fontSize: Int,
+    val fontFamily: String,
+    val editorTheme: String?,
+    val savedThemes: List<String>
+)
+internal fun normalizeAppTheme(savedTheme: String?): String {
+    val value = savedTheme ?: "Lavender"
+    if (Regex("Custom:#[0-9A-Fa-f]{6}").matches(value)) return value
+    val legacyAliases = mapOf(
+        "SoftRose" to "Rose", "Rosewood" to "Rose", "Pink" to "Rose",
+        "Blush" to "Rose", "Raspberry" to "Rose", "Fuchsia" to "Rose",
+        "Mulberry" to "Plum", "Berry" to "Plum", "Orchid" to "Lilac",
+        "Mauve" to "Lilac", "Sky" to "Periwinkle",
+        "Sunset" to "Terracotta", "Copper" to "Terracotta",
+        "Orange" to "Terracotta", "Vermilion" to "Terracotta",
+        "Mahogany" to "Terracotta", "Ochre" to "Honey", "Bronze" to "Sand",
+        "DeepOcean" to "Ocean", "OceanDeep" to "Ocean", "Steel" to "Ocean",
+        "SteelBlue" to "Ocean", "Charcoal" to "Ocean", "Graphite" to "Ocean",
+        "Gray" to "Ocean", "Slate" to "Ocean",
+        "Yellow" to "Honey", "Citron" to "Lime", "Citrus" to "Lime",
+        "Red" to "Terracotta", "Ruby" to "Terracotta", "Wine" to "Terracotta", "Garnet" to "Terracotta",
+        "Green" to "Moss", "Emerald" to "Pine", "Jade" to "Pine",
+        "Forest" to "Pine", "Evergreen" to "Pine", "Spring" to "Lime",
+        "Teal" to "Moss", "Sage" to "Olive",
+        "Blue" to "Azure", "Navy" to "Sapphire", "Cobalt" to "Sapphire",
+        "Indigo" to "Sapphire", "RoyalBlue" to "Azure",
+        "Brown" to "Sand", "Sandstone" to "Sand", "Taupe" to "Sand",
+        "Mocha" to "Sand", "Cocoa" to "Sand",
+        "Cloud" to "IceBlue", "Silver" to "IceBlue", "Mint" to "IceBlue",
+        "Aqua" to "Turquoise", "Lagoon" to "Turquoise",
+        "Iris" to "Violet", "Amethyst" to "Violet",
+        "Apricot" to "Coral", "PaleGold" to "Champagne"
+    )
+    val normalized = legacyAliases[value] ?: value
+    return normalized.takeIf { name -> appThemePalette.any { it.first == name } } ?: "Lavender"
+}
+
+internal val appThemePalette = listOf(
+    "Lavender" to Color(0xFF8067B7),
+    "Turquoise" to Color(0xFF62D0D0),
+    "Moss" to Color(0xFF5F7F39),
+    "Ocean" to Color(0xFF396A7F),
+    "Champagne" to Color(0xFFC9BC87),
+    "Rose" to Color(0xFFC987AF),
+    "Pine" to Color(0xFF328671),
+    "Periwinkle" to Color(0xFF799FD7),
+    "Coral" to Color(0xFFC99187),
+    "Lime" to Color(0xFF90C86A),
+    "Sapphire" to Color(0xFF324F86),
+    "Plum" to Color(0xFF7F395C),
+    "IceBlue" to Color(0xFF87B5C9),
+    "Azure" to Color(0xFF4377C7),
+    "Violet" to Color(0xFF55397F),
+    "Terracotta" to Color(0xFFA45C3D),
+    "Honey" to Color(0xFFC8C36A),
+    "Sand" to Color(0xFFB38E56),
+    "Olive" to Color(0xFFACC987),
+    "Lilac" to Color(0xFFB287C9),
+)
+
+internal val fileThemePresets = listOf(
+    "Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha",
+    "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Gray", "Blue", "Red",
+    "Blossom", "Lagoon"
+)
+
+internal enum class SortMode { NAME, MODIFIED, SIZE }
+
+internal fun compareVietnameseNames(first: String, second: String): Int {
+    val locale = java.util.Locale("vi", "VN")
+    return java.text.Collator.getInstance(locale).compare(first.lowercase(locale), second.lowercase(locale))
+}
+
+internal fun <T> sortBrowserEntries(
+    entries: List<T>,
+    mode: SortMode,
+    descending: Boolean,
+    isDirectory: (T) -> Boolean,
+    name: (T) -> String,
+    lastModified: (T) -> Long,
+    size: (T) -> Long,
+    isPinned: (T) -> Boolean
+): List<T> {
+    val sorted = when (mode) {
+        SortMode.NAME -> entries.sortedWith(Comparator { first, second ->
+            val typeOrder = (!isDirectory(first)).compareTo(!isDirectory(second))
+            if (typeOrder != 0) typeOrder else compareVietnameseNames(name(first), name(second))
+        })
+        SortMode.MODIFIED -> entries.sortedByDescending(lastModified)
+        SortMode.SIZE -> entries.sortedByDescending(size)
+    }
+    return (if (descending) sorted.reversed() else sorted)
+        .sortedByDescending { !isDirectory(it) && isPinned(it) }
+}
+
+
+internal fun <T> areAllEntriesSelected(selected: Collection<T>, entries: Collection<T>): Boolean =
+    entries.isNotEmpty() && selected.size == entries.size && selected.toSet() == entries.toSet()
+
+internal fun isSupportedSharedText(displayName: String, mimeType: String?): Boolean =
+    displayName.endsWith(".txt", ignoreCase = true) || mimeType.equals("text/plain", ignoreCase = true)
+
+internal enum class BrowserEntryAction { SELECT, OPEN_FOLDER, OPEN_FILE }
+
+internal fun resolveMemoTileIcon(isMemo: Boolean, customIcon: String?): String? =
+    if (isMemo) customIcon?.takeIf { it.isNotBlank() } else null
+
+internal fun resolveBrowserEntryAction(isDirectory: Boolean, selectionMode: Boolean, allowDirectorySelection: Boolean): BrowserEntryAction = when {
+    selectionMode && (!isDirectory || allowDirectorySelection) -> BrowserEntryAction.SELECT
+    isDirectory -> BrowserEntryAction.OPEN_FOLDER
+    else -> BrowserEntryAction.OPEN_FILE
+}
+
+internal fun resolveExternalBrowserEntryAction(isDirectory: Boolean, selectionMode: Boolean): BrowserEntryAction =
+    resolveBrowserEntryAction(isDirectory, selectionMode, allowDirectorySelection = true)
+
+internal fun nextSortDirectionLabel(mode: SortMode, sortReversed: Boolean): String {
+    val nextOrderIsDescending = when (mode) {
+        SortMode.NAME -> !sortReversed
+        SortMode.MODIFIED, SortMode.SIZE -> sortReversed
+    }
+    return if (nextOrderIsDescending) "Giảm dần" else "Tăng dần"
+}
 
 private fun themeStatusBarColor(theme: String, fallback: Color): Color {
     val parts = theme.split("|")
     return when (parts.firstOrNull()) {
-        "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#F0EDF9")) }.getOrDefault(fallback)
+        "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
         "Paper" -> Color(0xFFFFF8E9)
         "Mint" -> Color(0xFFECF8F2)
         "Lavender" -> Color(0xFFF2EEFC)
+        "Red" -> Color(0xFFFFECEB)
         "Night" -> Color(0xFF1D2029)
         "Ocean" -> Color(0xFFEAF4FA)
         "Rose" -> Color(0xFFFFF0F2)
@@ -295,8 +411,15 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
         "Aqua" -> Color(0xFFE8F5F4)
         "Slate" -> Color(0xFFE9EEF2)
         "Lemon" -> Color(0xFFFFF8DE)
+        "Yellow" -> Color(0xFFFFF7D6)
+        "Blue" -> Color(0xFFEAF2FC)
+        "Gray" -> Color(0xFFEFF1F3)
+        "Blossom" -> Color(0xFFFFF0F5)
+        "Lagoon" -> Color(0xFFE5F5F4)
+        "Citrine" -> Color(0xFFFFF8D9)
+        "Carbon" -> Color(0xFFE8EAED)
         "Photo" -> {
-            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(fallback)
+            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
             val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
             val luminance = 0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue
             (if (luminance > 0.55f) Color.White else Color.Black).copy(alpha = dim).compositeOver(base)
@@ -308,15 +431,17 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
 private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Color {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Custom") {
-        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
+        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "")) }.getOrDefault(fallback)
     }
     if (parts.firstOrNull() == "Photo") {
-        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF6255A5))
+        return runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
     }
     return when (parts.firstOrNull()) {
+        "Default" -> fallback
         "Paper" -> Color(0xFFB58A46)
         "Mint", "Emerald" -> Color(0xFF34856A)
         "Lavender" -> Color(0xFF8067B7)
+        "Red" -> Color(0xFFC4514D)
         "Night", "Midnight" -> Color(0xFF7186B8)
         "Ocean" -> Color(0xFF267DAB)
         "Rose" -> Color(0xFFC76D85)
@@ -330,6 +455,13 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
         "Aqua" -> Color(0xFF438D89)
         "Slate" -> Color(0xFF627789)
         "Lemon" -> Color(0xFF9A843E)
+        "Yellow" -> Color(0xFFB38B16)
+        "Blue" -> Color(0xFF477BBE)
+        "Gray" -> Color(0xFF59636D)
+        "Blossom" -> Color(0xFFBC6F8F)
+        "Lagoon" -> Color(0xFF3E8F8A)
+        "Citrine" -> Color(0xFFB8942E)
+        "Carbon" -> Color(0xFF59636D)
         else -> fallback
     }
 }
@@ -337,14 +469,17 @@ private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Col
 private fun themeTileColors(theme: String, fallback: Color): Pair<Color, Color> {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Custom") {
-        val dark = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "#51458E")) }.getOrDefault(Color(0xFF51458E))
-        val light = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
+        val dark = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(1) ?: "")) }.getOrDefault(fallback)
+        val light = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback.copy(alpha = 0.14f).compositeOver(Color.White))
         return dark to light
     }
     if (parts.firstOrNull() == "Photo") {
-        val accent = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "#6255A5")) }.getOrDefault(Color(0xFF51458E))
-        val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "#F0EDF9")) }.getOrDefault(Color(0xFFF0EDF9))
+        val accent = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(7) ?: parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
+        val background = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(8) ?: "")) }.getOrDefault(fallback.copy(alpha = 0.14f).compositeOver(Color.White))
         return accent to background
+    }
+    if (parts.firstOrNull() == "Default") {
+        return fallback to fallback.copy(alpha = 0.14f).compositeOver(Color.White)
     }
     val base = themeAccent(theme, fallback)
     return base.copy(alpha = 0.78f).compositeOver(Color.Black) to base.copy(alpha = 0.14f).compositeOver(Color.White)
@@ -374,17 +509,19 @@ private fun customMemoTextColor(background: Color): Color {
     }
     return Color(0xFF202020)
 }
-private fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color {
-    if (contrastRatio(preferred, background) >= minimumContrast) return preferred
+private fun bestContrastingForeground(background: Color): Color {
     val dark = Color(0xFF202020)
     return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
 }
-private fun bestOnColor(background: Color): Color {
-    val dark = Color(0xFF202020)
-    return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
-}
+internal fun readableForeground(preferred: Color, background: Color, minimumContrast: Float = 4.5f): Color =
+    if (contrastRatio(preferred, background) >= minimumContrast) preferred else bestContrastingForeground(background)
+
+internal fun bestOnColor(background: Color): Color = bestContrastingForeground(background)
 private fun themeTileTextColor(theme: String, fallback: Color, surface: Color): Color =
     readableForeground(themeTileColors(theme, fallback).first, surface)
+
+internal fun resolveMemoFilenameColor(theme: String, folderTextColor: Color, themedTextColor: Color): Color =
+    if (theme.substringBefore('|') == "Default") folderTextColor else themedTextColor
 
 private data class HslColor(val h: Float, val s: Float, val l: Float)
 private fun colorToHsl(color: Color): HslColor {
@@ -403,63 +540,15 @@ private fun hslToColor(h:Float,s:Float,l:Float):Color {
 @Composable
 private fun ColorHslPicker(title:String, selectedColor:Color, onColorChange:(Color)->Unit) {
     val hsl=colorToHsl(selectedColor)
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF0F2F3)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         Text(title,style=MaterialTheme.typography.titleSmall)
         Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(selectedColor))
         Text("H – Sắc độ: "+hsl.h.toInt()+"°",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f)
+        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
         Text("S – Độ bão hòa: "+(hsl.s*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f)
+        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
         Text("L – Độ sáng: "+(hsl.l*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f)
-    }
-}
-
-@Composable
-private fun ColorWheelPicker(selectedColor: Color, onColorChange: (Color) -> Unit) {
-    val wheelColors = (0..6).map { index ->
-        Color(android.graphics.Color.HSVToColor(floatArrayOf(index * 60f, 1f, 1f)))
-    }
-    Canvas(
-        Modifier.fillMaxWidth().height(244.dp)
-            .pointerInput(Unit) {
-                fun choose(point: Offset) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val dx = point.x - center.x
-                    val dy = point.y - center.y
-                    val radius = (minOf(size.width, size.height) / 2f - 8.dp.toPx()).coerceAtLeast(1f)
-                    val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
-                    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
-                    val saturation = (distance / radius).coerceIn(0.08f, 1f)
-                    onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f))))
-                }
-                detectTapGestures { choose(it) }
-            }
-            .pointerInput(Unit) {
-                fun choose(point: Offset) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val dx = point.x - center.x
-                    val dy = point.y - center.y
-                    val radius = (minOf(size.width, size.height) / 2f - 8.dp.toPx()).coerceAtLeast(1f)
-                    val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
-                    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 360f) % 360f)
-                    onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, (distance / radius).coerceIn(0.08f, 1f), 1f))))
-                }
-                detectDragGestures(onDragStart = { choose(it) }, onDrag = { change, _ -> choose(change.position) })
-            }
-    ) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = minOf(size.width, size.height) / 2f - 8.dp.toPx()
-        drawCircle(Brush.sweepGradient(wheelColors), radius = radius, center = center)
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.98f), Color.Transparent), center, radius), radius = radius, center = center)
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(selectedColor.toArgb(), hsv)
-        val angle = Math.toRadians(hsv[0].toDouble())
-        val markerRadius = radius * hsv[1]
-        val marker = Offset(center.x + kotlin.math.cos(angle).toFloat() * markerRadius, center.y + kotlin.math.sin(angle).toFloat() * markerRadius)
-        drawCircle(Color.White, radius = 9.dp.toPx(), center = marker)
-        drawCircle(Color.Black, radius = 7.dp.toPx(), center = marker, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-        drawCircle(selectedColor, radius = 5.dp.toPx(), center = marker)
+        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
     }
 }
 
@@ -526,28 +615,83 @@ private fun formatFileSize(bytes: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
+
 @Composable
-private fun ThemeSwatch(theme: String, selected: Boolean, onClick: () -> Unit) {
+private fun PhotoThemeImage(
+    bitmap: androidx.compose.ui.graphics.ImageBitmap,
+    zoom: Float,
+    panX: Float,
+    panY: Float,
+    blurRadius: Float,
+    modifier: Modifier = Modifier,
+    onPanChange: ((Float, Float) -> Unit)? = null,
+    fixedViewport: androidx.compose.ui.unit.DpSize? = null
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val fixedWidthPx = fixedViewport?.let { with(density) { it.width.toPx() } }
+    val fixedHeightPx = fixedViewport?.let { with(density) { it.height.toPx() } }
+    val safeZoom = zoom.coerceIn(1f, 2.5f)
+    val safeX = panX.coerceIn(-1f, 1f)
+    val safeY = panY.coerceIn(-1f, 1f)
+    val dragModifier = if (onPanChange != null) {
+        Modifier.pointerInput(bitmap, safeZoom, safeX, safeY) {
+            detectDragGestures { change, dragAmount ->
+                change.consume()
+                val width = (fixedWidthPx ?: size.width.toFloat()).coerceAtLeast(1f)
+                val height = (fixedHeightPx ?: size.height.toFloat()).coerceAtLeast(1f)
+                val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+                val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
+                val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
+                val nextX = if (maxPanX > 0.5f) (safeX + dragAmount.x / maxPanX).coerceIn(-1f, 1f) else safeX
+                val nextY = if (maxPanY > 0.5f) (safeY + dragAmount.y / maxPanY).coerceIn(-1f, 1f) else safeY
+                onPanChange(nextX, nextY)
+            }
+        }
+    } else Modifier
+    val blurModifier = if (android.os.Build.VERSION.SDK_INT >= 31 && blurRadius > 0f) Modifier.blur(blurRadius.dp) else Modifier
+    Canvas(modifier = modifier.then(blurModifier).then(dragModifier)) {
+        // When the IME resizes the editor, draw against the original viewport
+        // dimensions and let the smaller Canvas clip the lower part naturally.
+        val width = (fixedWidthPx ?: size.width).coerceAtLeast(1f)
+        val height = (fixedHeightPx ?: size.height).coerceAtLeast(1f)
+        val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+        val renderedWidth = bitmap.width * baseScale * safeZoom
+        val renderedHeight = bitmap.height * baseScale * safeZoom
+        val maxPanX = ((renderedWidth - width) / 2f).coerceAtLeast(0f)
+        val maxPanY = ((renderedHeight - height) / 2f).coerceAtLeast(0f)
+        val left = (width - renderedWidth) / 2f + safeX * maxPanX
+        val top = (height - renderedHeight) / 2f + safeY * maxPanY
+        drawImage(
+            image = bitmap,
+            dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), top.toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize(renderedWidth.toInt().coerceAtLeast(1), renderedHeight.toInt().coerceAtLeast(1)),
+            alpha = 1f
+        )
+    }
+}
+
+@Composable
+private fun ThemeSwatch(theme: String, selected: Boolean, fallback: Color, onClick: () -> Unit) {
     val parts = theme.split("|")
     val photo = parts.firstOrNull() == "Photo"
     val bitmap = remember(theme) { if (photo) parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } else null }
-    val colors = themeTileColors(theme, MaterialTheme.colorScheme.primary)
-    Box(Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)).background(colors.second)
+    val colors = themeTileColors(theme, fallback)
+    Box(Modifier.size(36.dp).clip(CircleShape).background(colors.second)
         .clickable(onClick = onClick)
         .then(if (selected) Modifier.drawBehind {
-            drawRoundRect(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()))
+            drawCircle(colors.first, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
         } else Modifier), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
-            Image(bitmap, contentDescription = "Ảnh đại diện theme", modifier = Modifier.fillMaxSize().graphicsLayer {
-                val zoom = parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f
-                scaleX = zoom; scaleY = zoom
-                translationX = (parts.getOrNull(4)?.toFloatOrNull() ?: 0f) * size.width * 0.35f
-                translationY = (parts.getOrNull(5)?.toFloatOrNull() ?: 0f) * size.height * 0.35f
-                alpha = parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f
-            }, contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.65f))))
+            PhotoThemeImage(bitmap, parts.getOrNull(3)?.toFloatOrNull() ?: 1f, parts.getOrNull(4)?.toFloatOrNull() ?: 0f, parts.getOrNull(5)?.toFloatOrNull() ?: 0f, if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull() ?: 0f else 0f, Modifier.fillMaxSize())
+            val previewBrightness = (parts.getOrNull(10)?.toFloatOrNull()
+                ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f)).coerceIn(-0.90f, 0.90f)
+            if (previewBrightness < 0f) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -previewBrightness)))
+            } else if (previewBrightness > 0f) {
+                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = previewBrightness)))
+            }
         } else {
-            Box(Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(7.dp)).background(colors.first))
+            Box(Modifier.fillMaxSize().padding(5.dp).clip(CircleShape).background(colors.first))
         }
     }
 }
@@ -567,8 +711,8 @@ private fun MemoVaultApp(
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
     var autoEditPath by remember { mutableStateOf<String?>(null) }
     var infoFile by remember { mutableStateOf<File?>(null) }
-    var infoExternal by remember { mutableStateOf<DocumentFile?>(null) }
-    var renameExternalFile by remember { mutableStateOf<DocumentFile?>(null) }
+    var infoExternal by remember { mutableStateOf<File?>(null) }
+    var renameExternalFile by remember { mutableStateOf<File?>(null) }
     var renameExternalInput by remember { mutableStateOf("") }
     var showThemeManager by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
@@ -580,30 +724,38 @@ private fun MemoVaultApp(
     var fileAction by remember { mutableStateOf<FileAction?>(null) }
     var actionInput by remember { mutableStateOf("") }
     var showEditorSettings by remember { mutableStateOf(false) }
+    var showMemoIconPicker by remember { mutableStateOf(false) }
+    var showOpenFilesMenu by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
+    var appSettingsSnapshot by remember { mutableStateOf<AppSettingsSnapshot?>(null) }
+    var editorSettingsSnapshot by remember { mutableStateOf<EditorSettingsSnapshot?>(null) }
+    var showDefaultIconPicker by remember { mutableStateOf(false) }
+    var defaultIconPickerTarget by remember { mutableStateOf("memo") }
+    var defaultMemoIcon by remember { mutableStateOf(themePrefs.getString("setting_default_memo_icon", "notebook_pen") ?: "notebook_pen") }
+    var defaultFolderIcon by remember { mutableStateOf(themePrefs.getString("setting_default_folder_icon", "folder") ?: "folder") }
     var appTheme by remember {
-        mutableStateOf(
-            when (themePrefs.getString("setting_app_theme", "Graphite")) {
-                "Sunset", "Blue", "Teal", "Green", "Red", "Pink", "Yellow", "Navy", "PaleGold",
-                "Coral", "Sky", "Mint", "Wine", "Indigo", "Steel", "Charcoal", "SoftRose",
-                "IceBlue", "Forest", "Sand", "Copper", "OceanDeep", "Mauve", "Silver", "Citrus",
-                "Lilac", "Lavender", "Sage" -> "Graphite"
-                else -> themePrefs.getString("setting_app_theme", "Graphite") ?: "Graphite"
-            }
-        )
+        mutableStateOf(normalizeAppTheme(themePrefs.getString("setting_app_theme", "Lavender")))
     }
-    var customThemeHex by remember { mutableStateOf("#D0B45D") }
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerTarget by remember { mutableStateOf("app") }
     var pickerColor by remember { mutableStateOf(Color(0xFFD0B45D)) }
-    var pickerDarkColor by remember { mutableStateOf(Color(0xFF51458E)) }
-    var pickerLightColor by remember { mutableStateOf(Color(0xFFF0EDF9)) }
+    var pickerDarkColor by remember { mutableStateOf(Color(0xFF59636D)) }
+    var pickerLightColor by remember { mutableStateOf(Color(0xFFEFF1F2)) }
     var pickerColorSlot by remember { mutableStateOf("dark") }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchResultIndex by remember { mutableStateOf(0) }
     var pendingSaveAs by remember { mutableStateOf<File?>(null) }
+    var showSaveAsDialog by remember { mutableStateOf(false) }
+    var saveAsName by remember { mutableStateOf("") }
+    var saveAsTarget by remember { mutableStateOf("internal") }
+    var saveAsFolder by remember { mutableStateOf<File?>(null) }
+    var saveAsInternalFolder by remember { mutableStateOf<File?>(null) }
+    var showSaveAsFolderPicker by remember { mutableStateOf(false) }
+    var showSaveAsInternalFolderPicker by remember { mutableStateOf(false) }
+    var saveAsNewFolderName by remember { mutableStateOf("") }
     var showEncodingMenu by remember { mutableStateOf(false) }
+    var showCalculator by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
     var replaceQuery by remember { mutableStateOf("") }
@@ -625,10 +777,29 @@ private fun MemoVaultApp(
         searchResultIndex = 0
     }
     val selectedFiles = remember { mutableStateListOf<File>() }
-    val selectedExternalFiles = remember { mutableStateListOf<DocumentFile>() }
+    val selectedExternalFiles = remember { mutableStateListOf<File>() }
     val clipboardFiles = remember { mutableStateListOf<File>() }
-    val clipboardExternalFiles = remember { mutableStateListOf<DocumentFile>() }
+    val clipboardExternalFiles = remember { mutableStateListOf<File>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
+    var pinnedMemoKeys by remember { mutableStateOf(themePrefs.getString("pinned_memo_keys", "").orEmpty().split("\\n").filter { it.isNotBlank() }.toSet()) }
+    fun isMemoPinned(key: String): Boolean = key in pinnedMemoKeys
+    fun persistPinnedMemoKeys() {
+        themePrefs.edit().putString("pinned_memo_keys", pinnedMemoKeys.joinToString("\\n")).apply()
+    }
+    fun toggleMemoPin(key: String): Boolean {
+        val nowPinned = key !in pinnedMemoKeys
+        pinnedMemoKeys = if (nowPinned) pinnedMemoKeys + key else pinnedMemoKeys - key
+        persistPinnedMemoKeys()
+        return nowPinned
+    }
+    fun migratePinnedMemoKeys(oldKey: String, newKey: String, isDirectory: Boolean = false) {
+        val moved = pinnedMemoKeys.filter { key ->
+            key == oldKey || (isDirectory && key.startsWith(oldKey + File.separator))
+        }
+        if (moved.isEmpty()) return
+        pinnedMemoKeys = (pinnedMemoKeys - moved.toSet()) + moved.map { key -> newKey + key.removePrefix(oldKey) }
+        persistPinnedMemoKeys()
+    }
     var sortMode by remember { mutableStateOf(runCatching { SortMode.valueOf(themePrefs.getString("setting_sort_mode", "NAME") ?: "NAME") }.getOrDefault(SortMode.NAME)) }
     var sortDescending by remember { mutableStateOf(themePrefs.getBoolean("setting_sort_descending", false)) }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -641,35 +812,7 @@ private fun MemoVaultApp(
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
-    val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else when (appTheme) {
-        "Rosewood" -> Color(0xFFA85D68)
-        "Terracotta" -> Color(0xFFB96F52)
-        "Apricot" -> Color(0xFFD18A62)
-        "Amber" -> Color(0xFFB9853D)
-        "Olive" -> Color(0xFF858B4A)
-        "Moss" -> Color(0xFF66845B)
-        "Emerald" -> Color(0xFF39856F)
-        "Jade" -> Color(0xFF3D958B)
-        "Lagoon" -> Color(0xFF3E8F9E)
-        "Ocean" -> Color(0xFF397C9D)
-        "Azure" -> Color(0xFF397FB7)
-        "Cobalt" -> Color(0xFF416BB0)
-        "Periwinkle" -> Color(0xFF6678B8)
-        "Iris" -> Color(0xFF7566A8)
-        "Violet" -> Color(0xFF8565A5)
-        "Orchid" -> Color(0xFFA06B9B)
-        "Berry" -> Color(0xFFA65379)
-        "Ruby" -> Color(0xFFB64F5B)
-        "Rose" -> Color(0xFFC07C91)
-        "Lilac" -> Color(0xFF927EBB)
-        "SteelBlue" -> Color(0xFF647F98)
-        "Slate" -> Color(0xFF647987)
-        "Graphite" -> Color(0xFF59636D)
-        "Taupe" -> Color(0xFF8A7768)
-        "Sandstone" -> Color(0xFFB39A79)
-        "Aqua" -> Color(0xFF64A6A3)
-        else -> Color(0xFF59636D)
-    }
+    val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else appThemePalette.firstOrNull { it.first == appTheme }?.second ?: Color(0xFF59636D)
     val appBarColor = appThemeAccent
     val editorNavigationBarColor = if (selectedDocument != null) MaterialTheme.colorScheme.surfaceVariant else appBarColor
     val appThemeOnAccent = bestOnColor(appThemeAccent)
@@ -706,50 +849,165 @@ private fun MemoVaultApp(
     var hasAllFilesAccess by remember {
         mutableStateOf(Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())
     }
-    var showAllFilesPermissionDialog by remember {
-        mutableStateOf(Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager() &&
-            !externalAccessPrefs.getBoolean("all_files_prompted", false))
-    }
+    var showAllFilesPermissionDialog by remember { mutableStateOf(false) }
     var externalRoot by remember {
-        mutableStateOf(
-            if (hasAllFilesAccess) DocumentFile.fromFile(Environment.getExternalStorageDirectory())
-            else externalAccessPrefs.getString("tree_uri", null)?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }
-        )
+        mutableStateOf(if (hasAllFilesAccess) Environment.getExternalStorageDirectory() else null)
     }
-    var externalFolder by remember {
-        mutableStateOf<DocumentFile?>(
-            if (hasAllFilesAccess) {
-                val rootFile = Environment.getExternalStorageDirectory()
-                val savedPath = externalAccessPrefs.getString("last_folder_path", null)
-                val restored = savedPath?.let { File(it) }?.takeIf {
-                    it.exists() && it.isDirectory && it.absolutePath.startsWith(rootFile.absolutePath)
-                }
-                DocumentFile.fromFile(restored ?: rootFile)
-            } else {
-                externalAccessPrefs.getString("last_folder_uri", null)?.let { saved ->
-                    runCatching {
-                        val uri = Uri.parse(saved)
-                        if (uri.scheme == "file") externalRoot
-                        else DocumentFile.fromTreeUri(context, uri)
-                    }.getOrNull()
-                }
-            }
-        )
-    }
-    var externalIndex by remember { mutableStateOf<List<File>>(emptyList()) }
+    var externalFolder by remember { mutableStateOf(externalRoot) }
+    var externalItems by remember { mutableStateOf<List<File>>(emptyList()) }
+    var externalItemsLoading by remember { mutableStateOf(false) }
     var showExternal by remember { mutableStateOf(false) }
     var externalQuery by remember { mutableStateOf("") }
-    val saveAsPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
-        val source = pendingSaveAs
-        if (uri != null && source != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
-            } ?: error("Không mở được tệp đích")
-            refreshKey++
-            statusMessage = "Đã lưu thành bản sao"
-        }.onFailure { statusMessage = "Không thể lưu thành bản sao" }
-        if (uri == null && source != null) statusMessage = "Đã hủy lưu thành"
-        pendingSaveAs = null
+    var filterExternalTxt by remember { mutableStateOf(externalAccessPrefs.getBoolean("filter_txt_only", false)) }
+
+    fun isAllowedDevicePath(candidate: File, allowStorageRoot: Boolean = false): Boolean {
+        val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return false
+        val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
+        if (isInsideRecycleDirectory(canonical)) return false
+        if (allowStorageRoot && canonical == storage) return true
+        return listOf(File(storage, "Documents"), File(storage, "Download")).any { allowed ->
+            val root = runCatching { allowed.canonicalFile }.getOrNull() ?: return@any false
+            if (root == storage || !isWithinDirectory(storage, root)) return@any false
+            canonical == root || canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }
+    }
+
+    fun deviceFolder(name: String): File? {
+        if (!hasAllFilesAccess) return null
+        val file = File(Environment.getExternalStorageDirectory(), name)
+        return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }
+    }
+
+    fun removeExternalMetadata(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val editor = themePrefs.edit()
+        val removePins = uris.map { "external:$it" }.toSet()
+        uris.forEach { uri -> editor.remove("external_theme:$uri").remove("memo_icon:external:$uri") }
+        editor.apply()
+        if (pinnedMemoKeys.any { it in removePins }) {
+            pinnedMemoKeys = pinnedMemoKeys - removePins
+            persistPinnedMemoKeys()
+        }
+    }
+
+    fun isExternalRootFolder(item: File): Boolean {
+        val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
+        val canonical = runCatching { item.canonicalFile }.getOrNull() ?: return false
+        return canonical.parentFile == storage &&
+            (canonical.name.equals("Documents", true) || canonical.name.equals("Download", true))
+    }
+
+    fun externalTreePaths(source: File): List<File>? {
+        val result = mutableListOf<File>()
+        val visited = mutableSetOf<String>()
+        fun visit(item: File): Boolean {
+            if (java.nio.file.Files.isSymbolicLink(item.toPath()) || !isAllowedDevicePath(item)) return false
+            val canonical = runCatching { item.canonicalFile }.getOrNull() ?: return false
+            if (!visited.add(canonical.path)) return false
+            result.add(item)
+            if (item.isDirectory) {
+                val children = item.listFiles() ?: return false
+                for (child in children) {
+                    if (child.name.equals(".recycle", true) || !visit(child)) return false
+                }
+            } else if (!item.isFile) return false
+            return true
+        }
+        return if (visit(source)) result else null
+    }
+
+    fun copyExternalTreeSafely(source: File, target: File): Boolean {
+        if (target.exists() || isExternalRootFolder(source)) return false
+        val sourcePaths = externalTreePaths(source) ?: return false
+        val parent = target.parentFile ?: return false
+        if (!isAllowedDevicePath(parent) || !isAllowedDevicePath(target) ||
+            java.nio.file.Files.isSymbolicLink(target.toPath()) ||
+            !runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false) ||
+            (source.isDirectory && runCatching { target.canonicalPath.startsWith(source.canonicalPath + File.separator) }.getOrDefault(true))
+        ) return false
+        val created = mutableListOf<File>()
+        fun copyNode(src: File, dst: File): Boolean {
+            if (src.isDirectory) {
+                if (!dst.mkdir()) return false
+                created.add(dst)
+                for (child in src.listFiles() ?: return false) {
+                    if (child.name.equals(".recycle", true) || !copyNode(child, File(dst, child.name))) return false
+                }
+                return true
+            }
+            if (!src.isFile || !dst.createNewFile()) return false
+            created.add(dst)
+            src.inputStream().use { input -> dst.outputStream().use { output -> input.copyTo(output) } }
+            return true
+        }
+        val ok = runCatching { copyNode(source, target) }.getOrDefault(false)
+        if (!ok) created.asReversed().forEach { runCatching { it.delete() } }
+        return ok && sourcePaths.isNotEmpty()
+    }
+
+    fun deleteExternalTreeSafely(source: File): Boolean {
+        if (isExternalRootFolder(source)) return false
+        val paths = externalTreePaths(source) ?: return false
+        if (paths.isEmpty()) return false
+        return paths.sortedByDescending { it.absolutePath.length }.all { item ->
+            isAllowedDevicePath(item) && !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
+        }
+    }
+
+    fun copyExternalMetadata(source: File, target: File) {
+        val paths = externalTreePaths(source) ?: listOf(source)
+        val editor = themePrefs.edit()
+        paths.forEach { old ->
+            val relative = if (old == source) "." else old.relativeTo(source).path
+            val new = if (relative == ".") target else File(target, relative)
+            themePrefs.getString("external_theme:${old.uri}", null)?.let { editor.putString("external_theme:${new.uri}", it) }
+            themePrefs.getString("memo_icon:external:${old.uri}", null)?.let { editor.putString("memo_icon:external:${new.uri}", it) }
+            if (isMemoPinned("external:${old.uri}")) pinnedMemoKeys = pinnedMemoKeys + "external:${new.uri}"
+        }
+        editor.apply()
+        persistPinnedMemoKeys()
+    }
+
+    fun removeExternalTreeMetadata(source: File) {
+        val paths = externalTreePaths(source) ?: listOf(source)
+        removeExternalMetadata(paths.map { it.uri })
+    }
+
+    fun migrateExternalMetadata(source: File, target: File, pathsBeforeRename: List<File>) {
+        val editor = themePrefs.edit()
+        pathsBeforeRename.forEach { old ->
+            val relative = if (old == source) "." else old.relativeTo(source).path
+            val new = if (relative == ".") target else File(target, relative)
+            themePrefs.getString("external_theme:${old.uri}", null)?.let {
+                editor.remove("external_theme:${old.uri}").putString("external_theme:${new.uri}", it)
+            }
+            themePrefs.getString("memo_icon:external:${old.uri}", null)?.let {
+                editor.remove("memo_icon:external:${old.uri}").putString("memo_icon:external:${new.uri}", it)
+            }
+        }
+        editor.apply()
+        migratePinnedMemoKeys("external:${source.uri}", "external:${target.uri}", source.isDirectory)
+    }
+
+    fun openStorageInputStream(uri: Uri): java.io.InputStream? {
+        return if (uri.scheme == "file") {
+            uri.path?.let { path -> runCatching { File(path).inputStream() }.getOrNull() }
+        } else context.contentResolver.openInputStream(uri)
+    }
+
+    fun openStorageOutputStream(uri: Uri, mode: String = "wt"): java.io.OutputStream? {
+        return if (uri.scheme == "file") {
+            uri.path?.let { path ->
+                runCatching { java.io.FileOutputStream(File(path), mode == "wa") }.getOrNull()
+            }
+        } else context.contentResolver.openOutputStream(uri, mode)
+    }
+
+    fun resetBrowserInteractionState() {
+        selectedFiles.clear()
+        selectedExternalFiles.clear()
+        showActionMenu = false
+        showSortMenu = false
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         val doc = selectedDocument
@@ -760,56 +1018,57 @@ private fun MemoVaultApp(
                 context.contentResolver.openInputStream(uri)?.use { input -> photo.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh")
                 val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
                 val palette = extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.2|0|0|0.18|${palette.second}|${palette.third}|0.92"
+                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.0|0|blur-v1"
                 themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
-            }.onFailure { statusMessage = "Không thể tạo theme từ ảnh" }
+            }.onFailure { statusMessage = "Không thể tạo giao diện từ ảnh" }
         }
     }
     val allFilesSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val granted = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
         hasAllFilesAccess = granted
         if (granted) {
-            val rootFile = Environment.getExternalStorageDirectory()
-            val rootDoc = DocumentFile.fromFile(rootFile)
+            val rootDoc = Environment.getExternalStorageDirectory()
             externalRoot = rootDoc
-            val savedPath = externalAccessPrefs.getString("last_folder_path", null)
-            val restored = savedPath?.let { File(it) }?.takeIf { it.exists() && it.isDirectory && it.absolutePath.startsWith(rootFile.absolutePath) }
-            externalFolder = DocumentFile.fromFile(restored ?: rootFile)
-            externalAccessPrefs.edit().putString("last_folder_uri", Uri.fromFile(restored ?: rootFile).toString()).putString("last_folder_path", (restored ?: rootFile).absolutePath).apply()
+            externalFolder = rootDoc
             showExternal = true
+            statusMessage = null
             refreshKey++
         } else {
-            statusMessage = "Chưa được cấp quyền truy cập tất cả tệp"
+            externalRoot = null
+            externalFolder = null
+            showExternal = false
+            statusMessage = "Chưa được cấp quyền truy cập bộ nhớ thiết bị"
         }
     }
-    val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) {
+
+    fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            showAllFilesPermissionDialog = false
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName))
+            runCatching { allFilesSettingsLauncher.launch(intent) }.onFailure {
+                allFilesSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        }
+    }
+
+    fun setExternalFolder(folder: File?) {
+        val target = folder?.uri?.path?.let(::File)
+        val valid = target != null && isAllowedDevicePath(target, allowStorageRoot = true)
+        val next = if (valid) folder else externalRoot
+        if (externalFolder?.uri != next?.uri) {
             selectedExternalFiles.clear()
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            externalRoot = DocumentFile.fromTreeUri(context, uri)
-            externalAccessPrefs.edit().putString("tree_uri", uri.toString()).apply()
-            externalFolder = externalRoot
-            externalAccessPrefs.edit().putString("last_folder_uri", uri.toString()).remove("last_folder_path").apply()
-            showExternal = true
-            refreshKey++
+            showActionMenu = false
         }
+        externalFolder = next
+        if (next?.uri?.scheme == "file") externalAccessPrefs.edit().putString("last_folder_path", next.uri.path).apply()
     }
 
-    fun setExternalFolder(folder: DocumentFile?) {
-        if (externalFolder?.uri != folder?.uri) selectedExternalFiles.clear()
-        externalFolder = folder
-        if (folder != null) {
-            val uri = folder.uri
-            val edit = externalAccessPrefs.edit().putString("last_folder_uri", uri.toString())
-            if (uri.scheme == "file") edit.putString("last_folder_path", uri.path) else edit.remove("last_folder_path")
-            edit.apply()
-        }
-    }
-
-    androidx.compose.runtime.LaunchedEffect(showExternal, hasAllFilesAccess, externalRoot, refreshKey) {
-        if (showExternal && hasAllFilesAccess) {
-            externalIndex = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                queryIndexedTxtFiles(context)
+    androidx.compose.runtime.LaunchedEffect(hasAllFilesAccess) {
+        if (hasAllFilesAccess) {
+            val savedPath = externalAccessPrefs.getString("last_folder_path", null)
+            val savedFolder = savedPath?.let(::File)
+            if (savedFolder != null && savedFolder.isDirectory && isAllowedDevicePath(savedFolder, allowStorageRoot = true)) {
+                setExternalFolder(savedFolder)
             }
         }
     }
@@ -819,7 +1078,10 @@ private fun MemoVaultApp(
         autoEditPath = if (editImmediately) file.absolutePath else null
         isEditing = editImmediately
         selectedDocument = existing ?: run {
-            val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse { "" to TextEncoding(Charsets.UTF_8, byteArrayOf()) }
+            val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse {
+                statusMessage = "Không thể đọc tệp ${file.name}: ${it.message ?: "lỗi truy cập"}"
+                return
+            }
             val content = decoded.first
             OpenDocument(
                 file = file,
@@ -833,12 +1095,12 @@ private fun MemoVaultApp(
         }
     }
 
-    fun openExternalDocument(item: DocumentFile, grantedWrite: Boolean? = null) {
+    fun openExternalDocumentUri(uri: Uri, displayName: String, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
         autoEditPath = null
         isEditing = false
-        val uriKey = item.uri.toString()
+        val uriKey = uri.toString()
         if (pendingExternalOpen == uriKey) return
-        val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == item.uri }
+        val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == uri }
         if (alreadyOpen != null) {
             selectedDocument = alreadyOpen
             isEditing = false
@@ -848,28 +1110,29 @@ private fun MemoVaultApp(
         scope.launch {
             try {
                 val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() }
+                    val bytes = openStorageInputStream(uri)?.use { it.readBytes() }
                         ?: error("Không đọc được nội dung tệp")
-                    val temp = File(context.cacheDir, "external_read_${item.uri.hashCode()}.txt")
+                    val temp = File(context.cacheDir, "external_read_${uri.hashCode()}.txt")
                     temp.writeBytes(bytes)
-                    Triple(temp, decodeTextBytes(bytes), item.name ?: "Tệp TXT")
+                    Triple(temp, decodeTextBytes(bytes), displayName)
                 }
-                val canWrite = grantedWrite ?: item.canWrite()
+                val canWrite = grantedWrite ?: (uri.scheme == "file" && File(uri.path ?: "").canWrite())
                 selectedDocument = OpenDocument(
                     file = loaded.first,
-                    title = displayEntryName(item.name, false),
+                    title = displayEntryName(displayName, false),
                     savedText = mutableStateOf(loaded.second.first),
                     textState = mutableStateOf(loaded.second.first),
                     savedState = mutableStateOf(true),
                     editorTheme = mutableStateOf(themePrefs.getString("external_theme:$uriKey", "Default") ?: "Default"),
                     encoding = loaded.second.second,
                     isExternal = true,
-                    externalUri = item.uri,
+                    externalUri = uri,
                     externalCanWrite = canWrite,
                     returnExternalFolder = externalFolder
                 ).also { tabs.add(it) }
-                if (!canWrite) statusMessage = "Nguồn file chỉ cấp quyền đọc"
-                isEditing = false
+                if (editImmediately && canWrite) { autoEditPath = loaded.first.absolutePath; isEditing = true }
+                if (!canWrite) statusMessage = "Nguồn tệp chỉ cấp quyền đọc"
+                if (!editImmediately) isEditing = false
             } catch (error: Throwable) {
                 statusMessage = error.message ?: "Không thể đọc tệp này"
             } finally {
@@ -878,25 +1141,22 @@ private fun MemoVaultApp(
         }
     }
 
+    fun openExternalDocument(item: File, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
+        openExternalDocumentUri(item.uri, item.name, grantedWrite ?: item.canWrite(), editImmediately)
+    }
+
     androidx.compose.runtime.LaunchedEffect(incomingUri) {
         val uri = incomingUri ?: return@LaunchedEffect
         runCatching {
-            val persistable = incomingFlags and android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0
-            if (persistable) {
-                val grantedFlags = incomingFlags and (
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-                runCatching { context.contentResolver.takePersistableUriPermission(uri, grantedFlags) }
-            }
-            val item = if (uri.scheme == "file") {
-                DocumentFile.fromFile(File(uri.path ?: error("Đường dẫn tệp không hợp lệ")))
-            } else {
-                DocumentFile.fromSingleUri(context, uri) ?: error("Không nhận diện được tệp")
-            }
-            val displayName = item.name.orEmpty()
+            if (uri.scheme != "content") error("MemoVault chỉ nhận tệp văn bản được chia sẻ từ ứng dụng khác")
+            val displayName = context.contentResolver.query(
+                uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                ?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                ?: "Memo.txt"
             val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (!displayName.endsWith(".txt", true) && mimeType != "text/plain" && !mimeType.startsWith("text/")) {
+            if (!isSupportedSharedText(displayName, mimeType)) {
                 error("MemoVault chỉ hỗ trợ mở tệp văn bản TXT")
             }
             val writeFlag = incomingFlags and android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
@@ -904,31 +1164,26 @@ private fun MemoVaultApp(
                 uri, android.os.Process.myPid(), android.os.Process.myUid(),
                 android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            val canWrite = writeFlag || writePermission || (uri.scheme == "file" && item.canWrite())
-            openExternalDocument(item, canWrite)
+            val canWrite = writeFlag || writePermission
+            openExternalDocumentUri(uri, displayName, canWrite)
         }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
-    }
-
-    val singleFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-                DocumentFile.fromSingleUri(context, uri)?.let { openExternalDocument(it) } ?: error("Không nhận diện được tệp")
-            }.onFailure { statusMessage = "Không thể mở tệp đã chọn" }
-        } else statusMessage = "Đã hủy chọn tệp"
     }
 
     suspend fun saveDocument(doc: OpenDocument, text: String) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val uri = doc.externalUri
             if (uri != null) {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: error("Không được cấp quyền ghi vào file bên ngoài")
-                output.use {
-                    it.write(doc.encoding.bom)
-                    it.write(text.toByteArray(doc.encoding.charset))
-                    it.flush()
+                if (uri.scheme == "file") {
+                    val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
+                    saveTextSafely(externalFile, text, doc.encoding)
+                } else {
+                    val output = openStorageOutputStream(uri, "wt")
+                        ?: error("Không được cấp quyền ghi vào file bên ngoài")
+                    output.use {
+                        it.write(doc.encoding.bom)
+                        it.write(text.toByteArray(doc.encoding.charset))
+                        it.flush()
+                    }
                 }
                 saveTextSafely(doc.file, text, doc.encoding)
             } else saveTextSafely(doc.file, text, doc.encoding)
@@ -967,22 +1222,74 @@ private fun MemoVaultApp(
         }
     }
 
-    fun copyRecursivelySafe(source: File, target: File): Boolean {
-        if (target.exists()) return false
-        return runCatching {
-            if (source.isDirectory) {
-                val copied = target.mkdirs() && source.listFiles().orEmpty().all { child -> copyRecursivelySafe(child, File(target, child.name)) }
-                if (!copied) target.deleteRecursively()
-                copied
-            } else {
-                source.copyTo(target, overwrite = false); true
+    fun copyThemePrefsRecursively(source: File, target: File) {
+        val editor = themePrefs.edit()
+        var hasMetadata = false
+        val copiedPins = mutableSetOf<String>()
+        collectFileTreePathPairs(source, target).forEach { (oldPath, newPath) ->
+            themePrefs.getString(oldPath.absolutePath, null)?.let {
+                editor.putString(newPath.absolutePath, it)
+                hasMetadata = true
             }
-        }.getOrDefault(false)
+            themePrefs.getString("memo_icon:internal:${oldPath.absolutePath}", null)?.let {
+                editor.putString("memo_icon:internal:${newPath.absolutePath}", it)
+                hasMetadata = true
+            }
+            if (oldPath.isFile && isMemoPinned("internal:${oldPath.absolutePath}")) {
+                copiedPins.add("internal:${newPath.absolutePath}")
+            }
+        }
+        if (hasMetadata) editor.apply()
+        if (copiedPins.isNotEmpty()) {
+            pinnedMemoKeys = pinnedMemoKeys + copiedPins
+            persistPinnedMemoKeys()
+        }
     }
 
-    fun copyThemePrefsRecursively(source: File, target: File) {
-        if (source.isDirectory) source.listFiles().orEmpty().forEach { child -> copyThemePrefsRecursively(child, File(target, child.name)) }
-        else themePrefs.getString(source.absolutePath, null)?.let { themePrefs.edit().putString(target.absolutePath, it).apply() }
+    fun moveThemePrefsRecursively(source: File, target: File) {
+        val mappings = mutableListOf<Triple<String, String, String>>()
+        collectFileTreePaths(target).forEach { newPath ->
+            val relativePath = newPath.relativeTo(target).path
+            val oldPath = if (relativePath.isEmpty() || relativePath == ".") source else File(source, relativePath)
+            themePrefs.getString(oldPath.absolutePath, null)?.let { value ->
+                mappings.add(Triple(oldPath.absolutePath, newPath.absolutePath, value))
+            }
+            themePrefs.getString("memo_icon:internal:${oldPath.absolutePath}", null)?.let { value ->
+                mappings.add(Triple("memo_icon:internal:${oldPath.absolutePath}", "memo_icon:internal:${newPath.absolutePath}", value))
+            }
+        }
+        if (mappings.isNotEmpty()) {
+            val editor = themePrefs.edit()
+            mappings.forEach { (oldKey, newKey, value) ->
+                editor.remove(oldKey).putString(newKey, value)
+            }
+            editor.apply()
+        }
+    }
+
+    fun collectThemeKeysRecursively(source: File): List<String> =
+        collectFileTreePaths(source).map { it.absolutePath }
+
+    fun removeThemePrefs(keys: List<String>) {
+        if (keys.isEmpty()) return
+        val editor = themePrefs.edit()
+        keys.forEach {
+            editor.remove(it)
+            editor.remove("memo_icon:internal:$it")
+        }
+        editor.apply()
+        val removedPins = keys.map { "internal:$it" }.toSet()
+        if (pinnedMemoKeys.any { it in removedPins }) {
+            pinnedMemoKeys = pinnedMemoKeys - removedPins
+            persistPinnedMemoKeys()
+        }
+    }
+
+    fun moveRecursivelySafe(source: File, target: File): Boolean {
+        if (target.exists() || (source.isDirectory && isWithinDirectory(source, target))) return false
+        // Internal Notes stays on one filesystem: use an atomic rename and fail safely
+        // rather than risk a partial recursive copy/delete when a move is interrupted.
+        return runCatching { source.renameTo(target) }.getOrDefault(false)
     }
 
     fun pasteClipboard() {
@@ -991,77 +1298,151 @@ private fun MemoVaultApp(
         var moveDeleteFailed = false
         var blockedReason: String? = null
         val completed = mutableListOf<File>()
-        val completedExternal = mutableListOf<DocumentFile>()
+        val completedExternal = mutableListOf<File>()
         pasteConflictNames.clear()
         if (showExternal && clipboardFiles.isNotEmpty()) {
             val destination = externalFolder
-            if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
+            val destinationPath = destination?.uri?.path?.let(::File)
+            if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
+                statusMessage = "Chỉ có thể dán TXT bên trong Documents hoặc Download"
+                return
+            }
             clipboardFiles.toList().forEach { src ->
                 if (!src.isFile || !src.extension.equals("txt", true)) blockedReason = "Bộ nhớ thiết bị chỉ nhận tệp TXT"
                 else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) blockedReason = "Hãy đóng tệp ${src.name} trước khi di chuyển"
                 else if (destination.findFile(src.name) != null) pasteConflictNames.add(src.name)
                 else {
-                    var createdTarget: DocumentFile? = null
+                    var createdTarget: File? = null
                     val copied = runCatching {
-                        val target = destination.createFile("text/plain", src.name) ?: error("Không tạo được tệp đích")
+                        val targetFile = File(destinationPath, src.name)
+                        check(isSafeChildName(src.name) && !java.nio.file.Files.isSymbolicLink(targetFile.toPath()) && isAllowedDevicePath(targetFile) &&
+                            runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
+                        ) { "Đường dẫn đích không hợp lệ" }
+                        check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
+                        val target = targetFile
                         createdTarget = target
-                        context.contentResolver.openOutputStream(target.uri)?.use { output -> src.inputStream().use { input -> input.copyTo(output) } } ?: error("Không ghi được tệp đích")
+                        targetFile.outputStream().use { output -> src.inputStream().use { input -> input.copyTo(output) } }
                         true
                     }.getOrElse { createdTarget?.delete(); false }
-                    if (copied) { success++; if (clipboardIsCut) { if (src.delete()) completed.add(src) else moveDeleteFailed = true } }
+                    if (copied) {
+                        success++
+                        val targetUri = createdTarget?.uri
+                        val sourceTheme = themePrefs.getString(src.absolutePath, null)
+                        val sourceIcon = themePrefs.getString("memo_icon:internal:${src.absolutePath}", null)
+                        if (targetUri != null) {
+                            val editor = themePrefs.edit()
+                            sourceTheme?.let { editor.putString("external_theme:$targetUri", it) }
+                            sourceIcon?.let { editor.putString("memo_icon:external:$targetUri", it) }
+                            editor.apply()
+                            if (isMemoPinned("internal:${src.absolutePath}")) {
+                                pinnedMemoKeys = pinnedMemoKeys + "external:$targetUri"
+                                persistPinnedMemoKeys()
+                            }
+                        }
+                        completed.add(src)
+                        if (clipboardIsCut) {
+                            if (src.delete()) {
+                                themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}").apply()
+                                pinnedMemoKeys = pinnedMemoKeys - "internal:${src.absolutePath}"
+                                persistPinnedMemoKeys()
+                            } else moveDeleteFailed = true
+                        }
+                    }
                 }
             }
             clipboardFiles.removeAll(completed.toSet())
         } else if (showExternal && clipboardExternalFiles.isNotEmpty()) {
             val destination = externalFolder
-            if (destination == null) { statusMessage = "Chưa chọn thư mục đích"; return }
+            val destinationPath = destination?.uri?.path?.let(::File)
+            if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
+                statusMessage = "Chỉ có thể dán bên trong Documents hoặc Download"
+                return
+            }
             clipboardExternalFiles.toList().forEach { src ->
-                val name = src.name ?: "Memo.txt"
-                val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
-                if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
-                else if (destination.findFile(name) != null) pasteConflictNames.add(name)
-                else {
-                    var target: DocumentFile? = null
-                    val copied = runCatching {
-                        target = destination.createFile("text/plain", name) ?: error("Không tạo được tệp đích")
-                        context.contentResolver.openInputStream(src.uri)?.use { input ->
-                            context.contentResolver.openOutputStream(target!!.uri)?.use { output -> input.copyTo(output) }
-                                ?: error("Không ghi được tệp đích")
-                        } ?: error("Không đọc được tệp nguồn")
-                        true
-                    }.getOrElse { target?.delete(); false }
-                    if (copied) {
-                        success++
-                        themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString("external_theme:${target!!.uri}", theme).apply() }
-                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else moveDeleteFailed = true }
+                val sourcePath = src.uri.path?.let(::File)
+                val name = sourcePath?.name ?: src.name ?: "Mục"
+                val openSource = tabs.any { doc ->
+                    doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                        openPath == sourcePath?.absolutePath ||
+                            (sourcePath?.isDirectory == true && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                    } == true
+                }
+                val target = File(destinationPath, name)
+                when {
+                    sourcePath == null || !isAllowedDevicePath(sourcePath) || isExternalRootFolder(sourcePath) ->
+                        blockedReason = "Nguồn không nằm trong Documents hoặc Download"
+                    sourcePath.isFile && !sourcePath.extension.equals("txt", true) ->
+                        blockedReason = "Chỉ hỗ trợ tệp TXT và thư mục"
+                    clipboardIsCut && openSource ->
+                        blockedReason = "Hãy đóng các tệp đang mở trong ${name} trước khi di chuyển"
+                    destination.findFile(name) != null -> pasteConflictNames.add(name)
+                    sourcePath.isDirectory && runCatching { destinationPath.canonicalPath.startsWith(sourcePath.canonicalPath + File.separator) }.getOrDefault(true) ->
+                        blockedReason = "Không thể dán thư mục vào bên trong chính nó"
+                    !isSafeChildName(name) || !isAllowedDevicePath(target) ||
+                        java.nio.file.Files.isSymbolicLink(target.toPath()) ||
+                        !runCatching { target.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false) ->
+                        blockedReason = "Đường dẫn đích không hợp lệ"
+                    else -> {
+                        val pathsBefore = externalTreePaths(sourcePath)
+                        if (pathsBefore == null) {
+                            blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
+                        } else if (clipboardIsCut) {
+                            val moved = runCatching { sourcePath.renameTo(target) }.getOrDefault(false)
+                            if (moved) {
+                                migrateExternalMetadata(sourcePath, target, pathsBefore)
+                                completedExternal.add(src)
+                                success++
+                            } else blockedReason = "Không thể di chuyển ${name}"
+                        } else {
+                            val copied = copyExternalTreeSafely(sourcePath, target)
+                            if (copied) {
+                                copyExternalMetadata(sourcePath, target)
+                                completedExternal.add(src)
+                                success++
+                            } else blockedReason = "Không thể sao chép ${name}"
+                        }
                     }
                 }
             }
             clipboardExternalFiles.removeAll(completedExternal.toSet())
-            completedExternal.forEach { themePrefs.edit().remove("external_theme:${it.uri}").apply() }
         } else if (!showExternal && clipboardExternalFiles.isNotEmpty()) {
             clipboardExternalFiles.toList().forEach { src ->
                 val name = src.name ?: "Memo.txt"
                 val dst = File(currentFolder, name)
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
-                if (clipboardIsCut && openSource) statusMessage = "Hãy đóng tệp ${name} trước khi di chuyển"
+                if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(name)
+                else if (!isSafeChildName(name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else {
                     val copied = runCatching {
                         try {
-                            context.contentResolver.openInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
+                            openStorageInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
                             true
                         } catch (error: Throwable) { dst.delete(); throw error }
                     }.getOrDefault(false)
                     if (copied) {
                         success++
-                        themePrefs.getString("external_theme:${src.uri}", null)?.let { theme -> themePrefs.edit().putString(dst.absolutePath, theme).apply() }
-                        if (clipboardIsCut) { if (src.delete()) completedExternal.add(src) else moveDeleteFailed = true }
+                        val oldUri = src.uri
+                        val editor = themePrefs.edit()
+                        themePrefs.getString("external_theme:$oldUri", null)?.let { editor.putString(dst.absolutePath, it) }
+                        themePrefs.getString("memo_icon:external:$oldUri", null)?.let { editor.putString("memo_icon:internal:${dst.absolutePath}", it) }
+                        editor.apply()
+                        if (isMemoPinned("external:$oldUri")) {
+                            pinnedMemoKeys = pinnedMemoKeys + "internal:${dst.absolutePath}"
+                            persistPinnedMemoKeys()
+                        }
+                        completedExternal.add(src)
+                        if (clipboardIsCut) {
+                            if (src.delete()) {
+                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
+                                pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
+                                persistPinnedMemoKeys()
+                            } else moveDeleteFailed = true
+                        }
                     }
                 }
             }
             clipboardExternalFiles.removeAll(completedExternal.toSet())
-            completedExternal.forEach { themePrefs.edit().remove("external_theme:${it.uri}").apply() }
         } else if (!showExternal && clipboardFiles.isNotEmpty()) {
             clipboardFiles.toList().forEach { src ->
                 val dst = File(currentFolder, src.name)
@@ -1069,23 +1450,27 @@ private fun MemoVaultApp(
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
                 if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
-                else if ((if (clipboardIsCut) runCatching { src.renameTo(dst) || (copyRecursivelySafe(src, dst) && src.deleteRecursively()) }.getOrDefault(false) else copyRecursivelySafe(src, dst))) {
+                else if (!isSafeChildName(src.name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
+                else if ((if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root))) {
                     success++; completed.add(src)
-                    if (!clipboardIsCut) copyThemePrefsRecursively(src, dst)
-                    if (clipboardIsCut) affectedDocs.forEach { doc ->
-                        val oldKey = doc.file.absolutePath
-                        val relative = doc.file.relativeTo(src).path
-                        val newFile = if (relative == ".") dst else File(dst, relative)
-                        doc.file = newFile; doc.title = newFile.name
-                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
-                    }
+                    if (clipboardIsCut) {
+                        moveThemePrefsRecursively(src, dst)
+                        migratePinnedMemoKeys("internal:" + src.absolutePath, "internal:" + dst.absolutePath, src.isDirectory)
+                        affectedDocs.forEach { doc ->
+                            val relative = doc.file.relativeTo(src).path
+                            val newFile = if (relative == ".") dst else File(dst, relative)
+                            doc.file = newFile
+                            doc.title = displayEntryName(newFile.name, false)
+                        }
+                    } else copyThemePrefsRecursively(src, dst)
                 }
             }
-            if (clipboardIsCut) clipboardFiles.removeAll(completed.toSet())
+            clipboardFiles.removeAll(completed.toSet())
         }
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) clipboardIsCut = false
         statusMessage = when {
             success > 0 && moveDeleteFailed -> "Đã sao chép $success mục nhưng chưa xóa được một số bản gốc"
+            success > 0 && blockedReason != null -> "Đã dán $success mục; $blockedReason"
             success > 0 -> "Đã dán $success mục"
             pasteConflictNames.isNotEmpty() -> "Có tệp trùng tên"
             else -> blockedReason ?: "Không thể dán: thao tác thất bại"
@@ -1097,30 +1482,58 @@ private fun MemoVaultApp(
     fun createItem() {
         val name = newName.trim()
         if (name.isBlank()) return
-        val safeName = when (createMode) {
-            CreateMode.FILE -> if (name.endsWith(".txt", true)) name else "$name.txt"
-            CreateMode.FOLDER -> name
-            null -> return
-        }
-        val target = File(currentFolder, safeName)
-        if (!target.exists()) {
-            if (createMode == CreateMode.FILE) {
-                target.parentFile?.mkdirs()
-                target.createNewFile()
-                openFile(target, editImmediately = true)
+        val mode = createMode ?: return
+        if (showExternal) {
+            val parent = externalFolder?.uri?.path?.let(::File)
+            if (parent == null || !isAllowedDevicePath(parent)) {
+                statusMessage = "Chỉ có thể thao tác bên trong Documents hoặc Download"
             } else {
-                target.mkdirs()
+                val safeName = if (mode == CreateMode.FILE && !name.endsWith(".txt", true)) "$name.txt" else name
+                val target = File(parent, safeName)
+                if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
+                    statusMessage = "Tên thư mục này được dành riêng"
+                } else if (!isSafeChildName(safeName) || java.nio.file.Files.isSymbolicLink(target.toPath()) || !isAllowedDevicePath(target) ||
+                    runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false).not()
+                ) statusMessage = "Tên không hợp lệ"
+                else if (target.exists()) statusMessage = "Tên đã tồn tại"
+                else if (mode == CreateMode.FOLDER) {
+                    if (!target.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
+                    else statusMessage = "Đã tạo thư mục"
+                } else if (target.createNewFile()) {
+                    openExternalDocument(target, grantedWrite = true, editImmediately = true)
+                } else statusMessage = "Không thể tạo ghi chú tại vị trí này"
             }
-            refreshKey++
+        } else {
+            val safeName = when (mode) {
+                CreateMode.FILE -> if (name.endsWith(".txt", true)) name else "$name.txt"
+                CreateMode.FOLDER -> name
+            }
+            val target = File(currentFolder, safeName)
+            if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
+                statusMessage = "Tên thư mục này được dành riêng"
+            } else if (!isSafeChildName(safeName) || !isSafeChildPath(root, currentFolder, target)) {
+                statusMessage = "Tên không hợp lệ"
+            } else if (!target.exists()) {
+                if (mode == CreateMode.FILE) {
+                    target.parentFile?.mkdirs()
+                    if (target.createNewFile()) openFile(target, editImmediately = true)
+                    else statusMessage = "Không thể tạo ghi chú"
+                } else if (!target.mkdir()) statusMessage = "Không thể tạo thư mục"
+            } else statusMessage = "Tên đã tồn tại"
         }
+        refreshKey++
         createMode = null
         newName = ""
     }
 
-    BackHandler(enabled = selectedDocument != null || showExternal || currentFolder != root || selectedFiles.isNotEmpty() || selectedExternalFiles.isNotEmpty() || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
+    BackHandler(enabled = selectedDocument != null || showExternal || currentFolder != root || selectedFiles.isNotEmpty() || selectedExternalFiles.isNotEmpty() || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty() || showActionMenu || showSortMenu) {
         when {
-            selectedFiles.isNotEmpty() -> selectedFiles.clear()
-            selectedExternalFiles.isNotEmpty() -> selectedExternalFiles.clear()
+            showSortMenu -> showSortMenu = false
+            showActionMenu || selectedFiles.isNotEmpty() || selectedExternalFiles.isNotEmpty() -> {
+                selectedFiles.clear()
+                selectedExternalFiles.clear()
+                showActionMenu = false
+            }
             selectedDocument != null -> exitCurrentDocument()
             showExternal -> {
                 val folder = externalFolder
@@ -1144,7 +1557,7 @@ private fun MemoVaultApp(
     Scaffold(
         containerColor = appSurfaceColor,
         floatingActionButton = {
-            if (selectedDocument == null && !showExternal) {
+            if (selectedDocument == null && (!showExternal || (externalFolder != null && externalFolder?.uri != externalRoot?.uri))) {
                 FloatingActionButton(
                     onClick = { createMode = CreateMode.FILE },
                     modifier = Modifier.padding(end = 14.dp, bottom = 18.dp),
@@ -1173,55 +1586,70 @@ private fun MemoVaultApp(
                             actionIconContentColor = appThemeOnAccent
                         ),
                         actions = {
-                            IconButton(onClick = { showAppSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt chung") }
+                            IconButton(onClick = {
+                                appSettingsSnapshot = AppSettingsSnapshot(darkTheme, appTheme, defaultMemoIcon, defaultFolderIcon)
+                                showAppSettings = true
+                            }) { Icon(Icons.Default.Settings, contentDescription = "Cài đặt chung") }
                             IconButton(onClick = {
                                 if (!gridMode) { gridMode = true; gridColumns = 2 }
                                 else if (gridColumns < 4) gridColumns += 1
                                 else gridMode = false
                             }) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(if (gridMode) Icons.Default.GridView else Icons.Default.List, contentDescription = if (!gridMode) "Danh sách; chạm để chuyển sang lưới 2 cột" else "Lưới $gridColumns cột; chạm để chuyển chế độ")
-                                    if (gridMode) Text(gridColumns.toString(), modifier = Modifier.align(Alignment.BottomEnd), style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        if (gridMode) Icons.Default.GridView else Icons.Default.List,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentDescription = if (!gridMode) "Danh sách; chạm để chuyển sang lưới 2 cột" else "Lưới $gridColumns cột; chạm để chuyển chế độ"
+                                    )
+                                    if (gridMode) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).background(appBarColor), contentAlignment = Alignment.Center) {
+                                        Text(gridColumns.toString(), style = MaterialTheme.typography.labelSmall, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = appThemeOnAccent)
+                                    }
                                 }
                             }
-                            IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
+                            if (!showExternal || (externalFolder != null && externalFolder?.uri != externalRoot?.uri)) {
+                                IconButton(onClick = { createMode = CreateMode.FOLDER }) { Icon(Icons.Default.CreateNewFolder, contentDescription = "Tạo thư mục") }
+                            }
                         }
                     )
                 }
-                if (tabs.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        tabs.forEach { tab ->
-                            val isActiveTab = selectedDocument == tab
-                            val tabAccent = if (darkTheme) MaterialTheme.colorScheme.outline else themeAccent(tab.editorTheme.value, appThemeAccent)
-                            Surface(
-                                shape = RoundedCornerShape(13.dp),
-                                color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    width = if (isActiveTab) 1.2.dp else 0.8.dp,
-                                    color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.9f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
-                                )
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 7.dp, end = 2.dp)
-                                ) {
-                                    Text(
-                                        text = tab.title + if (!tab.savedState.value) " •" else "",
-                                        modifier = Modifier.width(82.dp).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                if (tabs.isNotEmpty() && selectedDocument == null) {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val tabWidth = ((maxWidth - 26.dp) / 3).coerceAtLeast(96.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            tabs.forEach { tab ->
+                                val isActiveTab = selectedDocument == tab
+                                val tabAccent = if (darkTheme) MaterialTheme.colorScheme.outline else themeAccent(tab.editorTheme.value, appThemeAccent)
+                                Surface(
+                                    modifier = Modifier.width(tabWidth),
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.16f)
+                                    else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        width = if (isActiveTab) 1.2.dp else 0.8.dp,
+                                        color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.9f)
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
                                     )
-                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Đóng tab", modifier = Modifier.size(13.dp))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(start = 7.dp, end = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = tab.title + if (!tab.savedState.value) " •" else "",
+                                            modifier = Modifier.weight(1f).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "Đóng thẻ", modifier = Modifier.size(13.dp))
+                                        }
                                     }
                                 }
                             }
@@ -1231,6 +1659,7 @@ private fun MemoVaultApp(
                 }
                 val activeDoc = selectedDocument
                 if (activeDoc != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -1238,70 +1667,121 @@ private fun MemoVaultApp(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
+                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(39.dp)) {
+                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(22.1.dp))
+                        }
+                        Text(
+                            activeDoc.title,
+                            modifier = Modifier.widthIn(max = 220.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.15f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = themeAccent(activeDoc.editorTheme.value, appThemeAccent)
+                        )
+                        Box {
+                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(39.dp)) {
+                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", modifier = Modifier.size(27.6.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                            }
+                            DropdownMenu(
+                                expanded = showOpenFilesMenu,
+                                onDismissRequest = { showOpenFilesMenu = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                tabs.forEach { tab ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                tab.title + if (!tab.savedState.value) " •" else "",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedDocument = tab
+                                            showOpenFilesMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 1.15f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 10.dp, end = 12.dp, top = 0.8.dp, bottom = 0.8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         activeDoc.editorRevision.value
+                        IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(30.4.dp)) {
+                            Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        }
+                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
+                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
+                            scope.launch {
+                                runCatching { saveDocument(activeDoc, currentText) }
+                                    .onSuccess { statusMessage = "Đã lưu" }
+                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                            }
+                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Save, contentDescription = "Lưu", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
+                        Text(
+                            if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f),
+                            color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.weight(1f))
                         IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
                             activeDoc.editor?.undo()
                             activeDoc.editor?.text?.toString()?.let {
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
+                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác", modifier = Modifier.size(19.2.dp)) }
                         IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
                             activeDoc.editor?.redo()
                             activeDoc.editor?.text?.toString()?.let {
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
-                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại", modifier = Modifier.size(19.2.dp)) }
+                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(30.4.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế", modifier = Modifier.size(19.2.dp)) }
                         if (searchActive && activeDoc.searchResultCount.value > 0) {
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoPrevious()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước") }
-                            Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall)
+                            }, modifier = Modifier.size(27.2.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước", modifier = Modifier.size(19.2.dp)) }
+                            Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f))
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoNext()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp") }
+                            }, modifier = Modifier.size(27.2.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp", modifier = Modifier.size(19.2.dp)) }
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.stopSearch()
                                 activeDoc.searchResultCount.value = 0
                                 searchActive = false
                                 searchResultIndex = 0
-                            }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
+                            }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu", modifier = Modifier.size(19.2.dp)) }
                         }
-                        IconButton(onClick = { showEditorSettings = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        IconButton(onClick = {
+                            editorSettingsSnapshot = EditorSettingsSnapshot(
+                                selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value, savedThemes.toList()
+                            )
+                            showEditorSettings = true
+                        }, modifier = Modifier.size(30.4.dp)) {
+                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
-                        )
-                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
-                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
-                            scope.launch {
-                                runCatching { saveDocument(activeDoc, currentText) }
-                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
-                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
-                            }
-                        }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 10.dp, end = 12.dp, top = 1.dp, bottom = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
-                        Text(activeDoc.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
-                        Text(if (activeDoc.isExternal && !activeDoc.externalCanWrite) "READ ONLY" else if (isEditing) "EDIT" else "READ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }
@@ -1320,7 +1800,7 @@ private fun MemoVaultApp(
                 val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
                 val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f
                 val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
-                val photoOpacity = photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0.92f
+                val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
                 val editorColors = if (darkTheme && themeId != "Photo" && themeId != "Custom") {
                     Color(0xFF171C20) to Color(0xFFE4E9EC)
@@ -1328,6 +1808,7 @@ private fun MemoVaultApp(
                     "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
                     "Mint" -> Color(0xFFECF8F2) to Color(0xFF24463B)
                     "Lavender" -> Color(0xFFF2EEFC) to Color(0xFF39314F)
+                    "Red" -> Color(0xFFFFECEB) to Color(0xFF67302E)
                     "Night" -> Color(0xFF1D2029) to Color(0xFFE6E8F0)
                     "Ocean" -> Color(0xFFEAF4FA) to Color(0xFF18394F)
                     "Rose" -> Color(0xFFFFF0F2) to Color(0xFF56313D)
@@ -1343,6 +1824,13 @@ private fun MemoVaultApp(
                     "Aqua" -> Color(0xFFE8F5F4) to Color(0xFF254B49)
                     "Slate" -> Color(0xFFE9EEF2) to Color(0xFF344653)
                     "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
+                    "Yellow" -> Color(0xFFFFF7D6) to Color(0xFF57451A)
+                    "Blue" -> Color(0xFFEAF2FC) to Color(0xFF263D5C)
+                    "Gray" -> Color(0xFFEFF1F3) to Color(0xFF39434B)
+                    "Blossom" -> Color(0xFFFFF0F5) to Color(0xFF583746)
+                    "Lagoon" -> Color(0xFFE5F5F4) to Color(0xFF244C4A)
+                    "Citrine" -> Color(0xFFFFF8D9) to Color(0xFF51451F)
+                    "Carbon" -> Color(0xFFE8EAED) to Color(0xFF303941)
                     "Custom" -> {
                         val colors = themeTileColors(doc.editorTheme.value, appThemeAccent)
                         colors.second to customMemoTextColor(colors.second)
@@ -1350,12 +1838,7 @@ private fun MemoVaultApp(
                     "Photo" -> {
                         val c = photoColor ?: MaterialTheme.colorScheme.background
                         val base = Color(0xFFE8E8E8)
-                        val imageAlpha = photoOpacity.coerceIn(0f, 1f)
-                        val composed = Color(
-                            red = c.red * imageAlpha + base.red * (1f - imageAlpha),
-                            green = c.green * imageAlpha + base.green * (1f - imageAlpha),
-                            blue = c.blue * imageAlpha + base.blue * (1f - imageAlpha)
-                        )
+                        val composed = c
                         val brightnessOverlay = photoBrightness.coerceIn(-0.90f, 0.90f)
                         val adjusted = if (brightnessOverlay < 0f) {
                             Color(
@@ -1377,29 +1860,44 @@ private fun MemoVaultApp(
                 }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
-                    Box(Modifier.fillMaxSize()) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        // Capture this document's original photo viewport before the IME resizes
+                        // the window. Keep that exact height while the keyboard is visible; the
+                        // window clips the lower part naturally instead of scaling the image.
+                        val photoViewportSize = remember(doc, photoPath) {
+                            androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                        }
                         if (photoBitmap != null) {
-                            Image(photoBitmap, contentDescription = "Ảnh nền theme", modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = photoScale; scaleY = photoScale
-                                translationX = photoPanX * size.width * 0.35f
-                                translationY = photoPanY * size.height * 0.35f
-                            }, contentScale = ContentScale.Crop, alpha = photoOpacity)
-                            if (photoBrightness < 0f) {
-                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
-                            } else if (photoBrightness > 0f) {
-                                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBrightness)))
+                            Box(Modifier.fillMaxSize()) {
+                                PhotoThemeImage(
+                                    photoBitmap, photoScale, photoPanX, photoPanY, photoBlur,
+                                    Modifier.fillMaxSize(), fixedViewport = photoViewportSize
+                                )
+                                if (photoBrightness < 0f) {
+                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
+                                } else if (photoBrightness > 0f) {
+                                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBrightness)))
+                                }
                             }
                         }
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }
-                        key(doc, isEditing) {
+                        fun activateEditorInput(editor: CodeEditor) {
+                            editor.post {
+                                if (editor.isAttachedToWindow && editor.isEditable) {
+                                    editor.requestFocusFromTouch()
+                                    (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                                        ?.restartInput(editor)
+                                    editor.showSoftInput()
+                                }
+                            }
+                        }
+                        key(doc) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
-                                        // Each CodeEditor owns its own Sora Content instance.
-                                        // Persist plain text between editor instances instead of sharing mutable Content.
                                         setText(doc.textState.value)
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
@@ -1420,16 +1918,16 @@ private fun MemoVaultApp(
                                         if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        post {
-                                            runCatching {
-                                                val lineCount = text.lineCount
-                                                val leftLine = doc.cursorLeftLine.coerceIn(0, (lineCount - 1).coerceAtLeast(0))
-                                                val rightLine = doc.cursorRightLine.coerceIn(0, (lineCount - 1).coerceAtLeast(0))
-                                                val leftColumn = doc.cursorLeftColumn.coerceIn(0, text.getColumnCount(leftLine))
-                                                val rightColumn = doc.cursorRightColumn.coerceIn(0, text.getColumnCount(rightLine))
-                                                setSelectionRegion(leftLine, leftColumn, rightLine, rightColumn, false)
+                                        val savedScrollY = doc.scrollY
+                                        if (savedScrollY > 0) {
+                                            // Restore through Sora Editor's internal scroller, not Android View.scrollY.
+                                            post {
+                                                val targetY = savedScrollY.coerceIn(0, getScrollMaxY())
+                                                val editorScroller = scroller
+                                                editorScroller.forceFinished(true)
+                                                editorScroller.startScroll(0, targetY, 0, 0, 0)
+                                                editorScroller.abortAnimation()
                                             }
-                                            if (doc.scrollY > 0) scrollTo(0, doc.scrollY)
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
@@ -1467,14 +1965,21 @@ private fun MemoVaultApp(
                                                 searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
                                             }
                                         }
+                                        subscribeEvent(ScrollEvent::class.java) { _, _ ->
+                                            doc.scrollY = offsetY.toInt().coerceAtLeast(0)
+                                        }
                                         doc.editorRevision.value++
+                                        if (editableNow) activateEditorInput(this)
                                     }
                                 },
                                 update = { editor ->
                                     doc.editor = editor
                                     val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                     val previous = editor.tag as? EditorUiConfig
-                                    if (previous?.editable != editableNow) editor.setEditable(editableNow)
+                                    if (previous?.editable != editableNow) {
+                                        editor.setEditable(editableNow)
+                                        if (editableNow) activateEditorInput(editor)
+                                    }
                                     if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
                                     if (previous?.fontFamily != fontFamily) {
                                         editor.setTypefaceText(when (fontFamily) {
@@ -1495,14 +2000,7 @@ private fun MemoVaultApp(
                                 onRelease = { editor ->
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
-                                    doc.scrollY = editor.scrollY
-                                    runCatching {
-                                        val cursor = editor.cursor
-                                        doc.cursorLeftLine = cursor.leftLine
-                                        doc.cursorLeftColumn = cursor.leftColumn
-                                        doc.cursorRightLine = cursor.rightLine
-                                        doc.cursorRightColumn = cursor.rightColumn
-                                    }
+                                    doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++
@@ -1512,43 +2010,72 @@ private fun MemoVaultApp(
                         }
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
-                            Row(Modifier.fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(if (darkTheme) editorColors.first.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceVariant).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
-                                Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = editorColors.second)
-                                Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
-                                if (!isEditing) {
-                                    Text(
-                                        "Close",
-                                        modifier = Modifier.clickable { closeTab(doc) }.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = editorColors.second
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                }
-                                Text(
-                                    if (isEditing) "Save" else "Edit",
-                                    modifier = Modifier.offset(x = (-5).dp).clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
-                                        if (isEditing) {
-                                            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
-                                            scope.launch {
-                                                runCatching { saveDocument(doc, currentText) }
-                                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
-                                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Spacer(Modifier.width(6.dp))
+                                IconButton(
+                                    onClick = {
+                                        doc.editor?.let { editor ->
+                                            editor.requestFocus()
+                                            if (editor.cursor.isSelected) {
+                                                editor.extendSelection(SelectionMovement.LEFT)
+                                            } else {
+                                                editor.moveSelection(SelectionMovement.LEFT)
                                             }
-                                        } else isEditing = true
+                                        }
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(
+                                    onClick = {
+                                        doc.editor?.let { editor ->
+                                            editor.requestFocus()
+                                            if (editor.cursor.isSelected) {
+                                                editor.extendSelection(SelectionMovement.RIGHT)
+                                            } else {
+                                                editor.moveSelection(SelectionMovement.RIGHT)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
+                                Text(
+                                    "Edit",
+                                    modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
+                                        isEditing = !isEditing
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = editorColors.second
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "Save",
+                                    modifier = Modifier.clickable(enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)) {
+                                        val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+                                        scope.launch {
+                                            runCatching { saveDocument(doc, currentText) }
+                                                .onSuccess { statusMessage = "Đã lưu" }
+                                                .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                        }
+                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                                 )
                                 Spacer(Modifier.width(7.dp))
-                                Box(Modifier.width(1.dp).height(18.dp).background(editorColors.second.copy(alpha = 0.45f)))
+                                Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
                                 Box {
-                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorColors.second) }
+                                    IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 DropdownMenu(
                                     expanded = showEncodingMenu,
                                     onDismissRequest = { showEncodingMenu = false },
-                                    containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 0.dp
                                 ) {
                                     DropdownMenuItem(text = { Text("UTF-8") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf()); doc.savedState.value = false; showEncodingMenu = false })
@@ -1556,136 +2083,272 @@ private fun MemoVaultApp(
                                     DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
                                     HorizontalDivider()
-                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = { pendingSaveAs = doc.file; showEncodingMenu = false; saveAsPicker.launch(doc.title) })
+                                    DropdownMenuItem(text = { Text("Máy tính") }, onClick = {
+                                        showCalculator = true
+                                        showEncodingMenu = false
+                                    })
+                                    DropdownMenuItem(enabled = doc.savedState.value, text = { Text("Lưu thành…") }, onClick = {
+                                        pendingSaveAs = doc.file
+                                        saveAsName = doc.title
+                                        saveAsInternalFolder = currentFolder
+                                        saveAsFolder = externalFolder?.takeIf { it.uri != externalRoot?.uri && it.canWrite() && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
+                                            ?: deviceFolder("Documents") ?: deviceFolder("Download")
+                                        saveAsTarget = if (saveAsFolder?.canWrite() == true) "device" else "internal"
+                                        showSaveAsDialog = true
+                                        showEncodingMenu = false
+                                    })
+                                    DropdownMenuItem(text = { Text("Close") }, onClick = {
+                                        showEncodingMenu = false
+                                        closeTab(doc)
+                                    })
                                     HorizontalDivider()
                                 }
                                 }
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                         }
                 }
                 }
             } else if (showExternal) {
                 val folder = externalFolder
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { showExternal = false; currentFolder = root }.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                                Text("Notes", style = MaterialTheme.typography.titleSmall, color = appThemeAccentOnSurface, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); showExternal = false; currentFolder = root }.padding(start = 9.dp, top = 2.dp, end = 9.dp, bottom = 7.dp)) {
+                                Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Sổ ghi chú", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                }
                                 Text("Không gian ghi chú", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                            Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
+                            Box(Modifier.width(1.dp).height(34.dp).offset(y = (-5).dp).align(Alignment.CenterVertically).background(MaterialTheme.colorScheme.outlineVariant))
+                            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable {
                                 if (folder != null && folder.uri != externalRoot?.uri) setExternalFolder(folder.parentFile ?: externalRoot)
-                                else if (externalRoot == null) treePicker.launch(null) else setExternalFolder(externalRoot)
-                            }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                else Unit
+                            }.padding(horizontal = 9.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                    Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.width(44.dp))
+                                        Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface, modifier = Modifier.size(24.dp))
+                                    }
                                     Text(folder?.name ?: "Chưa chọn thư mục", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục thiết bị", tint = appThemeAccentOnSurface)
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Đường dẫn hiện tại", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
-                            Text(
-                                folder?.uri?.let { if (it.scheme == "file") it.path else folder.name } ?: "Chưa chọn thư mục",
-                                modifier = Modifier.weight(1f).padding(start = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        HorizontalDivider(
+                            modifier = Modifier.offset(y = -(5.dp + with(LocalDensity.current) { 3f.toDp() })),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        )
+                        val deviceRelativePath = folder?.uri?.path?.let(::File)
+                            ?.relativeToOrNull(Environment.getExternalStorageDirectory())?.path
+                        val devicePathLabel = if (deviceRelativePath.isNullOrBlank() || deviceRelativePath == ".") {
+                            "Thiết bị /"
+                        } else {
+                            "Thiết bị / " + deviceRelativePath.split(File.separatorChar).filter { it.isNotBlank() }.joinToString(" / ")
+                        }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .offset(y = -with(LocalDensity.current) { 6f.toDp() })
+                                .padding(start = 9.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             IconButton(
                                 enabled = folder != null && folder.uri != externalRoot?.uri,
                                 onClick = { setExternalFolder(folder?.parentFile ?: externalRoot); externalQuery = "" },
                                 modifier = Modifier.size(30.dp)
                             ) { Icon(Icons.Default.ArrowBack, "Thư mục trước", modifier = Modifier.size(18.dp)) }
-                        }
-                    }
-                }
-                OutlinedTextField(value = externalQuery, onValueChange = { externalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong thư mục được cấp quyền", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                val externalItems = remember(folder, externalIndex, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending) {
-                    val found = mutableListOf<DocumentFile>()
-                    if (folder != null && hasAllFilesAccess && folder.uri.scheme == "file") {
-                        val currentPath = File(folder.uri.path ?: "/").absoluteFile
-                        val prefix = currentPath.absolutePath.trimEnd(File.separatorChar) + File.separator
-                        val matching = externalIndex.filter { file ->
-                            file.absolutePath.startsWith(prefix) &&
-                                (externalQuery.isBlank() || file.name.contains(externalQuery, true))
-                        }
-                        matching.filter { it.parentFile == currentPath }.forEach { found.add(DocumentFile.fromFile(it)) }
-                        matching.forEach { file ->
-                            var ancestor = file.parentFile
-                            while (ancestor != null && ancestor.parentFile != currentPath) ancestor = ancestor.parentFile
-                            val childFolder = ancestor
-                            if (childFolder != null && childFolder != currentPath && childFolder.isDirectory &&
-                                found.none { it.uri == Uri.fromFile(childFolder) }) found.add(DocumentFile.fromFile(childFolder))
-                        }
-                    } else if (folder != null) {
-                        fun containsTxt(dir: DocumentFile): Boolean = runCatching {
-                            dir.listFiles().any { child ->
-                                if (child.isDirectory) containsTxt(child)
-                                else child.name?.endsWith(".txt", true) == true
-                            }
-                        }.getOrDefault(false)
-                        folder.listFiles().forEach { child ->
-                            if (child.isDirectory && containsTxt(child)) found.add(child)
-                            else if (child.isFile && child.name?.endsWith(".txt", true) == true &&
-                                (externalQuery.isBlank() || child.name.orEmpty().contains(externalQuery, true))) found.add(child)
-                        }
-                    }
-                    val filtered = if (externalQuery.isBlank() || (hasAllFilesAccess && folder?.uri?.scheme == "file")) found else found.filter {
-                        it.name.orEmpty().contains(externalQuery, true)
-                    }
-                    val sorted = when (sortMode) {
-                        SortMode.NAME -> filtered.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
-                        SortMode.MODIFIED -> filtered.sortedByDescending { it.lastModified() }
-                        SortMode.SIZE -> filtered.sortedByDescending { it.length() }
-                    }
-                    if (sortDescending) sorted.reversed() else sorted
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!showActionMenu) Text("${externalItems.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                        if (showActionMenu) {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                                val hasExternalSelection = selectedExternalFiles.isNotEmpty()
-                                val oneExternalFile = selectedExternalFiles.singleOrNull()?.takeIf { it.isFile }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = externalItems.any { it.isFile }, onClick = { if (selectedExternalFiles.size == externalItems.count { it.isFile }) selectedExternalFiles.clear() else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(externalItems.filter { it.isFile }) } }) { Icon(Icons.Default.CheckCircle, if (selectedExternalFiles.size == externalItems.count { it.isFile }) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = false; selectedExternalFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardExternalFiles.addAll(selectedExternalFiles); clipboardIsCut = true; selectedExternalFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false }) { Icon(Icons.Default.ContentCut, "Cắt") }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { pasteClipboard(); showActionMenu = false }) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) appThemeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = oneExternalFile != null, onClick = { infoExternal = oneExternalFile; selectedExternalFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Description, "Thông tin", tint = if (oneExternalFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = oneExternalFile != null, onClick = { renameExternalFile = oneExternalFile; renameExternalInput = oneExternalFile?.name?.let { if (it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty(); selectedExternalFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (oneExternalFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = hasExternalSelection, onClick = { showExternalBulkDeleteConfirm = true; showActionMenu = false }) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasExternalSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) IconButton(modifier = Modifier.size(30.dp), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false }) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
+                            TailEllipsizedText(
+                                devicePathLabel,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp, end = 6.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                    filterExternalTxt = !filterExternalTxt
+                                    selectedExternalFiles.clear()
+                                    showActionMenu = false
+                                    externalAccessPrefs.edit().putBoolean("filter_txt_only", filterExternalTxt).apply()
+                                }.padding(horizontal = 7.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.StickyNote2, contentDescription = "Lọc TXT", tint = appThemeAccentOnSurface, modifier = Modifier.size(16.dp))
+                                Text("Chỉ TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = if (filterExternalTxt) "Đang bật lọc TXT" else "Đang tắt lọc TXT",
+                                    tint = if (filterExternalTxt) appThemeAccent else MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
                             }
                         }
-                        IconButton(modifier = Modifier.size(30.dp), onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                    }
-                    if (!showActionMenu) Box {
-                        IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp) {
-                            DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
-                        }
                     }
                 }
+                OutlinedTextField(value = externalQuery, onValueChange = { query -> if (query != externalQuery) { externalQuery = query; selectedExternalFiles.clear(); showActionMenu = false } }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm TXT trong Documents và Download", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
+                androidx.compose.runtime.LaunchedEffect(folder, filterExternalTxt, hasAllFilesAccess, refreshKey, externalQuery, sortMode, sortDescending, pinnedMemoKeys) {
+                    externalItemsLoading = true
+                    externalItems = emptyList()
+                    val currentFolderSnapshot = folder
+                    val querySnapshot = externalQuery
+                    val filterSnapshot = filterExternalTxt
+                    val sortModeSnapshot = sortMode
+                    val sortDescendingSnapshot = sortDescending
+                    val pinnedSnapshot = pinnedMemoKeys
+                    val sortedItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val found = mutableListOf<File>()
+                        fun containsMatchingTxt(directory: File): Boolean =
+                            containsExternalTxtMemo(directory, ::isAllowedDevicePath)
+                        val visitedSearchDirectories = mutableSetOf<String>()
+                        fun searchMatchingEntries(directory: File) {
+                            val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return
+                            if (!visitedSearchDirectories.add(canonicalPath)) return
+                            val children = runCatching { directory.listFiles().orEmpty() }.getOrDefault(emptyArray())
+                            children.forEach { child ->
+                                if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                                if (child.isDirectory) {
+                                    if (child.name.contains(querySnapshot, true) &&
+                                        (!filterSnapshot || containsMatchingTxt(child))) {
+                                        found.add(child)
+                                    }
+                                    searchMatchingEntries(child)
+                                } else if (child.isFile && child.extension.equals("txt", true) &&
+                                    child.name.contains(querySnapshot, true)) {
+                                    found.add(child)
+                                }
+                            }
+                        }
+                        if (currentFolderSnapshot != null && hasAllFilesAccess && currentFolderSnapshot.uri.scheme == "file") {
+                            val currentPath = runCatching { File(currentFolderSnapshot.uri.path ?: "/").canonicalFile }.getOrNull()
+                            val storagePath = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull()
+                            if (currentPath != null && storagePath != null && currentPath == storagePath) {
+                                listOf(File(storagePath, "Documents"), File(storagePath, "Download")).forEach { rootDir ->
+                                    if (rootDir.isDirectory && isAllowedDevicePath(rootDir)) {
+                                        if (querySnapshot.isNotBlank()) {
+                                            searchMatchingEntries(rootDir)
+                                        } else if (!filterSnapshot || containsMatchingTxt(rootDir)) {
+                                            found.add(rootDir)
+                                        }
+                                    }
+                                }
+                            } else if (currentPath != null && isAllowedDevicePath(currentPath)) {
+                                if (querySnapshot.isNotBlank()) {
+                                    searchMatchingEntries(currentPath)
+                                } else {
+                                    currentPath.listFiles().orEmpty().forEach { child ->
+                                        if (!isAllowedDevicePath(child) || child.name.equals(".recycle", true)) return@forEach
+                                        if (child.isDirectory) {
+                                            if (!filterSnapshot || containsMatchingTxt(child)) found.add(child)
+                                        } else if (child.isFile && child.extension.equals("txt", true)) {
+                                            found.add(child)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        sortBrowserEntries(
+                            found,
+                            sortModeSnapshot,
+                            sortDescendingSnapshot,
+                            isDirectory = { it.isDirectory },
+                            name = { it.name.orEmpty() },
+                            lastModified = { it.lastModified() },
+                            size = { it.length() },
+                            isPinned = { "external:${it.uri}" in pinnedSnapshot }
+                        )
+                    }
+                    externalItems = sortedItems
+                    externalItemsLoading = false
+                }
+                val hasExternalSelection = selectedExternalFiles.isNotEmpty()
+                val oneExternalEntry = selectedExternalFiles.singleOrNull()
+                val oneExternalFile = oneExternalEntry?.takeIf { it.isFile }
+                val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
+                FileBrowserToolbar(
+                    itemCount = externalItems.size,
+                    horizontalPadding = 14,
+                    verticalPadding = 2,
+                    showActionMenu = showActionMenu,
+                    showSortMenu = showSortMenu,
+                    onToggleActionMenu = { showActionMenu = !showActionMenu },
+                    onDismissSort = { showSortMenu = false },
+                    accent = appThemeAccent,
+                    selectAllEnabled = externalItems.any { !isExternalRootFolder(it) },
+                    selectAllDescription = if (areAllEntriesSelected(selectedExternalFiles, externalItems.filterNot(::isExternalRootFolder))) "Bỏ chọn tất cả" else "Chọn tất cả",
+                    onSelectAll = {
+                        val selectableItems = externalItems.filterNot(::isExternalRootFolder)
+                        if (areAllEntriesSelected(selectedExternalFiles, selectableItems)) selectedExternalFiles.clear()
+                        else { selectedExternalFiles.clear(); selectedExternalFiles.addAll(selectableItems) }
+                    },
+                    hasSelection = hasExternalSelection,
+                    canPaste = hasClipboard && folder?.uri != externalRoot?.uri,
+                    canShowInfo = oneExternalEntry != null,
+                    canRename = oneExternalEntry != null,
+                    canTogglePin = oneExternalFile != null,
+                    isPinned = oneExternalFile?.let { isMemoPinned("external:${it.uri}") } == true,
+                    onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedExternalFiles.clear(); showActionMenu = false },
+                    hasClipboard = hasClipboard,
+                    onCopy = {
+                        val dirtyExternal = selectedExternalFiles.firstOrNull { item ->
+                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) && !doc.savedState.value }
+                        }
+                        if (selectedExternalFiles.any(::isExternalRootFolder)) statusMessage = "Không thể sao chép trực tiếp Documents hoặc Download"
+                        else if (dirtyExternal != null) statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi sao chép"
+                        else {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear()
+                            clipboardExternalFiles.addAll(selectedExternalFiles)
+                            clipboardIsCut = false; selectedExternalFiles.clear()
+                            statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                        }
+                    },
+                    onCut = {
+                        val invalidRoot = selectedExternalFiles.any(::isExternalRootFolder)
+                        val openExternal = selectedExternalFiles.firstOrNull { item ->
+                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) }
+                        }
+                        if (invalidRoot) statusMessage = "Không thể cắt trực tiếp Documents hoặc Download"
+                        else if (openExternal != null) statusMessage = "Hãy đóng ${openExternal.name} trước khi di chuyển"
+                        else {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear()
+                            clipboardExternalFiles.addAll(selectedExternalFiles)
+                            clipboardIsCut = true; selectedExternalFiles.clear()
+                            statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                        }
+                    },
+                    onPaste = { pasteClipboard(); showActionMenu = false },
+                    onInfo = { infoExternal = oneExternalEntry; selectedExternalFiles.clear(); showActionMenu = false },
+                    onRename = {
+                        renameExternalFile = oneExternalEntry
+                        renameExternalInput = oneExternalEntry?.name?.let { if (oneExternalEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
+                        selectedExternalFiles.clear(); showActionMenu = false
+                    },
+                    onDelete = { showExternalBulkDeleteConfirm = true; showActionMenu = false },
+                    onCancelClipboard = {
+                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                        statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
+                    },
+                    onOpenSort = { showSortMenu = true },
+                    sortMode = sortMode,
+                    sortDescending = sortDescending,
+                    onSortModeChange = { sortMode = it },
+                    onSortDescendingChange = { sortDescending = it }
+                )
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                if (selectedExternalFiles.isNotEmpty() || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(buildString { if (selectedExternalFiles.isNotEmpty()) append("${selectedExternalFiles.size} mục đã chọn"); if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) { if (isNotEmpty()) append(" · "); append("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size + clipboardExternalFiles.size} mục") } }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) TextButton(onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác sao chép/cắt" }) { Text("Hủy") }
+                FileBrowserStatusRow(
+                    selectedCount = selectedExternalFiles.size,
+                    clipboardCount = clipboardFiles.size + clipboardExternalFiles.size,
+                    clipboardIsCut = clipboardIsCut,
+                    showActionMenu = showActionMenu,
+                    onCancelClipboard = {
+                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                        statusMessage = "Đã hủy thao tác sao chép/cắt"
                     }
-                }
+                )
                 if (gridMode) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(gridColumns),
@@ -1695,10 +2358,15 @@ private fun MemoVaultApp(
                     ) {
                         items(externalItems, key = { it.uri.toString() }) { item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
-                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, columns = gridColumns, folderTint = appThemeAccent, onClick = {
-                                if (selectedExternalFiles.isNotEmpty() && item.isFile) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
-                                else if (item.isDirectory) { setExternalFolder(item); externalQuery = "" } else openExternalDocument(item)
-                            }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
+                            ExternalFileTile(item, theme, selected = item in selectedExternalFiles, fileIcon = themePrefs.getString("memo_icon:external:${item.uri}", null), pinned = isMemoPinned("external:${item.uri}"), columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
+                                if (isExternalRootFolder(item)) {
+                                    setExternalFolder(item); externalQuery = ""
+                                } else when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
+                                    BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
+                                    BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
+                                    BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
+                                }
+                            }, onLongClick = { if (!isExternalRootFolder(item)) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } })
                         }
                     }
                 } else {
@@ -1706,27 +2374,46 @@ private fun MemoVaultApp(
                         externalItems.forEachIndexed { index, item ->
                             val theme = themePrefs.getString("external_theme:${item.uri}", "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
-                            val tileTextColor = colors.first
+                            val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (item.isDirectory) { setExternalFolder(item); externalQuery = "" }
-                                    else if (selectedExternalFiles.isNotEmpty()) { if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item) }
-                                    else openExternalDocument(item)
-                                }, onLongClick = { if (item.isFile) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
+                                    if (isExternalRootFolder(item)) {
+                                        setExternalFolder(item); externalQuery = ""
+                                    } else when (resolveExternalBrowserEntryAction(item.isDirectory, showActionMenu || selectedExternalFiles.isNotEmpty())) {
+                                        BrowserEntryAction.SELECT -> if (item in selectedExternalFiles) selectedExternalFiles.remove(item) else selectedExternalFiles.add(item)
+                                        BrowserEntryAction.OPEN_FOLDER -> { setExternalFolder(item); externalQuery = "" }
+                                        BrowserEntryAction.OPEN_FILE -> openExternalDocument(item)
+                                    }
+                                }, onLongClick = { if (!isExternalRootFolder(item)) { if (item !in selectedExternalFiles) selectedExternalFiles.add(item); showActionMenu = true } }).background(if (item in selectedExternalFiles) appThemeAccent.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = appThemeAccentOnSurface, modifier = Modifier.size(18.dp))
-                                if (item.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
+                                val customIcon = if (item.isFile) themePrefs.getString("memo_icon:external:${item.uri}", null) else null
+                                Box(
+                                    modifier = Modifier.width(30.dp).height(30.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!customIcon.isNullOrBlank()) {
+                                        Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                                    } else {
+                                        MemoVaultFileIcon(
+                                            isFolder = item.isDirectory,
+                                            tint = if (item.isDirectory) appThemeAccent else colors.first,
+                                            modifier = Modifier.size(26.dp),
+                                            iconStyle = if (item.isDirectory) defaultFolderIcon else defaultMemoIcon
+                                        )
+                                    }
+                                }
                                 Text(displayEntryName(item.name, item.isDirectory), Modifier.weight(1f).padding(start = 10.dp),
-                                    style = if (item.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) MaterialTheme.colorScheme.onSurface else tileTextColor)
+                                    style = if (item.isDirectory) MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium) else MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (item.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else resolveMemoFilenameColor(theme, if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, colors.first))
+                                if (item.isFile && isMemoPinned("external:${item.uri}")) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                                if (item in selectedExternalFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (item.isDirectory) appThemeAccentOnSurface else themeAccent(theme, appThemeAccent), modifier = Modifier.padding(start = 10.dp).size(18.dp))
                             }
                             if (index < externalItems.lastIndex) MemoSeparator(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
                     }
                 }
-                if (externalItems.isEmpty()) {
+                if (externalItems.isEmpty() && !externalItemsLoading) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
                         shape = RoundedCornerShape(18.dp),
@@ -1741,14 +2428,18 @@ private fun MemoVaultApp(
                     }
                 }
             } else {
-                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery) {
-                    val base = currentFolder.listFiles()?.toList().orEmpty()
-                    val sorted = when (sortMode) {
-                        SortMode.NAME -> base.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
-                        SortMode.MODIFIED -> base.sortedByDescending { it.lastModified() }
-                        SortMode.SIZE -> base.sortedByDescending { it.length() }
-                    }
-                    (if (sortDescending) sorted.reversed() else sorted).filter { internalQuery.isBlank() || it.name.contains(internalQuery, true) }
+                val entries = remember(currentFolder, refreshKey, sortMode, sortDescending, internalQuery, pinnedMemoKeys) {
+                    val base = collectInternalBrowserEntries(root, currentFolder, internalQuery)
+                    sortBrowserEntries(
+                        base,
+                        sortMode,
+                        sortDescending,
+                        isDirectory = { it.isDirectory },
+                        name = { it.name },
+                        lastModified = { it.lastModified() },
+                        size = { it.length() },
+                        isPinned = { isMemoPinned("internal:${it.absolutePath}") }
+                    )
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -1756,85 +2447,125 @@ private fun MemoVaultApp(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { currentFolder = root; showExternal = false }.padding(horizontal = 9.dp, vertical = 7.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Notes", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
-                                val relativePath = currentFolder.relativeTo(root).path
-                                if (relativePath != ".") Text(" / " + relativePath, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (currentFolder != root) IconButton(onClick = { currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
-                                    Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
+                    Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).clickable { resetBrowserInteractionState(); currentFolder = root; showExternal = false }.padding(start = 9.dp, top = 2.dp, end = 9.dp, bottom = 7.dp)) {
+                            val relativePath = currentFolder.relativeTo(root).path
+                            val notesPath = if (relativePath == ".") "Notes /" else "Notes / " + relativePath.split(File.separatorChar).joinToString(" / ")
+                            Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Sổ ghi chú", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                                    if (currentFolder != root) IconButton(onClick = { resetBrowserInteractionState(); currentFolder = currentFolder.parentFile ?: root }, modifier = Modifier.size(26.dp)) {
+                                        Icon(Icons.Default.ArrowBack, contentDescription = "Lên thư mục", modifier = Modifier.size(16.dp))
+                                    }
                                 }
                             }
-                            Text(currentFolder.name.ifBlank { "MemoVault" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TailEllipsizedText(notesPath, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = Color.Black)
                         }
-                        Box(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                        Box(Modifier.width(1.dp).height(34.dp).align(Alignment.CenterVertically).background(MaterialTheme.colorScheme.outlineVariant))
                         Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
                             if (hasAllFilesAccess) {
-                showExternal = true
-                val rootFile = Environment.getExternalStorageDirectory()
-                val savedPath = externalAccessPrefs.getString("last_folder_path", null)
-                val restored = savedPath?.let { File(it) }?.takeIf { it.exists() && it.isDirectory && it.absolutePath.startsWith(rootFile.absolutePath) }
-                setExternalFolder(if (restored != null) DocumentFile.fromFile(restored) else externalRoot)
-            } else if (externalRoot == null) treePicker.launch(null) else {
-                showExternal = true
-                val savedUri = externalAccessPrefs.getString("last_folder_uri", null)
-                val restored = savedUri?.let { saved ->
-                    runCatching {
-                        val uri = Uri.parse(saved)
-                        if (uri.scheme == "file") DocumentFile.fromFile(File(uri.path ?: ""))
-                        else DocumentFile.fromTreeUri(context, uri)
-                    }.getOrNull()
-                }
-                setExternalFolder(restored ?: externalRoot)
-            }
-                        }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val rootDoc = Environment.getExternalStorageDirectory()
+                                externalRoot = rootDoc
+                                resetBrowserInteractionState()
+                                showExternal = true
+                                setExternalFolder(externalFolder ?: rootDoc)
+                            } else if (externalRoot != null) {
+                                resetBrowserInteractionState()
+                                showExternal = true
+                                setExternalFolder(externalFolder ?: externalRoot)
+                            } else {
+                                showAllFilesPermissionDialog = true
+                            }
+                            }.padding(horizontal = 9.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
-                                Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall, color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Bộ nhớ thiết bị", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = appThemeAccent, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.width(44.dp))
+                                    Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent, modifier = Modifier.size(24.dp))
+                                }
                                 Text("Mở thư mục thiết bị", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Bộ nhớ thiết bị", tint = appThemeAccent)
                         }
+                    }
+                    Spacer(Modifier.height(4.dp - with(LocalDensity.current) { 3f.toDp() }))
                     }
                 }
-                OutlinedTextField(value = internalQuery, onValueChange = { internalQuery = it }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm file và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!showActionMenu) Text("${entries.size} mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                        if (showActionMenu) {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                                val hasSelection = selectedFiles.isNotEmpty()
-                                val oneFile = selectedFiles.singleOrNull()?.takeIf { it.isFile }
-                                IconButton(modifier = Modifier.size(30.dp), onClick = { if (selectedFiles.size == entries.size && entries.isNotEmpty()) selectedFiles.clear() else { selectedFiles.clear(); selectedFiles.addAll(entries) } }) { Icon(Icons.Default.CheckCircle, if (selectedFiles.size == entries.size && entries.isNotEmpty()) "Bỏ chọn tất cả" else "Chọn tất cả", tint = appThemeAccent) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = false; selectedFiles.clear(); statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false } }) { Icon(Icons.Default.ContentCopy, "Sao chép") }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = { val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }; if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển" else { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles); clipboardIsCut = true; selectedFiles.clear(); statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false } }) { Icon(Icons.Default.ContentCut, "Cắt") }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty(), onClick = { pasteClipboard(); showActionMenu = false }) { Icon(Icons.Default.ContentPaste, "Dán", tint = if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) appThemeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = oneFile != null, onClick = { infoFile = oneFile; selectedFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Description, "Thông tin", tint = if (oneFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = oneFile != null, onClick = { actionFile = oneFile; actionInput = oneFile?.name?.let { if (it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty(); fileAction = FileAction.RENAME; selectedFiles.clear(); showActionMenu = false }) { Icon(Icons.Default.Edit, "Đổi tên", tint = if (oneFile != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = { showBulkDeleteConfirm = true; showActionMenu = false }) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
-                                if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) IconButton(modifier = Modifier.size(30.dp), onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác"; showActionMenu = false }) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
-                            }
+                OutlinedTextField(value = internalQuery, onValueChange = { query -> if (query != internalQuery) { internalQuery = query; selectedFiles.clear(); showActionMenu = false } }, modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall, placeholder = { Text("Tìm tệp và thư mục", style = MaterialTheme.typography.bodySmall) }, leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) })
+                val hasSelection = selectedFiles.isNotEmpty()
+                val oneEntry = selectedFiles.singleOrNull()
+                val hasClipboard = clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()
+                FileBrowserToolbar(
+                    itemCount = entries.size,
+                    horizontalPadding = 12,
+                    verticalPadding = 4,
+                    showActionMenu = showActionMenu,
+                    showSortMenu = showSortMenu,
+                    onToggleActionMenu = { showActionMenu = !showActionMenu },
+                    onDismissSort = { showSortMenu = false },
+                    accent = appThemeAccent,
+                    selectAllEnabled = entries.isNotEmpty(),
+                    selectAllDescription = if (areAllEntriesSelected(selectedFiles, entries)) "Bỏ chọn tất cả" else "Chọn tất cả",
+                    onSelectAll = {
+                        if (areAllEntriesSelected(selectedFiles, entries)) selectedFiles.clear()
+                        else { selectedFiles.clear(); selectedFiles.addAll(entries) }
+                    },
+                    hasSelection = hasSelection,
+                    canPaste = hasClipboard,
+                    canShowInfo = oneEntry != null,
+                    canRename = oneEntry != null,
+                    canTogglePin = oneEntry?.isFile == true,
+                    isPinned = oneEntry?.let { isMemoPinned("internal:${it.absolutePath}") } == true,
+                    onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedFiles.clear(); showActionMenu = false },
+                    hasClipboard = hasClipboard,
+                    onCopy = {
+                        val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
+                        if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép"
+                        else {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles)
+                            clipboardIsCut = false; selectedFiles.clear()
+                            statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
                         }
-                        IconButton(modifier = Modifier.size(30.dp), onClick = { showActionMenu = !showActionMenu }) { Icon(Icons.Default.MoreVert, "Thao tác") }
-                    }
-                    if (!showActionMenu) Box {
-                        IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, "Sắp xếp") }
-                        DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp) {
-                            DropdownMenuItem(text = { Text("Tên") }, onClick = { sortMode = SortMode.NAME; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Ngày sửa đổi") }, onClick = { sortMode = SortMode.MODIFIED; showSortMenu = false })
-                            DropdownMenuItem(text = { Text("Dung lượng") }, onClick = { sortMode = SortMode.SIZE; showSortMenu = false })
-                            DropdownMenuItem(text = { Text(if (sortDescending) "Tăng dần" else "Giảm dần") }, onClick = { sortDescending = !sortDescending; showSortMenu = false })
+                    },
+                    onCut = {
+                        val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
+                        if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển"
+                        else {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles)
+                            clipboardIsCut = true; selectedFiles.clear()
+                            statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
                         }
-                    }
-                    
-                }
+                    },
+                    onPaste = { pasteClipboard(); showActionMenu = false },
+                    onInfo = { infoFile = oneEntry; selectedFiles.clear(); showActionMenu = false },
+                    onRename = {
+                        actionFile = oneEntry
+                        actionInput = oneEntry?.let { entry -> if (entry.isFile && entry.name.endsWith(".txt", true)) entry.name.dropLast(4) else entry.name }.orEmpty()
+                        fileAction = FileAction.RENAME
+                        selectedFiles.clear(); showActionMenu = false
+                    },
+                    onDelete = { showBulkDeleteConfirm = true; showActionMenu = false },
+                    onCancelClipboard = {
+                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                        statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
+                    },
+                    onOpenSort = { showSortMenu = true },
+                    sortMode = sortMode,
+                    sortDescending = sortDescending,
+                    onSortModeChange = { sortMode = it },
+                    onSortDescendingChange = { sortDescending = it }
+                )
                 if (statusMessage != null) Text(statusMessage!!, Modifier.padding(horizontal = 16.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                if (selectedFiles.isNotEmpty() || clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(buildString { if (selectedFiles.isNotEmpty()) append("${selectedFiles.size} mục đã chọn"); if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) { if (isNotEmpty()) append(" · "); append("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} ${clipboardFiles.size + clipboardExternalFiles.size} mục") } }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        if (clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty()) TextButton(onClick = { clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false; statusMessage = "Đã hủy thao tác sao chép/cắt" }) { Text("Hủy") }
+                FileBrowserStatusRow(
+                    selectedCount = selectedFiles.size,
+                    clipboardCount = clipboardFiles.size + clipboardExternalFiles.size,
+                    clipboardIsCut = clipboardIsCut,
+                    showActionMenu = showActionMenu,
+                    onCancelClipboard = {
+                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                        statusMessage = "Đã hủy thao tác sao chép/cắt"
                     }
-                }
+                )
                 if (entries.isEmpty()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp),
@@ -1843,9 +2574,9 @@ private fun MemoVaultApp(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Icon(Icons.Default.Description, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
-                            Text(if (internalQuery.isBlank()) "Chưa có memo nào" else "Không tìm thấy kết quả", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(if (internalQuery.isBlank()) "Tạo một memo mới để bắt đầu ghi chú." else "Thử tìm bằng tên khác.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Rounded.StickyNote2, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
+                            Text(if (internalQuery.isBlank()) "Chưa có ghi chú nào" else "Không tìm thấy kết quả", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(if (internalQuery.isBlank()) "Tạo một ghi chú mới để bắt đầu." else "Thử tìm bằng tên khác.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1857,33 +2588,52 @@ private fun MemoVaultApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(entries, key = { it.absolutePath }) { file ->
-                            FileTile(file = file, selected = file in selectedFiles, theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, onClick = {
-                                if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
-                                else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                else openFile(file)
+                            FileTile(file = file, selected = file in selectedFiles, fileIcon = themePrefs.getString("memo_icon:internal:${file.absolutePath}", null), pinned = isMemoPinned("internal:${file.absolutePath}"), theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default", columns = gridColumns, folderTint = appThemeAccent, folderTextColor = if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, defaultMemoIcon = defaultMemoIcon, defaultFolderIcon = defaultFolderIcon, onClick = {
+                                when (resolveBrowserEntryAction(file.isDirectory, showActionMenu || selectedFiles.isNotEmpty(), allowDirectorySelection = true)) {
+                                    BrowserEntryAction.SELECT -> if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file)
+                                    BrowserEntryAction.OPEN_FOLDER -> { internalQuery = ""; currentFolder = file }
+                                    BrowserEntryAction.OPEN_FILE -> openFile(file)
+                                }
                             }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true })
                         }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         entries.forEachIndexed { index, file ->
                             val theme = themePrefs.getString(file.absolutePath, "Default") ?: "Default"
                             val colors = themeTileColors(theme, appThemeAccent)
-                            val tileTextColor = colors.first
+                            val tileTextColor = themeTileTextColor(theme, appThemeAccent, appSurfaceColor)
                             Row(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(onClick = {
-                                    if (file.isDirectory) { selectedFiles.clear(); currentFolder = file }
-                                    else if (selectedFiles.isNotEmpty()) { if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file) }
-                                    else openFile(file)
+                                    when (resolveBrowserEntryAction(file.isDirectory, showActionMenu || selectedFiles.isNotEmpty(), allowDirectorySelection = true)) {
+                                        BrowserEntryAction.SELECT -> if (file in selectedFiles) selectedFiles.remove(file) else selectedFiles.add(file)
+                                        BrowserEntryAction.OPEN_FOLDER -> { internalQuery = ""; currentFolder = file }
+                                        BrowserEntryAction.OPEN_FILE -> openFile(file)
+                                    }
                                 }, onLongClick = { if (file !in selectedFiles) selectedFiles.add(file); showActionMenu = true }).padding(horizontal = 18.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, contentDescription = "Đã chọn", tint = appThemeAccent, modifier = Modifier.size(18.dp))
-                                if (file.isDirectory) Icon(Icons.Default.FolderOpen, contentDescription = "Thư mục", tint = appThemeAccent, modifier = Modifier.size(26.dp))
-                                else Icon(Icons.Default.Description, contentDescription = "Memo", tint = appThemeAccent, modifier = Modifier.size(20.dp))
+                                val customIcon = if (file.isFile) themePrefs.getString("memo_icon:internal:${file.absolutePath}", null) else null
+                                Box(
+                                    modifier = Modifier.width(30.dp).height(30.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!customIcon.isNullOrBlank()) {
+                                        Text(customIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                                    } else {
+                                        MemoVaultFileIcon(
+                                            isFolder = file.isDirectory,
+                                            tint = if (file.isDirectory) appThemeAccent else colors.first,
+                                            modifier = Modifier.size(26.dp),
+                                            iconStyle = if (file.isDirectory) defaultFolderIcon else defaultMemoIcon
+                                        )
+                                    }
+                                }
                                 Text(displayEntryName(file.name, file.isDirectory), modifier = Modifier.weight(1f).padding(start = 10.dp),
-                                    style = if (file.isDirectory) MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) MaterialTheme.colorScheme.onSurface else tileTextColor)
+                                    style = if (file.isDirectory) MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium) else MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (file.isDirectory) { if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black } else resolveMemoFilenameColor(theme, if (darkTheme) MaterialTheme.colorScheme.onSurface else Color.Black, tileTextColor))
+                                if (file.isFile && isMemoPinned("internal:${file.absolutePath}")) Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                                if (file in selectedFiles) Icon(Icons.Default.CheckCircle, "Đã chọn", tint = if (file.isDirectory) appThemeAccent else themeAccent(theme, appThemeAccent), modifier = Modifier.padding(start = 10.dp).size(18.dp))
                             }
                             if (index < entries.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
                         }
@@ -1896,58 +2646,110 @@ private fun MemoVaultApp(
     if (showAllFilesPermissionDialog) {
         AlertDialog(
             onDismissRequest = {
-                externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
                 showAllFilesPermissionDialog = false
             },
-            title = { Text("Cho phép truy cập tệp TXT?") },
-            text = { Text("MemoVault cần quyền truy cập bộ nhớ thiết bị để tìm các thư mục có chứa tệp TXT. Android sẽ mở trang quyền đặc biệt để bạn xác nhận. Bạn có thể bỏ qua và cấp quyền chọn thư mục như trước.") },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            title = { Text("Cho phép truy cập tất cả tệp?") },
+            text = { Text("Để thao tác trực tiếp trong Documents và Download, MemoVault cần quyền truy cập bộ nhớ thiết bị do Android quản lý. Trong trình duyệt MemoVault, chỉ hai thư mục này được hiển thị và cho phép thao tác bên trong.") },
+            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+            tonalElevation = 0.dp,
             confirmButton = {
-                Button(onClick = {
-                    externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
-                    showAllFilesPermissionDialog = false
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName))
-                        allFilesSettingsLauncher.launch(intent)
-                    }
-                }) { Text("Cho phép") }
+                Button(onClick = { requestAllFilesAccess() }) { Text("Mở cài đặt quyền") }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    externalAccessPrefs.edit().putBoolean("all_files_prompted", true).apply()
-                    showAllFilesPermissionDialog = false
-                }) { Text("Để sau") }
+                TextButton(onClick = { showAllFilesPermissionDialog = false }) { Text("Để sau") }
             }
         )
     }
 
     if (showPasteConflictDialog) {
-        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên file bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè file có sẵn. Hãy đổi tên file đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showPasteConflictDialog = false }, title = { Text("Có tên tệp bị trùng") }, text = { Text(pasteConflictNames.distinct().joinToString("\n") + "\n\nMemoVault không ghi đè tệp có sẵn. Hãy đổi tên tệp đích hoặc chọn thư mục khác rồi dán lại.") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showPasteConflictDialog = false }) { Text("Đã hiểu") } })
     }
 
     if (showBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
             val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-            if (dirty != null) statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
-            else { selectedFiles.toList().forEach { file -> file.deleteRecursively(); tabs.filter { doc -> doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator)) }.forEach { doc -> tabs.remove(doc); if (selectedDocument == doc) selectedDocument = null; themePrefs.edit().remove(doc.file.absolutePath).apply() }; themePrefs.edit().remove(file.absolutePath).apply() }; selectedFiles.clear(); refreshKey++ }
+            if (dirty != null) {
+                statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
+            } else {
+                val failed = mutableListOf<File>()
+                var recycleProtected = false
+                selectedFiles.toList().forEach { file ->
+                    if (file.isDirectory && containsRecycleDirectory(file) { isWithinDirectory(root, it) }) {
+                        recycleProtected = true
+                        failed.add(file)
+                    } else {
+                        val rootPath = file.absolutePath
+                        val wasDirectory = file.isDirectory
+                        val themeKeys = collectThemeKeysRecursively(file)
+                        val deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
+                        removeThemePrefs(themeKeys.filter { !File(it).exists() })
+                        tabs.filter { doc ->
+                            (doc.file.absolutePath == rootPath || (wasDirectory && doc.file.absolutePath.startsWith(rootPath + File.separator))) &&
+                                !doc.file.exists()
+                        }.forEach { doc ->
+                            tabs.remove(doc)
+                            if (selectedDocument == doc) selectedDocument = null
+                        }
+                        if (!deleted && file.exists()) failed.add(file)
+                    }
+                }
+                selectedFiles.clear()
+                selectedFiles.addAll(failed)
+                showActionMenu = failed.isNotEmpty()
+                statusMessage = when {
+                    recycleProtected -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
+                    failed.isEmpty() -> "Đã xóa các mục đã chọn"
+                    else -> "Không thể xóa hoàn toàn: ${failed.joinToString { it.name }}"
+                }
+                refreshKey++
+            }
             showBulkDeleteConfirm = false
         }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
 
     if (showExternalBulkDeleteConfirm) {
-        AlertDialog(onDismissRequest = { showExternalBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedExternalFiles.size} mục?") }, text = { Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } + if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "") }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
-            confirmButton = { Button(onClick = {
-                val hasOpen = selectedExternalFiles.any { item -> tabs.any { doc -> doc.isExternal && doc.externalUri == item.uri } }
-                if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trước khi xóa"
-                else {
-                    var allDeleted = true
-                    selectedExternalFiles.toList().forEach { item -> val ok = item.delete(); if (ok) themePrefs.edit().remove("external_theme:${item.uri}").apply() else allDeleted = false }
-                    selectedExternalFiles.clear(); statusMessage = if (allDeleted) "Đã xóa các mục đã chọn" else "Một số mục không thể xóa"; refreshKey++
-                }
-                showExternalBulkDeleteConfirm = false
-            }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } })
+        AlertDialog(
+            onDismissRequest = { showExternalBulkDeleteConfirm = false },
+            title = { Text("Xóa ${selectedExternalFiles.size} mục?") },
+            text = {
+                Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } +
+                    if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "")
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = {
+                    val hasOpen = selectedExternalFiles.any { item ->
+                        tabs.any { doc ->
+                            doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                                openPath == item.absolutePath ||
+                                    (item.isDirectory && openPath.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                            } == true
+                        }
+                    }
+                    if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
+                    else {
+                        val failed = mutableListOf<File>()
+                        selectedExternalFiles.toList().forEach { item ->
+                            val paths = externalTreePaths(item)
+                            val deleted = !isExternalRootFolder(item) && paths != null &&
+                                paths.all { isAllowedDevicePath(it) } && deleteExternalTreeSafely(item)
+                            if (deleted) removeExternalMetadata(paths!!.map { it.uri }) else failed.add(item)
+                        }
+                        selectedExternalFiles.clear()
+                        selectedExternalFiles.addAll(failed)
+                        showActionMenu = failed.isNotEmpty()
+                        statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
+                            else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+                        refreshKey++
+                    }
+                    showExternalBulkDeleteConfirm = false
+                }) { Text("Xóa") }
+            },
+            dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } }
+        )
     }
 
     if (infoFile != null) {
@@ -1971,7 +2773,7 @@ private fun MemoVaultApp(
                     Text("Đường dẫn: ${file.absolutePath}", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { infoFile = null }) { Text("Đóng") } }
         )
     }
@@ -1981,59 +2783,82 @@ private fun MemoVaultApp(
         val modified = item.lastModified().takeIf { it > 0L }
         AlertDialog(
             onDismissRequest = { infoExternal = null },
-            title = { Text("Thông tin tệp") },
+            title = { Text(if (item.isDirectory) "Thông tin thư mục" else "Thông tin tệp") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Tên: ${displayEntryName(item.name, item.isDirectory)}")
-                    Text("Ngày tạo: Không khả dụng từ nhà cung cấp lưu trữ")
+                    Text("Ngày tạo: Không khả dụng trên Android")
                     Text("Chỉnh sửa: ${modified?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
                     Text("Dung lượng: ${if (item.isDirectory) "Thư mục" else formatFileSize(item.length())}")
-                    Text("Định dạng: ${if (item.isDirectory) "Thư mục" else item.type ?: "TXT"}")
+                    Text("Định dạng: ${if (item.isDirectory) "Thư mục" else item.extension.uppercase().ifBlank { "TXT" }}")
                     Text("Vị trí: Bộ nhớ thiết bị")
-                    Text("URI: ${item.uri}", style = MaterialTheme.typography.bodySmall)
+                    Text("Đường dẫn: ${item.absolutePath}", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { infoExternal = null }) { Text("Đóng") } }
         )
     }
     if (createMode != null) {
+        val memoNameFocusRequester = remember(createMode) { FocusRequester() }
+        val keyboardController = LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(createMode) {
+            if (createMode == CreateMode.FILE) {
+                memoNameFocusRequester.requestFocus()
+                keyboardController?.show()
+            }
+        }
         AlertDialog(
             onDismissRequest = { createMode = null; newName = "" },
-            title = { Text(if (createMode == CreateMode.FILE) "📝 Tạo memo" else "Tạo thư mục") },
+            title = { Text(if (createMode == CreateMode.FILE) "📝 Tạo ghi chú" else "Tạo thư mục") },
             text = {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
+                    modifier = if (createMode == CreateMode.FILE) Modifier.focusRequester(memoNameFocusRequester) else Modifier,
                     singleLine = true,
                     label = { Text("Tên") }
                 )
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = ::createItem) { Text("Tạo") } },
             dismissButton = { TextButton(onClick = { createMode = null; newName = "" }) { Text("Hủy") } }
         )
     }
 
     if (fileAction != null) {
+        val renameFocusRequester = remember(actionFile) { FocusRequester() }
+        val renameKeyboard = LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(actionFile) {
+            if (actionFile != null) {
+                renameFocusRequester.requestFocus()
+                renameKeyboard?.show()
+            }
+        }
         AlertDialog(onDismissRequest = { fileAction = null; actionFile = null },
             title = { Text("Đổi tên") },
-            text = { OutlinedTextField(value = actionInput, onValueChange = { actionInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.extension.equals("txt", true)) Text(".txt") }) },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            text = { OutlinedTextField(value = androidx.compose.ui.text.input.TextFieldValue(actionInput, androidx.compose.ui.text.TextRange(actionInput.length)), onValueChange = { actionInput = it.text }, modifier = Modifier.focusRequester(renameFocusRequester), singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.isFile == true && actionFile?.extension.equals("txt", true)) Text(".txt") }) },
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
                 val src = actionFile!!
                 val entered = actionInput.trim()
                 val baseName = if (src.isFile && src.extension.equals("txt", true) && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
                 val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true)) "$baseName.txt" else entered)
-                val ok = runCatching { entered.isNotBlank() && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
+                val sourceWasDirectory = src.isDirectory
+                val oldRoot = src.absolutePath
+                val safeRename = !(sourceWasDirectory && isReservedRecycleFolderName(entered)) &&
+                    isSafeChildName(entered) &&
+                    isSafeChildName(renamed.name) &&
+                    isSafeChildPath(root, src.parentFile ?: root, renamed)
+                val ok = runCatching { safeRename && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
                 if (ok) {
-                    val oldRoot = src.absolutePath
-                    tabs.filter { doc -> doc.file.absolutePath == oldRoot || (src.isDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
-                        val oldKey = doc.file.absolutePath
+                    moveThemePrefsRecursively(src, renamed)
+                    migratePinnedMemoKeys("internal:$oldRoot", "internal:" + renamed.absolutePath, sourceWasDirectory)
+                    tabs.filter { doc -> doc.file.absolutePath == oldRoot || (sourceWasDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
                         val relative = doc.file.relativeTo(src).path
                         val newFile = if (relative == ".") renamed else File(renamed, relative)
-                        themePrefs.getString(oldKey, null)?.let { themePrefs.edit().remove(oldKey).putString(newFile.absolutePath, it).apply() }
-                        doc.file = newFile; doc.title = newFile.name
+                        doc.file = newFile
+                        doc.title = displayEntryName(newFile.name, false)
                     }
                     refreshKey++
                 }
@@ -2043,37 +2868,304 @@ private fun MemoVaultApp(
             dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
     }
     if (renameExternalFile != null) {
+        val externalRenameFocusRequester = remember(renameExternalFile) { FocusRequester() }
+        val externalRenameKeyboard = LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(renameExternalFile) {
+            if (renameExternalFile != null) {
+                externalRenameFocusRequester.requestFocus()
+                externalRenameKeyboard?.show()
+            }
+        }
+        val renamingDirectory = renameExternalFile?.isDirectory == true
         AlertDialog(
             onDismissRequest = { renameExternalFile = null; renameExternalInput = "" },
-            title = { Text("Đổi tên tệp trong bộ nhớ thiết bị") },
-            text = { OutlinedTextField(value = renameExternalInput, onValueChange = { renameExternalInput = it }, singleLine = true, label = { Text("Tên mới") }, suffix = { Text(".txt") }) },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            title = { Text(if (renamingDirectory) "Đổi tên thư mục" else "Đổi tên tệp") },
+            text = {
+                OutlinedTextField(
+                    value = androidx.compose.ui.text.input.TextFieldValue(renameExternalInput, androidx.compose.ui.text.TextRange(renameExternalInput.length)),
+                    onValueChange = { renameExternalInput = it.text },
+                    modifier = Modifier.focusRequester(externalRenameFocusRequester),
+                    singleLine = true,
+                    label = { Text("Tên mới") },
+                    suffix = { if (!renamingDirectory) Text(".txt") }
+                )
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
-                    val newName = if (entered.endsWith(".txt", true)) entered else "$entered.txt"
-                    if (source == null || entered.isBlank()) statusMessage = "Tên tệp không hợp lệ"
-                    else if (tabs.any { it.isExternal && it.externalUri == source.uri }) statusMessage = "Hãy đóng tệp trước khi đổi tên"
-                    else {
-                        val oldUri = source.uri
-                        val oldTheme = themePrefs.getString("external_theme:$oldUri", null)
-                        val ok = runCatching { source.renameTo(newName) }.getOrDefault(false)
-                        if (ok) {
-                            val renamed = source.parentFile?.findFile(newName)
-                            themePrefs.edit().remove("external_theme:$oldUri").apply()
-                            if (renamed != null && oldTheme != null) themePrefs.edit().putString("external_theme:${renamed.uri}", oldTheme).apply()
-                            statusMessage = "Đã đổi tên tệp"
-                            refreshKey++
-                        } else statusMessage = "Không thể đổi tên tệp tại vị trí này"
+                    val baseName = if (source?.isFile == true && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
+                    val newName = if (source?.isFile == true) "$baseName.txt" else entered
+                    val sourcePath = source?.uri?.path?.let(::File)
+                    val destination = if (sourcePath?.parentFile != null) File(sourcePath.parentFile, newName) else null
+                    val pathsBefore = sourcePath?.let(::externalTreePaths)
+                    val openSource = sourcePath != null && tabs.any { doc ->
+                        doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                            openPath == sourcePath.absolutePath ||
+                                (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                        } == true
+                    }
+                    val wasDirectory = sourcePath?.isDirectory == true
+                    val valid = source != null && sourcePath != null && destination != null &&
+                        !isExternalRootFolder(sourcePath) && isAllowedDevicePath(sourcePath) &&
+                        isSafeChildName(newName) &&
+                        !(sourcePath.isDirectory && isReservedRecycleFolderName(newName)) &&
+                        sourcePath.parentFile?.let { parent ->
+                            isAllowedDevicePath(parent) && isAllowedDevicePath(destination) &&
+                                !java.nio.file.Files.isSymbolicLink(destination.toPath()) &&
+                                runCatching { destination.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false)
+                        } == true
+                    when {
+                        !valid -> statusMessage = "Tên hoặc vị trí không hợp lệ"
+                        openSource -> statusMessage = "Hãy đóng các tệp đang mở trong mục này trước khi đổi tên"
+                        destination!!.exists() -> statusMessage = "Tên đã tồn tại"
+                        pathsBefore == null -> statusMessage = "Không thể truy cập đầy đủ nội dung thư mục"
+                        else -> {
+                            val ok = runCatching { sourcePath!!.renameTo(destination!!) }.getOrDefault(false)
+                            if (ok) {
+                                migrateExternalMetadata(sourcePath!!, destination!!, pathsBefore!!)
+                                statusMessage = if (wasDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
+                                refreshKey++
+                            } else statusMessage = "Không thể đổi tên tại vị trí này"
+                        }
                     }
                     renameExternalFile = null
                     renameExternalInput = ""
                 }) { Text("Đổi tên") }
             },
-            dismissButton = { TextButton(onClick = { renameExternalFile = null; renameExternalInput = "" }) { Text("Hủy") } }
+            dismissButton = {
+                TextButton(onClick = { renameExternalFile = null; renameExternalInput = "" }) { Text("Hủy") }
+            }
         )
     }
+
+    if (showSaveAsDialog && pendingSaveAs != null) {
+        val defaultDeviceFolder = externalFolder?.takeIf { it.uri != externalRoot?.uri && it.canWrite() && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
+            ?: deviceFolder("Documents") ?: deviceFolder("Download")
+        val deviceFolder = saveAsFolder ?: defaultDeviceFolder
+        val canSaveToDevice = deviceFolder?.canWrite() == true
+        AlertDialog(
+            onDismissRequest = { showSaveAsDialog = false; pendingSaveAs = null; showSaveAsFolderPicker = false },
+            title = { Text("Xuất bản sao") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = saveAsName,
+                        onValueChange = { saveAsName = it },
+                        singleLine = true,
+                        label = { Text("Tên tệp") },
+                        suffix = { Text(".txt") }
+                    )
+                    Text("Vị trí lưu", style = MaterialTheme.typography.labelLarge)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = saveAsTarget == "internal",
+                            onClick = { saveAsTarget = "internal" },
+                            shape = SegmentedButtonDefaults.itemShape(0, if (canSaveToDevice) 2 else 1),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = if (darkTheme) Color(0xFF3A4147) else Color(0xFFE1E6E9),
+                                activeContentColor = MaterialTheme.colorScheme.onSurface,
+                                inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) { Text("MemoVault") }
+                        if (canSaveToDevice) {
+                            SegmentedButton(
+                                selected = saveAsTarget == "device",
+                                onClick = { saveAsTarget = "device"; if (saveAsFolder == null || saveAsFolder?.uri == externalRoot?.uri) saveAsFolder = defaultDeviceFolder },
+                                shape = SegmentedButtonDefaults.itemShape(1, 2),
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = if (darkTheme) Color(0xFF3A4147) else Color(0xFFE1E6E9),
+                                    activeContentColor = MaterialTheme.colorScheme.onSurface,
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) { Text("Thiết bị") }
+                        }
+                    }
+                    val destinationLabel = if (saveAsTarget == "device" && canSaveToDevice) {
+                        "Bộ nhớ thiết bị · ${deviceFolder?.name ?: "thư mục hiện tại"}"
+                    } else {
+                        "MemoVault / Notes / ${(saveAsInternalFolder ?: currentFolder).relativeToOrNull(root)?.path ?: ""}"
+                    }
+                    Text(destinationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (saveAsTarget == "device" && canSaveToDevice) {
+                        TextButton(onClick = { showSaveAsFolderPicker = true }) { Text("Chọn thư mục lưu…") }
+                    } else {
+                        TextButton(onClick = { showSaveAsInternalFolderPicker = true }) { Text("Chọn thư mục lưu…") }
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = {
+                    val source = pendingSaveAs
+                    val typedName = saveAsName.trim()
+                    val baseName = if (typedName.endsWith(".txt", ignoreCase = true)) typedName.dropLast(4).trim() else typedName
+                    if (source == null || baseName.isBlank() || baseName.contains('/') || baseName.contains('\\')) {
+                        statusMessage = "Tên tệp không hợp lệ"
+                    } else {
+                        val fileName = "$baseName.txt"
+                        runCatching {
+                            if (saveAsTarget == "device") {
+                                check(canSaveToDevice && deviceFolder != null && deviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
+                                val destinationFile = File(deviceFolder!!.uri.path ?: error("Không xác định được thư mục đích"), fileName)
+                                check(!java.nio.file.Files.isSymbolicLink(destinationFile.toPath()) && isAllowedDevicePath(destinationFile) &&
+                                    runCatching { destinationFile.canonicalFile.parentFile == deviceFolder.canonicalFile }.getOrDefault(false)
+                                ) { "Chỉ có thể lưu trực tiếp trong Documents hoặc Download" }
+                                check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                check(destinationFile.createNewFile()) { "Không thể tạo tệp tại vị trí đã chọn" }
+                                try {
+                                    destinationFile.outputStream().use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
+                                } catch (error: Throwable) {
+                                    destinationFile.delete()
+                                    throw error
+                                }
+                            } else {
+                                val internalDestinationFolder = saveAsInternalFolder ?: currentFolder
+                                check(runCatching { val path = internalDestinationFolder.canonicalPath; val base = root.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false)) { "Chỉ có thể lưu trong MemoVault" }
+                                val destination = File(internalDestinationFolder, fileName)
+                                check(isSafeChildPath(root, internalDestinationFolder, destination)) { "Chỉ có thể lưu trực tiếp trong thư mục MemoVault đã chọn" }
+                                check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                source.copyTo(destination, overwrite = false)
+                            }
+                        }.onSuccess {
+                            refreshKey++
+                            statusMessage = "Đã xuất bản sao TXT"
+                        }.onFailure {
+                            statusMessage = it.message ?: "Không thể lưu bản sao TXT"
+                        }
+                    }
+                    showSaveAsDialog = false
+                    pendingSaveAs = null
+                }) { Text("Xuất bản sao") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveAsDialog = false; pendingSaveAs = null; showSaveAsFolderPicker = false }) { Text("Hủy") }
+            }
+        )
+    }
+
+    if (showSaveAsFolderPicker) {
+        val pickerRoot = externalRoot
+        val pickerFolder = saveAsFolder ?: deviceFolder("Documents") ?: deviceFolder("Download") ?: pickerRoot
+        val pickerPath = pickerFolder?.uri?.path?.let(::File)
+        val pickerIsStorageRoot = pickerPath != null && runCatching { pickerPath.canonicalFile == Environment.getExternalStorageDirectory().canonicalFile }.getOrDefault(false)
+        val childFolders = if (pickerIsStorageRoot) listOfNotNull(deviceFolder("Documents"), deviceFolder("Download")) else pickerFolder?.listFiles()
+            ?.filter { it.isDirectory && !it.name.equals(".recycle", true) && it.uri.path?.let(::File)?.let { f -> isAllowedDevicePath(f) } == true }
+            ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name.orEmpty(), b.name.orEmpty()) })
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = { showSaveAsFolderPicker = false },
+            title = { Text("Chọn thư mục lưu") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(
+                        if (pickerFolder?.uri?.scheme == "file") pickerFolder.uri.path.orEmpty()
+                        else pickerFolder?.name ?: "Bộ nhớ thiết bị",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (pickerFolder != null && pickerRoot != null && pickerFolder.uri != pickerRoot.uri) {
+                        TextButton(onClick = { saveAsFolder = pickerFolder.parentFile ?: pickerRoot }) { Text("↑ Thư mục cha") }
+                    }
+                    OutlinedTextField(value = saveAsNewFolderName, onValueChange = { saveAsNewFolderName = it }, singleLine = true, label = { Text("Tên thư mục mới") })
+                    TextButton(
+                        enabled = pickerPath != null && isAllowedDevicePath(pickerPath) && saveAsNewFolderName.isNotBlank(),
+                        onClick = {
+                            val parent = pickerPath
+                            val name = saveAsNewFolderName.trim()
+                            if (parent == null || !isAllowedDevicePath(parent) || !isSafeChildName(name) || isReservedRecycleFolderName(name)) {
+                                statusMessage = "Tên thư mục không hợp lệ"
+                            } else {
+                                val created = File(parent, name)
+                                if (java.nio.file.Files.isSymbolicLink(created.toPath()) || !isAllowedDevicePath(created) ||
+                                    runCatching { created.canonicalFile.parentFile != parent.canonicalFile }.getOrDefault(true)
+                                ) statusMessage = "Tên thư mục không hợp lệ"
+                                else if (created.exists()) statusMessage = "Tên thư mục đã tồn tại"
+                                else if (!created.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
+                                else {
+                                    saveAsFolder = created
+                                    saveAsNewFolderName = ""
+                                    refreshKey++
+                                    statusMessage = "Đã tạo thư mục"
+                                }
+                            }
+                        }
+                    ) { Text("Tạo thư mục mới") }
+                    if (childFolders.isEmpty()) Text("Không có thư mục con.", style = MaterialTheme.typography.bodySmall)
+                    childFolders.forEach { child ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { saveAsFolder = child }
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.FolderOpen, null, tint = appThemeAccent)
+                            Text(child.name ?: "Thư mục", Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(enabled = pickerPath != null && isAllowedDevicePath(pickerPath), onClick = { saveAsTarget = "device"; saveAsFolder = pickerFolder; showSaveAsFolderPicker = false }) { Text("Chọn thư mục này") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveAsFolderPicker = false }) { Text("Hủy") } }
+        )
+    }
+
+    if (showSaveAsInternalFolderPicker) {
+        val pickerFolder = (saveAsInternalFolder ?: currentFolder).canonicalFile
+        val rootFolder = root.canonicalFile
+        val childFolders = pickerFolder.listFiles()
+            ?.filter { it.isDirectory && !isInsideRecycleDirectory(it) && !it.name.equals(".recycle", true) && runCatching { val path = it.canonicalPath; val base = rootFolder.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false) }
+            ?.sortedWith(Comparator { a, b -> compareVietnameseNames(a.name, b.name) })
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = { showSaveAsInternalFolderPicker = false },
+            title = { Text("Chọn thư mục lưu") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(
+                        "MemoVault / Notes / ${pickerFolder.relativeToOrNull(rootFolder)?.path ?: ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (pickerFolder != rootFolder) {
+                        TextButton(onClick = { saveAsInternalFolder = pickerFolder.parentFile?.takeIf { parent -> runCatching { val path = parent.canonicalPath; val base = rootFolder.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false) } ?: rootFolder }) { Text("↑ Thư mục cha") }
+                    }
+                    if (childFolders.isEmpty()) Text("Không có thư mục con.", style = MaterialTheme.typography.bodySmall)
+                    childFolders.forEach { child ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable { saveAsInternalFolder = child }
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.FolderOpen, null, tint = appThemeAccent)
+                            Text(child.name, Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = { saveAsInternalFolder = pickerFolder; saveAsTarget = "internal"; showSaveAsInternalFolderPicker = false }) { Text("Chọn thư mục này") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveAsInternalFolderPicker = false }) { Text("Hủy") } }
+        )
+    }
+
+    if (showCalculator) {
+        CalculatorDialog(onDismiss = { showCalculator = false })
+    }
+
     if (showFindDialog && selectedDocument != null) {
         val doc = selectedDocument!!
         val editorRevision = doc.editorRevision.value
@@ -2088,7 +3180,7 @@ private fun MemoVaultApp(
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
                 Text("Tìm thấy $matchCount kết quả · Sora Editor sẽ đánh dấu các vị trí khớp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
-        }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+        }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2122,78 +3214,151 @@ private fun MemoVaultApp(
     }
 
 
+    fun cancelAppSettings() {
+        val snapshot = appSettingsSnapshot
+        if (snapshot != null) {
+            onThemeChange(snapshot.darkTheme)
+            appTheme = snapshot.appTheme
+            defaultMemoIcon = snapshot.defaultMemoIcon
+            defaultFolderIcon = snapshot.defaultFolderIcon
+            themePrefs.edit()
+                .putString("setting_app_theme", snapshot.appTheme)
+                .putString("setting_default_memo_icon", snapshot.defaultMemoIcon)
+                .putString("setting_default_folder_icon", snapshot.defaultFolderIcon)
+                .apply()
+            refreshKey++
+        }
+        appSettingsSnapshot = null
+        showAppSettings = false
+    }
+
+    fun cancelEditorSettings() {
+        val snapshot = editorSettingsSnapshot
+        if (snapshot != null) {
+            showLineNumbers = snapshot.lineNumbers
+            fontSize = snapshot.fontSize
+            fontFamily = snapshot.fontFamily
+            snapshot.document?.let { doc ->
+                snapshot.editorTheme?.let { theme ->
+                    doc.editorTheme.value = theme
+                    themePrefs.edit().putString(documentThemeKey(doc), theme).apply()
+                }
+            }
+            savedThemes.clear()
+            savedThemes.addAll(snapshot.savedThemes)
+            themePrefs.edit()
+                .putBoolean("setting_line_numbers", snapshot.lineNumbers)
+                .putInt("setting_font_size", snapshot.fontSize)
+                .putString("setting_font_family", snapshot.fontFamily)
+                .putString("_saved_theme_list", snapshot.savedThemes.joinToString("\n"))
+                .apply()
+        }
+        editorSettingsSnapshot = null
+        showEditorSettings = false
+    }
+
     if (showAppSettings) {
-        AlertDialog(onDismissRequest = { showAppSettings = false }, title = { Text("Cài đặt MemoVault") },
+        AlertDialog(onDismissRequest = { cancelAppSettings() }, title = { Text("Cài đặt MemoVault") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Giao diện sáng/tối", Modifier.weight(1f))
-                        Switch(checked = darkTheme, onCheckedChange = onThemeChange)
+                        Switch(checked = darkTheme, onCheckedChange = onThemeChange, colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF59636D), checkedTrackColor = Color(0xFFCFD6DA), uncheckedThumbColor = Color(0xFF89939B), uncheckedTrackColor = Color(0xFFE6E9EB)))
                     }
-                    Text("App theme")
-                    Text("Chỉ áp dụng cho màn hình chờ, quản lý memo và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Giao diện ứng dụng")
+                    Text("Chỉ áp dụng cho màn hình chờ, quản lý ghi chú và thanh điều hướng.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
-                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        modifier = Modifier.fillMaxWidth().height(196.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        items(listOf("Rosewood", "Terracotta", "Apricot", "Amber", "Olive", "Moss", "Emerald", "Jade", "Lagoon", "Ocean", "Azure", "Cobalt", "Periwinkle", "Iris", "Violet", "Orchid", "Berry", "Ruby", "Rose", "Lilac", "SteelBlue", "Slate", "Graphite", "Taupe", "Sandstone", "Aqua")) { theme ->
-                            val tint = when (theme) {
-                                "Rosewood" -> Color(0xFFA85D68)
-                                "Terracotta" -> Color(0xFFB96F52)
-                                "Apricot" -> Color(0xFFD18A62)
-                                "Amber" -> Color(0xFFB9853D)
-                                "Olive" -> Color(0xFF858B4A)
-                                "Moss" -> Color(0xFF66845B)
-                                "Emerald" -> Color(0xFF39856F)
-                                "Jade" -> Color(0xFF3D958B)
-                                "Lagoon" -> Color(0xFF3E8F9E)
-                                "Ocean" -> Color(0xFF397C9D)
-                                "Azure" -> Color(0xFF397FB7)
-                                "Cobalt" -> Color(0xFF416BB0)
-                                "Periwinkle" -> Color(0xFF6678B8)
-                                "Iris" -> Color(0xFF7566A8)
-                                "Violet" -> Color(0xFF8565A5)
-                                "Orchid" -> Color(0xFFA06B9B)
-                                "Berry" -> Color(0xFFA65379)
-                                "Ruby" -> Color(0xFFB64F5B)
-                                "Rose" -> Color(0xFFC07C91)
-                                "Lilac" -> Color(0xFF927EBB)
-                                "SteelBlue" -> Color(0xFF647F98)
-                                "Slate" -> Color(0xFF647987)
-                                "Graphite" -> Color(0xFF59636D)
-                                "Taupe" -> Color(0xFF8A7768)
-                                "Sandstone" -> Color(0xFFB39A79)
-                                "Aqua" -> Color(0xFF64A6A3)
-                                else -> Color(0xFF59636D)
-                            }
-                            Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp))
-                                .background(Color.White).clickable { appTheme = theme }
-                                .then(if (appTheme == theme) Modifier.drawBehind {
-                                    drawRoundRect(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-                                } else Modifier), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(27.dp).clip(RoundedCornerShape(7.dp)).background(tint))
+                        items(appThemePalette) { option ->
+                            val theme = option.first
+                            val tint = option.second
+                            val selectionOutline = MaterialTheme.colorScheme.onSurface
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(30.dp).clip(CircleShape).background(tint)
+                                        .clickable { appTheme = theme }
+                                        .then(if (appTheme == theme) Modifier.drawBehind {
+                                            drawCircle(selectionOutline, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                                            drawCircle(tint, radius = size.minDimension / 2f - 2.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                                        } else Modifier)
+                                )
                             }
                         }
                     }
+                    HorizontalDivider()
                     TextButton(onClick = {
                         colorPickerTarget = "app"
                         pickerColor = appThemeAccent
                         showColorPicker = true
                     }) { Icon(Icons.Default.Palette, null); Text("  Chọn màu tùy chỉnh") }
+                    Text("Biểu tượng mặc định", style = MaterialTheme.typography.titleSmall)
+                    Text("Đổi biểu tượng mặc định cho thư mục và TXT. Biểu tượng đã tùy chỉnh riêng được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Thư mục", Modifier.weight(1f))
+                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon, strokeScale = 0.68f)
+                        TextButton(onClick = { defaultIconPickerTarget = "folder"; showDefaultIconPicker = true }) { Text("Thay đổi") }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("TXT / Ghi chú", Modifier.weight(1f))
+                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon, strokeScale = 0.68f)
+                        TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
+                    }
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
-            confirmButton = { Button(onClick = { showAppSettings = false }) { Text("Hoàn tất") } },
-            dismissButton = { TextButton(onClick = { showAppSettings = false }) { Text("Đóng") } }
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+            confirmButton = { Button(onClick = { appSettingsSnapshot = null; showAppSettings = false }) { Text("Hoàn tất") } },
+            dismissButton = { TextButton(onClick = { cancelAppSettings() }) { Text("Hủy") } }
+        )
+    }
+
+    if (showDefaultIconPicker) {
+        val memoTarget = defaultIconPickerTarget == "memo"
+        val options = if (memoTarget) defaultMemoIconOptions else defaultFolderIconOptions
+        AlertDialog(onDismissRequest = { showDefaultIconPicker = false },
+            title = { Text(if (memoTarget) "Biểu tượng mặc định cho TXT / Ghi chú" else "Biểu tượng mặc định cho thư mục") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.chunked(3).forEach { optionRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            optionRow.forEach { option ->
+                                val chosen = (if (memoTarget) defaultMemoIcon else defaultFolderIcon) == option.first
+                                val optionBackground = when {
+                                    chosen && darkTheme -> Color(0xFF3A4147)
+                                    chosen -> Color(0xFFDCE3E7)
+                                    darkTheme -> Color(0xFF252B30)
+                                    else -> Color(0xFFECEFF1)
+                                }
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(optionBackground)
+                                    .clickable {
+                                        if (memoTarget) { defaultMemoIcon = option.first; themePrefs.edit().putString("setting_default_memo_icon", option.first).apply() }
+                                        else { defaultFolderIcon = option.first; themePrefs.edit().putString("setting_default_folder_icon", option.first).apply() }
+                                        refreshKey++
+                                        showDefaultIconPicker = false
+                                    }.padding(vertical = 12.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    MemoVaultFileIcon(!memoTarget, MaterialTheme.colorScheme.onSurface, Modifier.size(40.dp), option.first)
+                                }
+                            }
+                            repeat(3-optionRow.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { showDefaultIconPicker = false }) { Text("Đóng") } },
+            containerColor = if (darkTheme) Color(0xFF20262B) else Color(0xFFF5F6F7),
+            tonalElevation = 0.dp
         )
     }
 
     if (showColorPicker) {
         AlertDialog(
             onDismissRequest = { showColorPicker = false },
-            title = { Text("Chọn màu theme") },
+            title = { Text("Chọn màu giao diện") },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (colorPickerTarget == "app") {
@@ -2211,7 +3376,7 @@ private fun MemoVaultApp(
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerDarkColor))
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerLightColor))
                         }
-                        Text("Hai màu được áp dụng đúng các vị trí tương ứng của theme mặc định.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Hai màu được áp dụng đúng các vị trí tương ứng của giao diện mặc định.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -2225,46 +3390,84 @@ private fun MemoVaultApp(
                             val lightHex = "#%06X".format(pickerLightColor.toArgb() and 0xFFFFFF)
                             doc.editorTheme.value = "Custom|$darkHex|$lightHex"
                             themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
-                            statusMessage = "Đã áp dụng theme màu tùy chỉnh"
+                            statusMessage = "Đã áp dụng giao diện màu tùy chỉnh"
                         }
                     }
                     showColorPicker = false
                 }) { Text("Áp dụng") }
             },
             dismissButton = { TextButton(onClick = { showColorPicker = false }) { Text("Hủy") } },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0),
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         )
     }
 
+    if (showMemoIconPicker) {
+        val activeDoc = selectedDocument
+        val iconKey = activeDoc?.let { if (it.isExternal) "memo_icon:external:${it.externalUri}" else "memo_icon:internal:${it.file.absolutePath}" }
+        AlertDialog(
+            onDismissRequest = { showMemoIconPicker = false },
+            title = { Text("Biểu tượng ghi chú") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text("Chọn biểu tượng hiển thị cho tệp trên màn hình MemoVault.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    memoIconOptions.chunked(6).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            row.forEach { glyph ->
+                                TextButton(onClick = {
+                                    if (iconKey != null) themePrefs.edit().putString(iconKey, glyph).apply()
+                                    showMemoIconPicker = false
+                                    refreshKey++
+                                }, contentPadding = PaddingValues(3.dp), modifier = Modifier.size(44.dp)) {
+                                    Text(glyph, fontSize = 23.sp)
+                                }
+                            }
+                            repeat(6 - row.size) { Spacer(Modifier.size(44.dp)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (iconKey != null) themePrefs.edit().remove(iconKey).apply()
+                    showMemoIconPicker = false
+                    refreshKey++
+                }) { Text("Dùng biểu tượng mặc định") }
+            },
+            dismissButton = { TextButton(onClick = { showMemoIconPicker = false }) { Text("Đóng") } }
+        )
+    }
+
     if (showEditorSettings) {
-        AlertDialog(onDismissRequest = { showEditorSettings = false }, title = { Text("Cài đặt trình soạn thảo") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+        AlertDialog(onDismissRequest = { cancelEditorSettings() }, title = { Text("Cài đặt trình soạn thảo") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Hiển thị số dòng", Modifier.weight(1f))
-                    Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it })
+                    Switch(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF59636D), checkedTrackColor = Color(0xFFCFD6DA), uncheckedThumbColor = Color(0xFF89939B), uncheckedTrackColor = Color(0xFFE6E9EB)))
                 }
                 Text("Cỡ chữ: $fontSize sp")
-                Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt().coerceIn(10, 20) }, valueRange = 10f..20f, steps = 9)
+                Slider(value = fontSize.toFloat(), onValueChange = { fontSize = it.toInt().coerceIn(10, 20) }, valueRange = 10f..20f, steps = 9, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                 Text("Phông chữ")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("Sans", "Serif", "Monospace").forEachIndexed { i, f ->
                         SegmentedButton(selected = fontFamily == f, onClick = { fontFamily = f },
-                            shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(if (f == "Monospace") "Code" else f) }
+                            shape = SegmentedButtonDefaults.itemShape(i, 3), colors = SegmentedButtonDefaults.colors(activeContainerColor = Color(0xFFE1E6E9), activeContentColor = Color(0xFF39434B), inactiveContainerColor = Color(0xFFF0F2F3), inactiveContentColor = Color(0xFF59636D))) { Text(when (f) { "Sans" -> "Sans"; "Serif" -> "Serif"; else -> "Code" }) }
                     }
                 }
-                Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
-                Text("Khi bật giao diện tối, mọi theme sẽ tạm hiển thị bằng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Màu nền riêng cho tệp đang mở", style = MaterialTheme.typography.titleSmall)
+                    Text("Giao diện tối sẽ tạm dùng nền tối.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 val activeDoc = selectedDocument
-                val fileThemes = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon")
+                val fileThemes = fileThemePresets
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    modifier = Modifier.fillMaxWidth().height(124.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    columns = GridCells.Fixed(6),
+                    modifier = Modifier.fillMaxWidth().height(144.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(fileThemes) { theme ->
-                        ThemeSwatch(theme, activeDoc?.editorTheme?.value == theme, onClick = {
+                        ThemeSwatch(theme, activeDoc?.editorTheme?.value == theme, appThemeAccent, onClick = {
                             activeDoc?.let { doc ->
                                 doc.editorTheme.value = theme
                                 themePrefs.edit().putString(documentThemeKey(doc), theme).apply()
@@ -2272,99 +3475,98 @@ private fun MemoVaultApp(
                         })
                     }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = {
                     colorPickerTarget = "memo"
                     val initialColors = activeDoc?.let { themeTileColors(it.editorTheme.value, appThemeAccent) }
-                    pickerDarkColor = initialColors?.first ?: Color(0xFF51458E)
-                    pickerLightColor = initialColors?.second ?: Color(0xFFF0EDF9)
+                    pickerDarkColor = initialColors?.first ?: appThemeAccent
+                    pickerLightColor = initialColors?.second ?: appThemeAccent.copy(alpha = 0.14f).compositeOver(Color.White)
                     pickerColorSlot = "dark"
                     showColorPicker = true
-                }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo theme từ màu") }
-                TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm theme") }
+                }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo giao diện từ màu") }
+                TextButton(onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Chọn ảnh làm giao diện") }
+                }
                 if (activeDoc?.editorTheme?.value?.startsWith("Photo|") == true) {
                     val parts = activeDoc.editorTheme.value.split("|")
-                    var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1.2f) }
+                    var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1f) }
                     var cropX by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
                     var cropY by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(5)?.toFloatOrNull() ?: 0f) }
-                    var cropDim by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f) }
-                    var cropOpacity by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(parts.getOrNull(9)?.toFloatOrNull() ?: 0.92f) }
+                    var cropBlur by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f) }
                     var cropBrightness by remember(activeDoc, parts.getOrNull(1)) {
                         mutableStateOf(parts.getOrNull(10)?.toFloatOrNull() ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f))
                     }
                     val cropPreview = remember(parts.getOrNull(1)) { parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                     if (cropPreview != null) {
                         Box(Modifier.width(112.dp).height(196.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp))) {
-                            Image(cropPreview, contentDescription = "Xem trước vùng ảnh đã cắt", modifier = Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = cropZoom; scaleY = cropZoom
-                                translationX = cropX * size.width * 0.35f
-                                translationY = cropY * size.height * 0.35f
-                                alpha = cropOpacity
-                            }, contentScale = ContentScale.Crop)
+                            PhotoThemeImage(cropPreview, cropZoom, cropX, cropY, cropBlur, Modifier.fillMaxSize(), onPanChange = { x, y -> cropX = x; cropY = y })
                             if (cropBrightness < 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -cropBrightness)))
                             else if (cropBrightness > 0f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = cropBrightness)))
                         }
                     }
                     Text("Điều chỉnh vùng ảnh nền", style = MaterialTheme.typography.titleSmall)
                     Text("Thu phóng: ${"%.1f".format(cropZoom)}×")
-                    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..2.5f)
+                    Slider(value = cropZoom, onValueChange = { cropZoom = it }, valueRange = 1f..2.5f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Dịch ngang")
-                    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f)
+                    Slider(value = cropX, onValueChange = { cropX = it }, valueRange = -1f..1f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Dịch dọc")
-                    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f)
+                    Slider(value = cropY, onValueChange = { cropY = it }, valueRange = -1f..1f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     Text("Độ sáng / tối: ${(50 + cropBrightness * 50 / 0.90f).toInt().coerceIn(0, 100)}%")
-                    Slider(value = cropBrightness, onValueChange = { cropBrightness = it }, valueRange = -0.90f..0.90f)
-                    Text("Độ mờ ảnh: ${(cropOpacity * 100).toInt()}%")
-                    Slider(value = cropOpacity, onValueChange = { cropOpacity = it }, valueRange = 0.05f..1f)
+                    Slider(value = cropBrightness, onValueChange = { cropBrightness = it }, valueRange = -0.90f..0.90f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
+                    Text("Độ nhòe ảnh: ${"%.1f".format(cropBlur)} dp")
+                    Slider(value = cropBlur, onValueChange = { cropBlur = it }, valueRange = 0f..24f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     TextButton(onClick = {
                         val cropBitmap = parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it) }
                         val palette = cropBitmap?.let { extractPhotoTilePalette(it, cropZoom, cropX, cropY) }
-                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|$cropDim|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#F0EDF9"}|$cropOpacity|$cropBrightness"
+                        activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|${parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f}|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#FFFFFF"}|$cropBlur|$cropBrightness|blur-v1"
                         themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = {
                     activeDoc?.let { doc ->
                         if (savedThemes.none { it == doc.editorTheme.value }) {
                             savedThemes.add(doc.editorTheme.value)
                             themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
                         }
-                        statusMessage = "Đã lưu theme"
+                        statusMessage = "Đã lưu giao diện"
                     }
-                }, enabled = activeDoc != null) { Text("Lưu theme này") }
+                }, enabled = activeDoc != null) { Text("Lưu giao diện này") }
                 TextButton(onClick = {
+                    editorSettingsSnapshot = null
                     showEditorSettings = false
                     showThemeManager = true
-                }) { Text("Quản lý theme đã lưu (${savedThemes.size})") }
-                Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của theme; ảnh được làm dịu để giữ độ dễ đọc.",
+                }) { Text("Quản lý giao diện đã lưu (${savedThemes.size})") }
+                }
+                Text("Màu nền được lưu riêng theo từng tệp. Chữ tự chuyển sáng/tối theo độ sáng của giao diện; độ nhòe ảnh độc lập với độ sáng/tối và không làm ảnh trong suốt.",
                     style = MaterialTheme.typography.bodySmall)
-            } }, containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
-            confirmButton = { Button(onClick = { showEditorSettings = false }) { Text("Áp dụng") } }, dismissButton = { TextButton(onClick = { showEditorSettings = false }) { Text("Đóng") } })
+            } }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+            confirmButton = { Button(onClick = { editorSettingsSnapshot = null; showEditorSettings = false }) { Text("Hoàn tất") } },
+            dismissButton = { TextButton(onClick = { cancelEditorSettings() }) { Text("Hủy") } })
     }
     if (showThemeManager) {
         AlertDialog(
             onDismissRequest = { showThemeManager = false },
-            title = { Text("Quản lý theme riêng") },
+            title = { Text("Quản lý giao diện riêng") },
             text = {
-                if (savedThemes.isEmpty()) Text("Chưa có theme nào được lưu.")
+                if (savedThemes.isEmpty()) Text("Chưa có giao diện nào được lưu.")
                 else Column(Modifier.verticalScroll(rememberScrollState())) {
                     savedThemes.chunked(4).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { entry ->
-                                val known = listOf("Default", "Paper", "Mint", "Lavender", "Ocean", "Rose", "Sage", "Mocha", "Midnight", "Peach", "Plum", "Aqua", "Lemon", "Custom")
-                                val value = if (entry.startsWith("Photo|") || entry.substringBefore("|") in known) entry else entry.substringAfter("|", "Default")
+                                val value = resolveSavedFileTheme(entry)
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, onClick = {
+                                    ThemeSwatch(value, selectedDocument?.editorTheme?.value == value, appThemeAccent, onClick = {
                                         selectedDocument?.let { doc ->
                                             doc.editorTheme.value = value
                                             themePrefs.edit().putString(documentThemeKey(doc), value).apply()
-                                            statusMessage = "Đã áp dụng theme"
+                                            statusMessage = "Đã áp dụng giao diện"
                                         }
                                     })
                                     IconButton(onClick = {
                                         savedThemes.remove(entry)
                                         themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
                                     }, modifier = Modifier.align(Alignment.TopEnd).size(22.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Xóa theme", modifier = Modifier.size(13.dp))
+                                        Icon(Icons.Default.Close, contentDescription = "Xóa giao diện", modifier = Modifier.size(13.dp))
                                     }
                                 }
                             }
@@ -2374,7 +3576,7 @@ private fun MemoVaultApp(
                     }
                 }
             },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { showThemeManager = false }) { Text("Hoàn tất") } }
         )
     }
@@ -2386,8 +3588,8 @@ private fun MemoVaultApp(
                 documentToClose = null
             },
             title = { Text("Có thay đổi chưa lưu") },
-            text = { Text("Bạn muốn lưu nội dung trước khi đóng tab này không?") },
-            containerColor = if (darkTheme) Color(0xFF2B3238) else Color(0xFFEBEEF0), tonalElevation = 0.dp,
+            text = { Text("Bạn muốn lưu nội dung trước khi đóng thẻ này không?") },
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
                     val doc = closingDoc
@@ -2449,106 +3651,339 @@ private fun MemoSeparator(color: Color) {
 }
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
-private fun FileTile(file: File, selected: Boolean, theme: String, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val colors = themeTileColors(theme, folderTint)
-    val isMemo = file.isFile
-    val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
-    Card(
-        modifier = Modifier.fillMaxWidth().height(tileHeight),
-        shape = RoundedCornerShape(13.dp),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(androidx.compose.ui.unit.Dp.Hairline, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
-                .padding(horizontal = 6.dp)
-        ) {
-            if (columns == 2) {
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        displayEntryName(file.name, !isMemo),
-                        modifier = Modifier.weight(1f),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+private fun FileBrowserToolbar(
+    itemCount: Int,
+    horizontalPadding: Int,
+    verticalPadding: Int,
+    showActionMenu: Boolean,
+    showSortMenu: Boolean,
+    onToggleActionMenu: () -> Unit,
+    onDismissSort: () -> Unit,
+    accent: Color,
+    selectAllEnabled: Boolean,
+    selectAllDescription: String,
+    onSelectAll: () -> Unit,
+    hasSelection: Boolean,
+    canPaste: Boolean,
+    canShowInfo: Boolean,
+    canRename: Boolean,
+    canTogglePin: Boolean,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
+    hasClipboard: Boolean,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onPaste: () -> Unit,
+    onInfo: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onCancelClipboard: () -> Unit,
+    onOpenSort: () -> Unit,
+    sortMode: SortMode,
+    sortDescending: Boolean,
+    onSortModeChange: (SortMode) -> Unit,
+    onSortDescendingChange: (Boolean) -> Unit
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding.dp, vertical = verticalPadding.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!showActionMenu) Text("$itemCount mục", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+            if (showActionMenu && canTogglePin) {
+                Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clickable(onClick = onTogglePin)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
+                        Icons.Default.Star,
+                        if (isPinned) "Bỏ ghim" else "Ghim",
+                        tint = Color(0xFFE0A52B),
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        displayEntryName(file.name, !isMemo),
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
-                        ),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
-                    )
+                    Text("Ghim", style = MaterialTheme.typography.labelMedium, color = Color.Black)
                 }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    Modifier.width(1.dp).height(18.dp)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                )
+                Spacer(Modifier.width(12.dp))
             }
-            if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
+            if (showActionMenu) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End)) {
+                    IconButton(modifier = Modifier.size(30.dp), enabled = selectAllEnabled, onClick = onSelectAll) { Icon(Icons.Default.CheckCircle, selectAllDescription, tint = accent) }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCopy) { Icon(Icons.Default.ContentCopy, "Sao chép") }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onCut) { Icon(Icons.Default.ContentCut, "Cắt") }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = canShowInfo, onClick = onInfo) { Icon(Icons.Rounded.StickyNote2, "Thông tin", tint = if (canShowInfo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = canRename, onClick = onRename) { RenameIBeamIcon(if (canRename) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                    IconButton(modifier = Modifier.size(30.dp), enabled = hasSelection, onClick = onDelete) { Icon(Icons.Default.Delete, "Xóa", tint = if (hasSelection) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) }
+                    if (hasClipboard) IconButton(modifier = Modifier.size(30.dp), onClick = onCancelClipboard) { Icon(Icons.Default.Close, "Hủy cắt/sao chép") }
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (canPaste) IconButton(modifier = Modifier.size(30.dp), onClick = onPaste) {
+                Icon(Icons.Default.ContentPaste, "Dán", tint = accent)
+            }
+            IconButton(modifier = Modifier.size(30.dp), onClick = onToggleActionMenu) { Icon(Icons.Default.MoreVert, "Thao tác") }
+            Box {
+                IconButton(modifier = Modifier.size(30.dp), onClick = onOpenSort) { Icon(Icons.Default.Sort, "Sắp xếp") }
+                DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSort, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.NAME) "✓ Tên" else "Tên") }, onClick = { onSortModeChange(SortMode.NAME); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.MODIFIED) "✓ Ngày sửa đổi" else "Ngày sửa đổi") }, onClick = { onSortModeChange(SortMode.MODIFIED); onDismissSort() })
+                    DropdownMenuItem(text = { Text(if (sortMode == SortMode.SIZE) "✓ Dung lượng" else "Dung lượng") }, onClick = { onSortModeChange(SortMode.SIZE); onDismissSort() })
+                    DropdownMenuItem(text = { Text(nextSortDirectionLabel(sortMode, sortDescending)) }, onClick = { onSortDescendingChange(!sortDescending); onDismissSort() })
+                }
             }
         }
     }
 }
 
 @Composable
+private fun RenameIBeamIcon(tint: Color) {
+    Canvas(Modifier.size(20.dp)) {
+        val stroke = 2.dp.toPx()
+        val centerX = size.width / 2f
+        val top = 2.dp.toPx()
+        val bottom = size.height - top
+        val cap = 6.dp.toPx()
+        drawLine(tint, androidx.compose.ui.geometry.Offset(centerX, top), androidx.compose.ui.geometry.Offset(centerX, bottom), strokeWidth = stroke)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(centerX - cap / 2f, top), androidx.compose.ui.geometry.Offset(centerX + cap / 2f, top), strokeWidth = stroke)
+        drawLine(tint, androidx.compose.ui.geometry.Offset(centerX - cap / 2f, bottom), androidx.compose.ui.geometry.Offset(centerX + cap / 2f, bottom), strokeWidth = stroke)
+    }
+}
+
+@Composable
+private fun FileBrowserStatusRow(
+    selectedCount: Int,
+    clipboardCount: Int,
+    clipboardIsCut: Boolean,
+    showActionMenu: Boolean,
+    onCancelClipboard: () -> Unit
+) {
+    if (selectedCount > 0 || clipboardCount > 0) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                buildString {
+                    if (selectedCount > 0) append("$selectedCount mục đã chọn")
+                    if (clipboardCount > 0) {
+                        if (isNotEmpty()) append(" · ")
+                        append("Đang ${if (clipboardIsCut) "cắt" else "sao chép"} $clipboardCount mục")
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            if (clipboardCount > 0 && !showActionMenu) TextButton(onClick = onCancelClipboard) { Text("Hủy") }
+        }
+    }
+}
+
+internal val defaultMemoIconOptions = listOf(
+    "file_text" to "Tờ giấy có dòng", "file_blank" to "Tờ giấy trơn",
+    "notebook_pen" to "Sổ ghi chú", "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép",
+    "sticky_note" to "Giấy ghi chú", "file_pen" to "Tờ giấy có bút"
+)
+internal val defaultFolderIconOptions = listOf(
+    "folder" to "Thư mục", "folder_open" to "Thư mục mở", "folder_check" to "Thư mục đã đánh dấu", "folder_heart" to "Thư mục yêu thích"
+)
+
+internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
+
+@Composable
+private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier, iconStyle: String = if (isFolder) "folder" else "notebook_pen", strokeScale: Float = 1f) {
+    Canvas(modifier) {
+        val w=size.width; val h=size.height; val sw=(w*.075f*strokeScale).coerceAtLeast(1.dp.toPx())
+        val stroke=androidx.compose.ui.graphics.drawscope.Stroke(width=sw,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
+        fun line(x1:Float,y1:Float,x2:Float,y2:Float,width:Float=sw){drawLine(tint,androidx.compose.ui.geometry.Offset(w*x1,h*y1),androidx.compose.ui.geometry.Offset(w*x2,h*y2),width)}
+        if(isFolder){
+            val folder=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.20f);lineTo(w*.42f,h*.20f);lineTo(w*.52f,h*.32f);lineTo(w*.88f,h*.32f);lineTo(w*.88f,h*.70f);quadraticTo(w*.88f,h*.78f,w*.80f,h*.78f);lineTo(w*.18f,h*.78f);quadraticTo(w*.11f,h*.78f,w*.11f,h*.70f);lineTo(w*.11f,h*.28f);quadraticTo(w*.11f,h*.20f,w*.19f,h*.20f);close()}
+            if(iconStyle=="folder_open"){
+                val back=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.25f);lineTo(w*.43f,h*.25f);lineTo(w*.53f,h*.36f);lineTo(w*.88f,h*.36f);lineTo(w*.78f,h*.76f);lineTo(w*.15f,h*.76f);close()};drawPath(back,tint,style=stroke)
+                val front=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.39f);lineTo(w*.89f,h*.39f);lineTo(w*.77f,h*.76f);lineTo(w*.12f,h*.76f);close()};drawPath(front,tint,style=stroke)
+            }else{drawPath(folder,tint,style=stroke)
+                if(iconStyle=="folder_check"){line(.38f,.52f,.48f,.62f);line(.48f,.62f,.68f,.41f)}
+                if(iconStyle=="folder_heart"){val heart=androidx.compose.ui.graphics.Path().apply{moveTo(w*.62f,h*.47f);cubicTo(w*.48f,h*.35f,w*.36f,h*.52f,w*.62f,h*.69f);cubicTo(w*.88f,h*.52f,w*.76f,h*.35f,w*.62f,h*.47f)};drawPath(heart,tint,style=stroke)}
+            }
+        }else{
+            val page=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.09f);lineTo(w*.61f,h*.09f);lineTo(w*.82f,h*.30f);lineTo(w*.82f,h*.88f);quadraticTo(w*.82f,h*.94f,w*.75f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.15f,h*.94f,w*.15f,h*.87f);lineTo(w*.15f,h*.16f);quadraticTo(w*.15f,h*.09f,w*.22f,h*.09f);close()}
+            when(iconStyle){
+                "notebook_pen","notebook"->{val book=androidx.compose.ui.graphics.Path().apply{moveTo(w*.25f,h*.12f);lineTo(w*.73f,h*.12f);quadraticTo(w*.82f,h*.12f,w*.82f,h*.22f);lineTo(w*.82f,h*.86f);quadraticTo(w*.82f,h*.93f,w*.73f,h*.93f);lineTo(w*.25f,h*.93f);quadraticTo(w*.18f,h*.93f,w*.18f,h*.84f);lineTo(w*.18f,h*.21f);quadraticTo(w*.18f,h*.12f,w*.25f,h*.12f);close()};drawPath(book,tint,style=stroke);for(i in 0..2)line(.32f,.37f+i*.16f,.67f,.37f+i*.16f,sw*.8f);if(iconStyle=="notebook_pen"){line(.56f,.78f,.83f,.51f,sw*1.25f);line(.54f,.81f,.61f,.78f,sw)}else{for(i in 0..3)line(.13f,.28f+i*.17f,.23f,.28f+i*.17f,sw)}}
+                "clipboard"->{drawPath(page,tint,style=stroke);line(.40f,.10f,.40f,.22f);line(.40f,.10f,.62f,.10f);line(.62f,.10f,.62f,.22f);for(i in 0..2)line(.30f,.43f+i*.16f,.68f,.43f+i*.16f,sw*.8f)}
+                "sticky_note"->{val note=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.12f);lineTo(w*.70f,h*.12f);lineTo(w*.86f,h*.28f);lineTo(w*.86f,h*.78f);lineTo(w*.70f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.14f,h*.94f,w*.14f,h*.86f);lineTo(w*.14f,h*.20f);quadraticTo(w*.14f,h*.12f,w*.22f,h*.12f);close()};drawPath(note,tint,style=stroke);line(.70f,.12f,.70f,.29f);line(.70f,.29f,.86f,.29f)}
+                else->{drawPath(page,tint,style=stroke);line(.61f,.10f,.61f,.31f);line(.61f,.31f,.81f,.31f);when(iconStyle){"file_text"->for(i in 0..2)line(.30f,.48f+i*.14f,.68f,.48f+i*.14f,sw*.8f);"file_type"->{line(.38f,.53f,.68f,.53f);line(.53f,.53f,.53f,.78f);line(.44f,.78f,.62f,.78f)};"file_pen"->{line(.38f,.73f,.72f,.40f,sw*1.3f);line(.34f,.78f,.43f,.76f,sw)}}}
+            }
+        }
+    }
+}
+@Composable
+private fun TailEllipsizedText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle,
+    color: Color
+) {
+    val textMeasurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier = modifier) {
+        val availableWidth = constraints.maxWidth
+        val displayText = remember(text, availableWidth, style) {
+            if (textMeasurer.measure(AnnotatedString(text), style = style, maxLines = 1).size.width <= availableWidth) {
+                text
+            } else {
+                var low = 0
+                var high = text.length
+                while (low < high) {
+                    val mid = (low + high + 1) / 2
+                    val candidate = "…${text.takeLast(mid)}"
+                    val candidateWidth = textMeasurer.measure(AnnotatedString(candidate), style = style, maxLines = 1).size.width
+                    if (candidateWidth <= availableWidth) low = mid else high = mid - 1
+                }
+                "…${text.takeLast(low)}"
+            }
+        }
+        Text(
+            displayText,
+            modifier = Modifier.fillMaxWidth(),
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
+        )
+    }
+}
+
+@Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolean, columns: Int, folderTint: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileTile(
+    file: File,
+    selected: Boolean,
+    pinned: Boolean,
+    fileIcon: String?,
+    theme: String,
+    columns: Int,
+    folderTint: Color,
+    folderTextColor: Color,
+    defaultMemoIcon: String,
+    defaultFolderIcon: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     val colors = themeTileColors(theme, folderTint)
-    val isMemo = item.isFile
+    BrowserGridTile(
+        entryName = file.name,
+        isMemo = file.isFile,
+        selected = selected,
+        pinned = pinned,
+        fileIcon = fileIcon,
+        theme = theme,
+        columns = columns,
+        folderTint = folderTint,
+        folderTextColor = folderTextColor,
+        defaultMemoIcon = defaultMemoIcon,
+        defaultFolderIcon = defaultFolderIcon,
+        selectedBorderColor = if (file.isFile) colors.first else folderTint,
+        onClick = onClick,
+        onLongClick = onLongClick
+    )
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun ExternalFileTile(
+    item: File,
+    theme: String,
+    selected: Boolean,
+    pinned: Boolean,
+    fileIcon: String?,
+    columns: Int,
+    folderTint: Color,
+    folderTextColor: Color,
+    defaultMemoIcon: String,
+    defaultFolderIcon: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    BrowserGridTile(
+        entryName = item.name.orEmpty(),
+        isMemo = item.isFile,
+        selected = selected,
+        pinned = pinned,
+        fileIcon = fileIcon,
+        theme = theme,
+        columns = columns,
+        folderTint = folderTint,
+        folderTextColor = folderTextColor,
+        defaultMemoIcon = defaultMemoIcon,
+        defaultFolderIcon = defaultFolderIcon,
+        selectedBorderColor = folderTint,
+        onClick = onClick,
+        onLongClick = onLongClick
+    )
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun BrowserGridTile(
+    entryName: String,
+    isMemo: Boolean,
+    selected: Boolean,
+    pinned: Boolean,
+    fileIcon: String?,
+    theme: String,
+    columns: Int,
+    folderTint: Color,
+    folderTextColor: Color,
+    defaultMemoIcon: String,
+    defaultFolderIcon: String,
+    selectedBorderColor: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val colors = themeTileColors(theme, folderTint)
     val tileHeight = when (columns) { 2 -> 48.dp; 3 -> 72.dp; else -> 96.dp }
     Card(
-        modifier = Modifier.fillMaxWidth().height(tileHeight),
+        modifier = Modifier.fillMaxWidth().requiredHeight(tileHeight),
         shape = RoundedCornerShape(13.dp),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else if (isMemo) BorderStroke(1.dp, colors.first) else null,
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+        border = if (selected) BorderStroke(2.dp, selectedBorderColor) else null,
+        colors = CardDefaults.cardColors(containerColor = if (selected) folderTint.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface)
     ) {
         Box(
             modifier = Modifier.fillMaxSize().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent)
+                .background(if (selected) folderTint.copy(alpha = 0.06f) else Color.Transparent)
                 .padding(horizontal = 6.dp)
         ) {
             if (columns == 2) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
-                    )
+                    val memoIcon = resolveMemoTileIcon(isMemo, fileIcon)
+                    Box(
+                        modifier = Modifier.width(34.dp).height(34.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (memoIcon != null) {
+                            Text(memoIcon, fontSize = 21.sp, modifier = Modifier.size(26.dp), textAlign = TextAlign.Center)
+                        } else {
+                            MemoVaultFileIcon(
+                                isFolder = !isMemo,
+                                tint = if (isMemo) colors.first else folderTint,
+                                modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
+                                iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        displayEntryName(item.name, !isMemo),
+                        displayEntryName(entryName, !isMemo),
                         modifier = Modifier.weight(1f),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal)
+                            else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium),
+                        color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
+                        textAlign = TextAlign.Start,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             } else {
@@ -2557,28 +3992,34 @@ private fun ExternalFileTile(item: DocumentFile, theme: String, selected: Boolea
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        if (isMemo) Icons.Default.Description else Icons.Default.FolderOpen,
-                        contentDescription = if (isMemo) "Memo" else "Thư mục",
-                        tint = folderTint,
-                        modifier = Modifier.size(if (isMemo) 22.dp else 26.dp)
-                    )
+                    val memoIcon = resolveMemoTileIcon(isMemo, fileIcon)
+                    if (memoIcon != null) {
+                        Text(memoIcon, fontSize = 21.sp, modifier = Modifier.height(26.dp))
+                    } else {
+                        MemoVaultFileIcon(
+                            isFolder = !isMemo,
+                            tint = if (isMemo) colors.first else folderTint,
+                            modifier = Modifier.size(if (isMemo) 28.dp else 34.dp),
+                            iconStyle = if (isMemo) defaultMemoIcon else defaultFolderIcon
+                        )
+                    }
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        displayEntryName(item.name, !isMemo),
+                        displayEntryName(entryName, !isMemo),
                         modifier = Modifier.fillMaxWidth().then(
                             if (columns == 4) Modifier.heightIn(min = if (isMemo) 26.dp else 32.dp) else Modifier
                         ),
-                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
-                            else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (isMemo) colors.first else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center, maxLines = if (columns == 3) 1 else 2, overflow = TextOverflow.Ellipsis
+                        style = if (isMemo) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Normal)
+                            else MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium),
+                        color = if (isMemo) resolveMemoFilenameColor(theme, folderTextColor, colors.first) else folderTextColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = if (columns == 4) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            if (selected) {
-                Icon(Icons.Default.CheckCircle, "Đã chọn", tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
+            if (pinned && isMemo) {
+                Icon(Icons.Default.Star, "Đã ghim", tint = Color(0xFFE0A52B), modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
             }
         }
     }

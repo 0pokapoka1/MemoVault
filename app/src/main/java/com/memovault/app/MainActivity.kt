@@ -161,11 +161,24 @@ private class MemoVaultTextActionWindow(
 ) : EditorTextActionWindow(targetEditor) {
 
     init {
-        val root = getView()
+        val root = getView() as? android.widget.LinearLayout
+            ?: error("Sora text action root layout changed")
         val scroll = root.getChildAt(0) as? android.widget.HorizontalScrollView
             ?: error("Sora text action layout changed: horizontal scroll view not found")
         val actions = scroll.getChildAt(0) as? android.widget.LinearLayout
             ?: error("Sora text action layout changed: action row not found")
+
+        // Keep all native Sora actions visible within its 230dp popup width.
+        // Four 40dp native actions + two 35dp arrow controls = 230dp.
+        for (index in 0 until actions.childCount) {
+            val child = actions.getChildAt(index)
+            val params = child.layoutParams as android.widget.LinearLayout.LayoutParams
+            params.width = (targetEditor.dpUnit * 40f).toInt()
+            child.layoutParams = params
+        }
+        scroll.layoutParams = scroll.layoutParams.apply {
+            width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
 
         val movements = listOf(
             "←" to SelectionMovement.LEFT,
@@ -175,6 +188,7 @@ private class MemoVaultTextActionWindow(
             val button = android.widget.TextView(targetEditor.context).apply {
                 text = symbol
                 textSize = 20f
+                includeFontPadding = false
                 gravity = android.view.Gravity.CENTER
                 isClickable = true
                 isFocusable = true
@@ -194,8 +208,8 @@ private class MemoVaultTextActionWindow(
                     setBackgroundResource(selectableBackground.resourceId)
                 }
                 layoutParams = android.widget.LinearLayout.LayoutParams(
-                    (targetEditor.dpUnit * 40f).toInt(),
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    (targetEditor.dpUnit * 35f).toInt(),
+                    (targetEditor.dpUnit * 45f).toInt()
                 )
                 setOnClickListener {
                     targetEditor.requestFocus()
@@ -207,7 +221,8 @@ private class MemoVaultTextActionWindow(
                     }
                 }
             }
-            actions.addView(button)
+            // Keep arrow controls outside Sora's scroll area so neither can be clipped.
+            root.addView(button)
         }
     }
 

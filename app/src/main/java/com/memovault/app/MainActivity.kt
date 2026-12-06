@@ -13,6 +13,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
@@ -386,6 +388,122 @@ internal fun nextSortDirectionLabel(mode: SortMode, sortReversed: Boolean): Stri
         SortMode.MODIFIED, SortMode.SIZE -> sortReversed
     }
     return if (nextOrderIsDescending) "Giảm dần" else "Tăng dần"
+}
+
+
+@Composable
+private fun ToolbarLineIcon(
+    icon: String,
+    contentDescription: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier.semantics { this.contentDescription = contentDescription }) {
+        val unit = minOf(size.width, size.height) / 24f
+        val ox = (size.width - 24f * unit) / 2f
+        val oy = (size.height - 24f * unit) / 2f
+        fun point(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(ox + x * unit, oy + y * unit)
+        val strokeWidth = 1.9f * unit
+        val outline = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = strokeWidth,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(tint, point(x1, y1), point(x2, y2), strokeWidth)
+        }
+        fun shape(block: androidx.compose.ui.graphics.Path.() -> Unit) {
+            drawPath(androidx.compose.ui.graphics.Path().apply(block), tint, style = outline)
+        }
+        fun circle(x: Float, y: Float, radius: Float) {
+            drawCircle(tint, radius * unit, point(x, y), style = outline)
+        }
+        when (icon) {
+            "arrow-left" -> {
+                line(19f, 12f, 5f, 12f)
+                shape { moveTo(point(12f, 5f)); lineTo(point(5f, 12f)); lineTo(point(12f, 19f)) }
+            }
+            "chevron-down" -> shape {
+                moveTo(point(6f, 9f)); lineTo(point(12f, 15f)); lineTo(point(18f, 9f))
+            }
+            "chevron-up" -> shape {
+                moveTo(point(6f, 15f)); lineTo(point(12f, 9f)); lineTo(point(18f, 15f))
+            }
+            "image" -> {
+                drawRoundRect(
+                    tint, topLeft = point(3f, 4f),
+                    size = androidx.compose.ui.geometry.Size(18f * unit, 16f * unit),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f * unit),
+                    style = outline
+                )
+                circle(8f, 9f, 1.4f)
+                shape {
+                    moveTo(point(4.5f, 18f)); lineTo(point(10f, 12f))
+                    lineTo(point(13f, 15f)); lineTo(point(16f, 11f)); lineTo(point(20f, 16f))
+                }
+            }
+            "save" -> {
+                shape {
+                    moveTo(point(5f, 3f)); lineTo(point(16f, 3f)); lineTo(point(21f, 8f))
+                    lineTo(point(21f, 20f)); lineTo(point(3f, 20f)); lineTo(point(3f, 5f))
+                    lineTo(point(5f, 3f))
+                }
+                shape {
+                    moveTo(point(7f, 3.5f)); lineTo(point(7f, 9f)); lineTo(point(17f, 9f))
+                    lineTo(point(17f, 4f))
+                }
+                shape {
+                    moveTo(point(7f, 20f)); lineTo(point(7f, 13f)); lineTo(point(17f, 13f))
+                    lineTo(point(17f, 20f))
+                }
+            }
+            "undo" -> {
+                shape { moveTo(point(9f, 7f)); lineTo(point(4f, 12f)); lineTo(point(9f, 17f)) }
+                shape {
+                    moveTo(point(4.5f, 12f)); lineTo(point(14f, 12f))
+                    cubicTo(point(18f, 12f), point(20f, 14f), point(20f, 17f))
+                }
+            }
+            "redo" -> {
+                shape { moveTo(point(15f, 7f)); lineTo(point(20f, 12f)); lineTo(point(15f, 17f)) }
+                shape {
+                    moveTo(point(19.5f, 12f)); lineTo(point(10f, 12f))
+                    cubicTo(point(6f, 12f), point(4f, 14f), point(4f, 17f))
+                }
+            }
+            "edit" -> {
+                shape {
+                    moveTo(point(4f, 20f)); lineTo(point(5f, 15f)); lineTo(point(16.5f, 3.5f))
+                    lineTo(point(20.5f, 7.5f)); lineTo(point(9f, 19f)); lineTo(point(4f, 20f))
+                }
+                line(14f, 6f, 18f, 10f)
+            }
+            "search" -> {
+                circle(10.5f, 10.5f, 6.5f)
+                line(15.5f, 15.5f, 21f, 21f)
+            }
+            "close" -> {
+                line(6f, 6f, 18f, 18f)
+                line(18f, 6f, 6f, 18f)
+            }
+            "palette" -> {
+                shape {
+                    moveTo(point(12f, 3f))
+                    cubicTo(point(7f, 3f), point(3f, 7f), point(3f, 12f))
+                    cubicTo(point(3f, 17f), point(7f, 21f), point(12f, 21f))
+                    lineTo(point(14f, 21f))
+                    cubicTo(point(16f, 21f), point(17f, 19f), point(16f, 17f))
+                    cubicTo(point(15f, 15f), point(17f, 14f), point(19f, 14f))
+                    cubicTo(point(21f, 14f), point(22f, 12f), point(21f, 10f))
+                    cubicTo(point(20f, 6f), point(16f, 3f), point(12f, 3f))
+                }
+                circle(7.5f, 10f, 0.8f)
+                circle(10f, 7f, 0.8f)
+                circle(15f, 7.5f, 0.8f)
+                circle(18f, 10.5f, 0.8f)
+            }
+        }
+    }
 }
 
 private fun themeStatusBarColor(theme: String, fallback: Color): Color {
@@ -1668,7 +1786,7 @@ private fun MemoVaultApp(
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(39.dp)) {
-                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(22.1.dp))
+                            ToolbarLineIcon("arrow-left", "Thoát tệp về danh sách", MaterialTheme.colorScheme.onSurface, Modifier.size(22.1.dp))
                         }
                         Text(
                             activeDoc.title,
@@ -1681,7 +1799,7 @@ private fun MemoVaultApp(
                         )
                         Box {
                             IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(39.dp)) {
-                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", modifier = Modifier.size(27.6.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                                ToolbarLineIcon("chevron-down", "Danh sách tệp đang mở", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(27.6.dp))
                             }
                             DropdownMenu(
                                 expanded = showOpenFilesMenu,
@@ -1723,7 +1841,7 @@ private fun MemoVaultApp(
                     ) {
                         activeDoc.editorRevision.value
                         IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(30.4.dp)) {
-                            Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                            ToolbarLineIcon("image", "Chọn biểu tượng cho ghi chú", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(19.2.dp))
                         }
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
                             val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
@@ -1732,7 +1850,7 @@ private fun MemoVaultApp(
                                     .onSuccess { statusMessage = "Đã lưu" }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
-                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Save, contentDescription = "Lưu", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
+                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("save", "Lưu", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(19.2.dp)) }
                         Text(
                             if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f),
@@ -1745,34 +1863,34 @@ private fun MemoVaultApp(
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác", modifier = Modifier.size(19.2.dp)) }
+                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("undo", "Hoàn tác", if (activeDoc.editor?.canUndo() == true && isEditing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f), Modifier.size(19.2.dp)) }
                         IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
                             activeDoc.editor?.redo()
                             activeDoc.editor?.text?.toString()?.let {
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại", modifier = Modifier.size(19.2.dp)) }
+                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("redo", "Làm lại", if (activeDoc.editor?.canRedo() == true && isEditing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f), Modifier.size(19.2.dp)) }
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(30.4.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                            ToolbarLineIcon("edit", if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(19.2.dp))
                         }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế", modifier = Modifier.size(19.2.dp)) }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("search", "Tìm và thay thế", MaterialTheme.colorScheme.onSurface, Modifier.size(19.2.dp)) }
                         if (searchActive && activeDoc.searchResultCount.value > 0) {
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoPrevious()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(27.2.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước", modifier = Modifier.size(19.2.dp)) }
+                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-up", "Kết quả trước", MaterialTheme.colorScheme.onSurface, Modifier.size(19.2.dp)) }
                             Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f))
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoNext()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(27.2.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp", modifier = Modifier.size(19.2.dp)) }
+                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-down", "Kết quả tiếp", MaterialTheme.colorScheme.onSurface, Modifier.size(19.2.dp)) }
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.stopSearch()
                                 activeDoc.searchResultCount.value = 0
                                 searchActive = false
                                 searchResultIndex = 0
-                            }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu", modifier = Modifier.size(19.2.dp)) }
+                            }, modifier = Modifier.size(24.dp)) { ToolbarLineIcon("close", "Bỏ đánh dấu", MaterialTheme.colorScheme.onSurface, Modifier.size(19.2.dp)) }
                         }
                         IconButton(onClick = {
                             editorSettingsSnapshot = EditorSettingsSnapshot(
@@ -1780,7 +1898,7 @@ private fun MemoVaultApp(
                             )
                             showEditorSettings = true
                         }, modifier = Modifier.size(30.4.dp)) {
-                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                            ToolbarLineIcon("palette", "Tùy chỉnh giao diện", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(19.2.dp))
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))

@@ -1610,39 +1610,43 @@ private fun MemoVaultApp(
                     )
                 }
                 if (tabs.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        tabs.forEach { tab ->
-                            val isActiveTab = selectedDocument == tab
-                            val tabAccent = if (darkTheme) MaterialTheme.colorScheme.outline else themeAccent(tab.editorTheme.value, appThemeAccent)
-                            Surface(
-                                shape = RoundedCornerShape(13.dp),
-                                color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    width = if (isActiveTab) 1.2.dp else 0.8.dp,
-                                    color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.9f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
-                                )
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(start = 7.dp, end = 2.dp)
-                                ) {
-                                    Text(
-                                        text = tab.title + if (!tab.savedState.value) " •" else "",
-                                        modifier = Modifier.width(82.dp).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val tabWidth = ((maxWidth - 26.dp) / 3).coerceAtLeast(96.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            tabs.forEach { tab ->
+                                val isActiveTab = selectedDocument == tab
+                                val tabAccent = if (darkTheme) MaterialTheme.colorScheme.outline else themeAccent(tab.editorTheme.value, appThemeAccent)
+                                Surface(
+                                    modifier = Modifier.width(tabWidth),
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.16f)
+                                    else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        width = if (isActiveTab) 1.2.dp else 0.8.dp,
+                                        color = if (isActiveTab && !darkTheme) tabAccent.copy(alpha = 0.9f)
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
                                     )
-                                    IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Đóng thẻ", modifier = Modifier.size(13.dp))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(start = 7.dp, end = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = tab.title + if (!tab.savedState.value) " •" else "",
+                                            modifier = Modifier.weight(1f).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "Đóng thẻ", modifier = Modifier.size(13.dp))
+                                        }
                                     }
                                 }
                             }

@@ -672,70 +672,90 @@ private fun fileThemeContentBackgroundColor(theme: String, darkTheme: Boolean, f
     }
 }
 
+private data class FileThemePalette(
+    val background: Color,
+    val text: Color,
+    val secondaryText: Color,
+    val accent: Color,
+    val divider: Color,
+    val saved: Color,
+    val unsaved: Color
+)
+
+private fun fileThemePalette(
+    theme: String,
+    darkTheme: Boolean,
+    fallbackBackground: Color,
+    fallbackAccent: Color = Color(0xFF59636D)
+): FileThemePalette {
+    val parts = theme.split("|")
+    val id = parts.firstOrNull() ?: "Default"
+    val background = when {
+        darkTheme && id != "Photo" && id != "Custom" -> Color(0xFF171C20)
+        id == "Photo" -> {
+            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }
+                .getOrDefault(fallbackBackground)
+            val brightness = (parts.getOrNull(10)?.toFloatOrNull()
+                ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f)).coerceIn(-0.90f, 0.90f)
+            if (brightness < 0f) Color(base.red * (1f + brightness), base.green * (1f + brightness), base.blue * (1f + brightness))
+            else Color(
+                base.red + (1f - base.red) * brightness,
+                base.green + (1f - base.green) * brightness,
+                base.blue + (1f - base.blue) * brightness
+            )
+        }
+        else -> fileThemeContentBackgroundColor(theme, false, fallbackBackground)
+    }
+    val text = when {
+        id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
+        id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)
+        darkTheme -> Color(0xFFE5E9EC)
+        else -> when (id) {
+            "Paper" -> Color(0xFF332F29)
+            "Mint" -> Color(0xFF29463B)
+            "Lavender" -> Color(0xFF39314F)
+            "Red" -> Color(0xFF67302E)
+            "Night" -> Color(0xFFE6E8F0)
+            "Ocean" -> Color(0xFF18394F)
+            "Rose" -> Color(0xFF56313D)
+            "Sage" -> Color(0xFF2F4433)
+            "Mocha" -> Color(0xFF49372C)
+            "Midnight" -> Color(0xFFE8EDF8)
+            "Emerald" -> Color(0xFF1D4638)
+            "Cloud", "Gray" -> Color(0xFF39434B)
+            "Sky" -> Color(0xFF294761)
+            "Peach" -> Color(0xFF593B2D)
+            "Plum" -> Color(0xFF4C354B)
+            "Cocoa" -> Color(0xFF4B392E)
+            "Aqua", "Lagoon" -> Color(0xFF254B49)
+            "Slate" -> Color(0xFF344653)
+            "Lemon", "Citrine" -> Color(0xFF514722)
+            "Yellow" -> Color(0xFF57451A)
+            "Blue" -> Color(0xFF263D5C)
+            "Blossom" -> Color(0xFF583746)
+            "Carbon" -> Color(0xFF303941)
+            else -> MaterialColorFallback.onSurface(fallbackAccent)
+        }
+    }
+    val accentCandidate = themeAccent(theme, fallbackAccent)
+    val accent = readableForeground(accentCandidate, background, 3.0f)
+    val secondary = readableForeground(text.copy(alpha = 0.72f), background, 4.0f)
+    val divider = text.copy(alpha = if (darkTheme) 0.16f else 0.12f)
+    val saved = readableForeground(if (darkTheme) Color(0xFF83B99A) else Color(0xFF47765B), background, 3.0f)
+    val unsaved = readableForeground(if (darkTheme) Color(0xFFE5A09A) else Color(0xFFB4534B), background, 3.0f)
+    return FileThemePalette(background, text, secondary, accent, divider, saved, unsaved)
+}
+
+private object MaterialColorFallback {
+    fun onSurface(fallback: Color): Color = if (relativeLuminance(fallback) < 0.45f) Color(0xFF332F29) else Color(0xFF303941)
+}
+
 private fun fileThemeTitleBarColor(
     theme: String,
     darkTheme: Boolean,
     fallbackBackground: Color,
     fallbackText: Color
-): Color {
-    val parts = theme.split("|")
-    val id = parts.firstOrNull() ?: "Default"
-    val contentBackground = if (darkTheme && id != "Photo" && id != "Custom") {
-        Color(0xFF171C20)
-    } else when (id) {
-        "Paper" -> Color(0xFFFFF8E9)
-        "Mint" -> Color(0xFFECF8F2)
-        "Lavender" -> Color(0xFFF2EEFC)
-        "Red" -> Color(0xFFFFECEB)
-        "Night" -> Color(0xFF1D2029)
-        "Ocean" -> Color(0xFFEAF4FA)
-        "Rose" -> Color(0xFFFFF0F2)
-        "Sage" -> Color(0xFFEEF4EC)
-        "Mocha" -> Color(0xFFF4EDE4)
-        "Midnight" -> Color(0xFF171F32)
-        "Emerald" -> Color(0xFFE9F4EF)
-        "Cloud" -> Color(0xFFF1F3F5)
-        "Sky" -> Color(0xFFEAF3FB)
-        "Peach" -> Color(0xFFFFF1E8)
-        "Plum" -> Color(0xFFF5EDF5)
-        "Cocoa" -> Color(0xFFF2EAE3)
-        "Aqua" -> Color(0xFFE8F5F4)
-        "Slate" -> Color(0xFFE9EEF2)
-        "Lemon" -> Color(0xFFFFF8DE)
-        "Yellow" -> Color(0xFFFFF7D6)
-        "Blue" -> Color(0xFFEAF2FC)
-        "Gray" -> Color(0xFFEFF1F3)
-        "Blossom" -> Color(0xFFFFF0F5)
-        "Lagoon" -> Color(0xFFE5F5F4)
-        "Citrine" -> Color(0xFFFFF8D9)
-        "Carbon" -> Color(0xFFE8EAED)
-        "Custom" -> themeTileColors(theme, fallbackText).second
-        "Photo" -> {
-            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }
-                .getOrDefault(fallbackBackground)
-            val brightness = (parts.getOrNull(10)?.toFloatOrNull()
-                ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f)).coerceIn(-0.90f, 0.90f)
-            if (brightness < 0f) {
-                Color(base.red * (1f + brightness), base.green * (1f + brightness), base.blue * (1f + brightness))
-            } else {
-                Color(
-                    base.red + (1f - base.red) * brightness,
-                    base.green + (1f - base.green) * brightness,
-                    base.blue + (1f - base.blue) * brightness
-                )
-            }
-        }
-        else -> if (darkTheme) Color(0xFF171C20) else fallbackBackground
-    }
-    if (id == "Custom") {
-        val savedTitleColor = parts.getOrNull(3)?.takeIf { it.isNotBlank() }?.let {
-            runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
-        }
-        if (savedTitleColor != null) return savedTitleColor
-    }
-    val filenameColor = themeAccent(theme, fallbackText)
-    return blendTitleSurface(contentBackground, filenameColor)
-}
+): Color = fileThemePalette(theme, darkTheme, fallbackBackground, fallbackText).background
 private fun bestContrastingForeground(background: Color): Color {
     val dark = Color(0xFF202020)
     return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
@@ -1887,16 +1907,17 @@ private fun MemoVaultApp(
                 }
                 val activeDoc = selectedDocument
                 if (activeDoc != null) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                    val toolbarPalette = fileThemePalette(activeDoc.editorTheme.value, darkTheme, appSurfaceColor, appThemeAccent)
+                    HorizontalDivider(color = toolbarPalette.divider)
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .background(fileThemeTitleBarColor(activeDoc.editorTheme.value, darkTheme, appSurfaceColor, appThemeAccent))
+                            .background(toolbarPalette.background)
                             .padding(horizontal = 4.dp, vertical = 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(39.dp)) {
-                            ToolbarLineIcon("arrow-left", "Thoát tệp về danh sách", MaterialTheme.colorScheme.onSurface, Modifier.size(20.dp))
+                            ToolbarLineIcon("arrow-left", "Thoát tệp về danh sách", toolbarPalette.text, Modifier.size(20.dp))
                         }
                         Text(
                             activeDoc.title,
@@ -1905,11 +1926,11 @@ private fun MemoVaultApp(
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.15f),
                             fontWeight = FontWeight.SemiBold,
-                            color = themeAccent(activeDoc.editorTheme.value, appThemeAccent)
+                            color = toolbarPalette.accent
                         )
                         Box {
                             IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(39.dp)) {
-                                ToolbarLineIcon("chevron-down", "Danh sách tệp đang mở", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(20.dp))
+                                ToolbarLineIcon("chevron-down", "Danh sách tệp đang mở", toolbarPalette.accent, Modifier.size(20.dp))
                             }
                             DropdownMenu(
                                 expanded = showOpenFilesMenu,
@@ -1938,20 +1959,20 @@ private fun MemoVaultApp(
                         Text(
                             if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 1.15f),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = toolbarPalette.secondaryText,
                             modifier = Modifier.padding(end = 8.dp)
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                    HorizontalDivider(color = toolbarPalette.divider)
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .background(fileThemeContentBackgroundColor(activeDoc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background))
+                            .background(toolbarPalette.background)
                             .padding(start = 10.dp, end = 12.dp, top = 0.8.dp, bottom = 0.8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         activeDoc.editorRevision.value
                         IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(30.4.dp)) {
-                            ToolbarLineIcon("image", "Chọn biểu tượng cho ghi chú", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(20.dp))
+                            ToolbarLineIcon("image", "Chọn biểu tượng cho ghi chú", toolbarPalette.accent, Modifier.size(20.dp))
                         }
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
                             val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
@@ -1960,11 +1981,11 @@ private fun MemoVaultApp(
                                     .onSuccess { statusMessage = "Đã lưu" }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
-                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("save", "Lưu", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(20.dp)) }
+                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("save", "Lưu", toolbarPalette.accent, Modifier.size(20.dp)) }
                         Text(
                             if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f),
-                            color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                            color = if (activeDoc.savedState.value) toolbarPalette.saved else toolbarPalette.unsaved
                         )
                         Spacer(Modifier.weight(1f))
                         IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
@@ -1973,7 +1994,7 @@ private fun MemoVaultApp(
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("undo", "Hoàn tác", if (activeDoc.editor?.canUndo() == true && isEditing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f), Modifier.size(20.dp)) }
+                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("undo", "Hoàn tác", if (activeDoc.editor?.canUndo() == true && isEditing) toolbarPalette.text else toolbarPalette.text.copy(alpha = 0.38f), Modifier.size(20.dp)) }
                         IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
                             activeDoc.editor?.redo()
                             activeDoc.editor?.text?.toString()?.let {
@@ -1982,25 +2003,25 @@ private fun MemoVaultApp(
                             }
                         }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("redo", "Làm lại", if (activeDoc.editor?.canRedo() == true && isEditing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f), Modifier.size(20.dp)) }
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(30.4.dp)) {
-                            ToolbarLineIcon("edit", if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(20.dp))
+                            ToolbarLineIcon("edit", if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", toolbarPalette.accent, Modifier.size(20.dp))
                         }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("search", "Tìm và thay thế", MaterialTheme.colorScheme.onSurface, Modifier.size(20.dp)) }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("search", "Tìm và thay thế", toolbarPalette.text, Modifier.size(20.dp)) }
                         if (searchActive && activeDoc.searchResultCount.value > 0) {
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoPrevious()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-up", "Kết quả trước", MaterialTheme.colorScheme.onSurface, Modifier.size(20.dp)) }
+                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-up", "Kết quả trước", toolbarPalette.text, Modifier.size(20.dp)) }
                             Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f))
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoNext()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-down", "Kết quả tiếp", MaterialTheme.colorScheme.onSurface, Modifier.size(20.dp)) }
+                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-down", "Kết quả tiếp", toolbarPalette.text, Modifier.size(20.dp)) }
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.stopSearch()
                                 activeDoc.searchResultCount.value = 0
                                 searchActive = false
                                 searchResultIndex = 0
-                            }, modifier = Modifier.size(24.dp)) { ToolbarLineIcon("close", "Bỏ đánh dấu", MaterialTheme.colorScheme.onSurface, Modifier.size(20.dp)) }
+                            }, modifier = Modifier.size(24.dp)) { ToolbarLineIcon("close", "Bỏ đánh dấu", toolbarPalette.text, Modifier.size(20.dp)) }
                         }
                         IconButton(onClick = {
                             editorSettingsSnapshot = EditorSettingsSnapshot(
@@ -2008,10 +2029,10 @@ private fun MemoVaultApp(
                             )
                             showEditorSettings = true
                         }, modifier = Modifier.size(30.4.dp)) {
-                            ToolbarLineIcon("palette", "Tùy chỉnh giao diện", themeAccent(activeDoc.editorTheme.value, appThemeAccent), Modifier.size(20.dp))
+                            ToolbarLineIcon("palette", "Tùy chỉnh giao diện", toolbarPalette.accent, Modifier.size(20.dp))
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                    HorizontalDivider(color = toolbarPalette.divider)
                 }
             }
         }
@@ -2030,62 +2051,8 @@ private fun MemoVaultApp(
                 val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
                 val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
                 val photoColor = runCatching { photoHex?.let { Color(android.graphics.Color.parseColor(it)) } }.getOrNull()
-                val editorColors = if (darkTheme && themeId != "Photo" && themeId != "Custom") {
-                    Color(0xFF171C20) to Color(0xFFE4E9EC)
-                } else when (themeId) {
-                    "Paper" -> Color(0xFFFFF8E9) to Color(0xFF40382D)
-                    "Mint" -> Color(0xFFECF8F2) to Color(0xFF24463B)
-                    "Lavender" -> Color(0xFFF2EEFC) to Color(0xFF39314F)
-                    "Red" -> Color(0xFFFFECEB) to Color(0xFF67302E)
-                    "Night" -> Color(0xFF1D2029) to Color(0xFFE6E8F0)
-                    "Ocean" -> Color(0xFFEAF4FA) to Color(0xFF18394F)
-                    "Rose" -> Color(0xFFFFF0F2) to Color(0xFF56313D)
-                    "Sage" -> Color(0xFFEEF4EC) to Color(0xFF2F4433)
-                    "Mocha" -> Color(0xFFF4EDE4) to Color(0xFF49372C)
-                    "Midnight" -> Color(0xFF171F32) to Color(0xFFE8EDF8)
-                    "Emerald" -> Color(0xFFE9F4EF) to Color(0xFF1D4638)
-                    "Cloud" -> Color(0xFFF1F3F5) to Color(0xFF39434B)
-                    "Sky" -> Color(0xFFEAF3FB) to Color(0xFF294761)
-                    "Peach" -> Color(0xFFFFF1E8) to Color(0xFF593B2D)
-                    "Plum" -> Color(0xFFF5EDF5) to Color(0xFF4C354B)
-                    "Cocoa" -> Color(0xFFF2EAE3) to Color(0xFF4B392E)
-                    "Aqua" -> Color(0xFFE8F5F4) to Color(0xFF254B49)
-                    "Slate" -> Color(0xFFE9EEF2) to Color(0xFF344653)
-                    "Lemon" -> Color(0xFFFFF8DE) to Color(0xFF514722)
-                    "Yellow" -> Color(0xFFFFF7D6) to Color(0xFF57451A)
-                    "Blue" -> Color(0xFFEAF2FC) to Color(0xFF263D5C)
-                    "Gray" -> Color(0xFFEFF1F3) to Color(0xFF39434B)
-                    "Blossom" -> Color(0xFFFFF0F5) to Color(0xFF583746)
-                    "Lagoon" -> Color(0xFFE5F5F4) to Color(0xFF244C4A)
-                    "Citrine" -> Color(0xFFFFF8D9) to Color(0xFF51451F)
-                    "Carbon" -> Color(0xFFE8EAED) to Color(0xFF303941)
-                    "Custom" -> {
-                        val colors = themeTileColors(doc.editorTheme.value, appThemeAccent)
-                        colors.second to customMemoTextColor(colors.second)
-                    }
-                    "Photo" -> {
-                        val c = photoColor ?: MaterialTheme.colorScheme.background
-                        val base = Color(0xFFE8E8E8)
-                        val composed = c
-                        val brightnessOverlay = photoBrightness.coerceIn(-0.90f, 0.90f)
-                        val adjusted = if (brightnessOverlay < 0f) {
-                            Color(
-                                red = composed.red * (1f + brightnessOverlay),
-                                green = composed.green * (1f + brightnessOverlay),
-                                blue = composed.blue * (1f + brightnessOverlay)
-                            )
-                        } else {
-                            Color(
-                                red = composed.red + (1f - composed.red) * brightnessOverlay,
-                                green = composed.green + (1f - composed.green) * brightnessOverlay,
-                                blue = composed.blue + (1f - composed.blue) * brightnessOverlay
-                            )
-                        }
-                        val luminance = 0.2126f * adjusted.red + 0.7152f * adjusted.green + 0.0722f * adjusted.blue
-                        base to if (luminance > 0.48f) Color(0xFF242424) else Color.White
-                    }
-                    else -> MaterialTheme.colorScheme.background to MaterialTheme.colorScheme.onBackground
-                }
+                val editorPalette = fileThemePalette(doc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background, appThemeAccent)
+                val editorColors = editorPalette.background to editorPalette.text
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -2237,11 +2204,11 @@ private fun MemoVaultApp(
                             )
                         }
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
-                            Row(Modifier.fillMaxWidth().background(if (darkTheme) editorColors.first.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceVariant).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(color = editorPalette.divider)
+                            Row(Modifier.fillMaxWidth().background(editorPalette.background).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
-                                Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)
                                 Spacer(Modifier.width(6.dp))
                                 IconButton(
                                     onClick = {

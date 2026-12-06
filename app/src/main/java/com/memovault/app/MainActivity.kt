@@ -181,13 +181,13 @@ private class MemoVaultTextActionWindow(
         }
 
         val movements = listOf(
-            "←" to SelectionMovement.LEFT,
-            "→" to SelectionMovement.RIGHT
+            "<" to SelectionMovement.LEFT,
+            ">" to SelectionMovement.RIGHT
         )
         movements.forEach { (symbol, movement) ->
             val button = android.widget.TextView(targetEditor.context).apply {
                 text = symbol
-                textSize = 20f
+                textSize = 18f
                 includeFontPadding = false
                 gravity = android.view.Gravity.CENTER
                 isClickable = true

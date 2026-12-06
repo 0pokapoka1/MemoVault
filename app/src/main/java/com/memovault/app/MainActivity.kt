@@ -3681,13 +3681,14 @@ private fun MemoVaultApp(
                         })
                     }
                 }
+                val pickerTitleFallback = MaterialTheme.colorScheme.onBackground
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = {
                     colorPickerTarget = "memo"
                     val initialColors = activeDoc?.let { themeTileColors(it.editorTheme.value, appThemeAccent) }
                     pickerDarkColor = initialColors?.first ?: appThemeAccent
                     pickerLightColor = initialColors?.second ?: appThemeAccent.copy(alpha = 0.14f).compositeOver(Color.White)
-                    pickerTitleColor = activeDoc?.let { fileThemeTitleBarColor(it.editorTheme.value, darkTheme, appSurfaceColor, MaterialTheme.colorScheme.onBackground) }
+                    pickerTitleColor = activeDoc?.let { fileThemeTitleBarColor(it.editorTheme.value, darkTheme, appSurfaceColor, pickerTitleFallback) }
                         ?: blendTitleSurface(pickerLightColor, customMemoTextColor(pickerLightColor))
                     pickerColorSlot = "dark"
                     showColorPicker = true

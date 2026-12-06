@@ -2030,7 +2030,7 @@ private fun MemoVaultApp(
                                     Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
+                                Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
                                 if (!isEditing) {
                                     Text(
                                         "Close",

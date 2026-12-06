@@ -1749,7 +1749,7 @@ private fun MemoVaultApp(
                         )
                         Box {
                             IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở")
+                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             DropdownMenu(
                                 expanded = showOpenFilesMenu,
@@ -1774,7 +1774,7 @@ private fun MemoVaultApp(
                                 }
                             }
                         }
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.weight(1f))
                         Text(
                             if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
                             style = MaterialTheme.typography.labelSmall,
@@ -1998,6 +1998,7 @@ private fun MemoVaultApp(
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Spacer(Modifier.width(6.dp))
                                 IconButton(
                                     onClick = {
                                         doc.editor?.let { editor ->

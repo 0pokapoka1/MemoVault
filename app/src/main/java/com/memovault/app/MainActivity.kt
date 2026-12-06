@@ -1750,7 +1750,7 @@ private fun MemoVaultApp(
                         )
                         Box {
                             IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                             }
                             DropdownMenu(
                                 expanded = showOpenFilesMenu,

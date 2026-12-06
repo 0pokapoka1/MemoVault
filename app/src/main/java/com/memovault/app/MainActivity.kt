@@ -2037,8 +2037,8 @@ private fun MemoVaultApp(
                                     HorizontalDivider()
                                 }
                                 }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                         }
                 }
                 }

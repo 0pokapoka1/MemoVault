@@ -1976,7 +1976,7 @@ private fun MemoVaultApp(
                         }
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
-                            Row(Modifier.fillMaxWidth().background(editorColors.first.copy(alpha = 0.94f)).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(if (darkTheme) editorColors.first.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceVariant).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2037,6 +2037,7 @@ private fun MemoVaultApp(
                                     HorizontalDivider()
                                 }
                                 }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                             }
                         }
                 }

@@ -1734,36 +1734,6 @@ private fun MemoVaultApp(
                     ) {
                         IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(19.2.dp)) }
                         Text(activeDoc.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
-                        IconButton(
-                            onClick = {
-                                activeDoc.editor?.let { editor ->
-                                    editor.requestFocus()
-                                    if (editor.cursor.isSelected) {
-                                        editor.extendSelection(SelectionMovement.LEFT)
-                                    } else {
-                                        editor.moveSelection(SelectionMovement.LEFT)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                        IconButton(
-                            onClick = {
-                                activeDoc.editor?.let { editor ->
-                                    editor.requestFocus()
-                                    if (editor.cursor.isSelected) {
-                                        editor.extendSelection(SelectionMovement.RIGHT)
-                                    } else {
-                                        editor.moveSelection(SelectionMovement.RIGHT)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
-                        }
                         Spacer(Modifier.width(6.dp))
                         Text(if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1984,6 +1954,36 @@ private fun MemoVaultApp(
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                IconButton(
+                                    onClick = {
+                                        doc.editor?.let { editor ->
+                                            editor.requestFocus()
+                                            if (editor.cursor.isSelected) {
+                                                editor.extendSelection(SelectionMovement.LEFT)
+                                            } else {
+                                                editor.moveSelection(SelectionMovement.LEFT)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(
+                                    onClick = {
+                                        doc.editor?.let { editor ->
+                                            editor.requestFocus()
+                                            if (editor.cursor.isSelected) {
+                                                editor.extendSelection(SelectionMovement.RIGHT)
+                                            } else {
+                                                editor.moveSelection(SelectionMovement.RIGHT)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)))
                                 if (!isEditing) {
                                     Text(

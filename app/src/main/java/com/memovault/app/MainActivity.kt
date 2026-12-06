@@ -42,8 +42,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
-import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
-import io.github.rosemoe.sora.widget.SelectionMovement
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -150,83 +148,6 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 
 
-
-/**
- * Adds precise keyboard-like controls to Sora's native text action window.
- * Sora tracks the active selection endpoint when either selection handle is dragged;
- * extendSelection() moves that endpoint while keeping the opposite endpoint fixed.
- */
-private class MemoVaultTextActionWindow(
-    private val targetEditor: CodeEditor
-) : EditorTextActionWindow(targetEditor) {
-
-    init {
-        val root = getView() as? android.widget.LinearLayout
-            ?: error("Sora text action root layout changed")
-        val scroll = root.getChildAt(0) as? android.widget.HorizontalScrollView
-            ?: error("Sora text action layout changed: horizontal scroll view not found")
-        val actions = scroll.getChildAt(0) as? android.widget.LinearLayout
-            ?: error("Sora text action layout changed: action row not found")
-
-        // Keep all native Sora actions visible within its 230dp popup width.
-        // Four 40dp native actions + two 35dp arrow controls = 230dp.
-        for (index in 0 until actions.childCount) {
-            val child = actions.getChildAt(index)
-            val params = child.layoutParams as android.widget.LinearLayout.LayoutParams
-            params.width = (targetEditor.dpUnit * 40f).toInt()
-            child.layoutParams = params
-        }
-        scroll.layoutParams = scroll.layoutParams.apply {
-            width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        }
-
-        val movements = listOf(
-            "<" to SelectionMovement.LEFT,
-            ">" to SelectionMovement.RIGHT
-        )
-        movements.forEach { (symbol, movement) ->
-            val button = android.widget.TextView(targetEditor.context).apply {
-                text = symbol
-                textSize = 18f
-                includeFontPadding = false
-                gravity = android.view.Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                contentDescription = if (movement == SelectionMovement.LEFT) {
-                    "Di chuyển điểm chọn sang trái"
-                } else {
-                    "Di chuyển điểm chọn sang phải"
-                }
-                setTextColor(
-                    targetEditor.getColorScheme().getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
-                )
-                val selectableBackground = android.util.TypedValue()
-                if (targetEditor.context.theme.resolveAttribute(
-                        android.R.attr.selectableItemBackground, selectableBackground, true
-                    ) && selectableBackground.resourceId != 0
-                ) {
-                    setBackgroundResource(selectableBackground.resourceId)
-                }
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    (targetEditor.dpUnit * 35f).toInt(),
-                    (targetEditor.dpUnit * 45f).toInt()
-                )
-                setOnClickListener {
-                    targetEditor.requestFocus()
-                    if (targetEditor.cursor.isSelected) {
-                        // Sora's selection anchor identifies the opposite, fixed endpoint.
-                        targetEditor.extendSelection(movement)
-                    } else {
-                        targetEditor.moveSelection(movement)
-                    }
-                }
-            }
-            // Keep arrow controls outside Sora's scroll area so neither can be clipped.
-            root.addView(button)
-        }
-    }
-
-}
 
 class MainActivity : ComponentActivity() {
     private var launchIntentState by mutableStateOf<Intent?>(null)
@@ -1916,10 +1837,6 @@ private fun MemoVaultApp(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
-                                        replaceComponent(
-                                            EditorTextActionWindow::class.java,
-                                            MemoVaultTextActionWindow(this)
-                                        )
                                         setText(doc.textState.value)
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)

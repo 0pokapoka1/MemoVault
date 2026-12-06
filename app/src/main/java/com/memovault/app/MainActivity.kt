@@ -1882,6 +1882,16 @@ private fun MemoVaultApp(
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }
+                        fun activateEditorInput(editor: CodeEditor) {
+                            editor.post {
+                                if (editor.isAttachedToWindow && editor.isEditable) {
+                                    editor.requestFocusFromTouch()
+                                    (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                                        ?.restartInput(editor)
+                                    editor.showSoftInput()
+                                }
+                            }
+                        }
                         key(doc) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
@@ -1958,13 +1968,17 @@ private fun MemoVaultApp(
                                             doc.scrollY = offsetY.toInt().coerceAtLeast(0)
                                         }
                                         doc.editorRevision.value++
+                                        if (editableNow) activateEditorInput(this)
                                     }
                                 },
                                 update = { editor ->
                                     doc.editor = editor
                                     val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                     val previous = editor.tag as? EditorUiConfig
-                                    if (previous?.editable != editableNow) editor.setEditable(editableNow)
+                                    if (previous?.editable != editableNow) {
+                                        editor.setEditable(editableNow)
+                                        if (editableNow) activateEditorInput(editor)
+                                    }
                                     if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
                                     if (previous?.fontFamily != fontFamily) {
                                         editor.setTypefaceText(when (fontFamily) {

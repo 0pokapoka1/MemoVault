@@ -42,6 +42,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.SelectionMovement
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -1728,6 +1729,36 @@ private fun MemoVaultApp(
                     ) {
                         IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách") }
                         Text(activeDoc.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        IconButton(
+                            onClick = {
+                                activeDoc.editor?.let { editor ->
+                                    editor.requestFocus()
+                                    if (!isEditing && editor.cursor.isSelected) {
+                                        editor.extendSelection(SelectionMovement.LEFT)
+                                    } else {
+                                        editor.moveSelection(SelectionMovement.LEFT)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
+                            onClick = {
+                                activeDoc.editor?.let { editor ->
+                                    editor.requestFocus()
+                                    if (!isEditing && editor.cursor.isSelected) {
+                                        editor.extendSelection(SelectionMovement.RIGHT)
+                                    } else {
+                                        editor.moveSelection(SelectionMovement.RIGHT)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
+                        }
                         Text(if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "CHỈNH SỬA" else "ĐỌC", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))

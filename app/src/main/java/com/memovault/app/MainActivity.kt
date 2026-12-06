@@ -1853,7 +1853,7 @@ private fun MemoVaultApp(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .background(fileThemeTitleBarColor(activeDoc.editorTheme.value, darkTheme, appSurfaceColor, MaterialTheme.colorScheme.onBackground))
+                            .background(fileThemeTitleBarColor(activeDoc.editorTheme.value, darkTheme, appSurfaceColor, appThemeAccent))
                             .padding(horizontal = 4.dp, vertical = 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(0.dp)

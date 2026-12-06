@@ -1667,21 +1667,21 @@ private fun MemoVaultApp(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
-                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(19.2.dp))
+                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(39.dp)) {
+                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(22.1.dp))
                         }
                         Text(
                             activeDoc.title,
                             modifier = Modifier.widthIn(max = 220.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.15f),
                             fontWeight = FontWeight.SemiBold,
                             color = themeAccent(activeDoc.editorTheme.value, appThemeAccent)
                         )
                         Box {
-                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(39.dp)) {
+                                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", modifier = Modifier.size(27.6.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                             }
                             DropdownMenu(
                                 expanded = showOpenFilesMenu,
@@ -1709,8 +1709,9 @@ private fun MemoVaultApp(
                         Spacer(Modifier.weight(1f))
                         Text(
                             if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 1.15f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 8.dp)
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
@@ -1721,8 +1722,8 @@ private fun MemoVaultApp(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         activeDoc.editorRevision.value
-                        IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(30.4.dp)) {
+                            Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
                             val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
@@ -1731,10 +1732,10 @@ private fun MemoVaultApp(
                                     .onSuccess { statusMessage = "Đã lưu" }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
-                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
+                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Save, contentDescription = "Lưu", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
                         Text(
                             if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f),
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
                         Spacer(Modifier.weight(1f))
@@ -1744,42 +1745,42 @@ private fun MemoVaultApp(
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác") }
+                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Undo, contentDescription = "Hoàn tác", modifier = Modifier.size(19.2.dp)) }
                         IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
                             activeDoc.editor?.redo()
                             activeDoc.editor?.text?.toString()?.let {
                                 activeDoc.textState.value = it
                                 activeDoc.savedState.value = it == activeDoc.savedText.value
                             }
-                        }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại") }
-                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Redo, contentDescription = "Làm lại", modifier = Modifier.size(19.2.dp)) }
+                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(30.4.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế") }
+                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế", modifier = Modifier.size(19.2.dp)) }
                         if (searchActive && activeDoc.searchResultCount.value > 0) {
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoPrevious()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước") }
-                            Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall)
+                            }, modifier = Modifier.size(27.2.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Kết quả trước", modifier = Modifier.size(19.2.dp)) }
+                            Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f))
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.gotoNext()
                                 searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp") }
+                            }, modifier = Modifier.size(27.2.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Kết quả tiếp", modifier = Modifier.size(19.2.dp)) }
                             IconButton(onClick = {
                                 activeDoc.editor?.searcher?.stopSearch()
                                 activeDoc.searchResultCount.value = 0
                                 searchActive = false
                                 searchResultIndex = 0
-                            }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu") }
+                            }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, "Bỏ đánh dấu", modifier = Modifier.size(19.2.dp)) }
                         }
                         IconButton(onClick = {
                             editorSettingsSnapshot = EditorSettingsSnapshot(
                                 selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value, savedThemes.toList()
                             )
                             showEditorSettings = true
-                        }, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
+                        }, modifier = Modifier.size(30.4.dp)) {
+                            Icon(Icons.Default.Palette, contentDescription = "Tùy chỉnh giao diện", modifier = Modifier.size(19.2.dp), tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent))
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))

@@ -723,6 +723,7 @@ private fun MemoVaultApp(
     var actionInput by remember { mutableStateOf("") }
     var showEditorSettings by remember { mutableStateOf(false) }
     var showMemoIconPicker by remember { mutableStateOf(false) }
+    var showOpenFilesMenu by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
     var appSettingsSnapshot by remember { mutableStateOf<AppSettingsSnapshot?>(null) }
     var editorSettingsSnapshot by remember { mutableStateOf<EditorSettingsSnapshot?>(null) }
@@ -1609,7 +1610,7 @@ private fun MemoVaultApp(
                         }
                     )
                 }
-                if (tabs.isNotEmpty()) {
+                if (tabs.isNotEmpty() && selectedDocument == null) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val tabWidth = ((maxWidth - 26.dp) / 3).coerceAtLeast(96.dp)
                         Row(
@@ -1726,6 +1727,57 @@ private fun MemoVaultApp(
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 10.dp, end = 12.dp, top = 1.dp, bottom = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Outlined.ArrowBack, contentDescription = "Thoát tệp về danh sách", modifier = Modifier.size(19.2.dp))
+                        }
+                        Text(
+                            activeDoc.title,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = themeAccent(activeDoc.editorTheme.value, appThemeAccent)
+                        )
+                        Box {
+                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở")
+                            }
+                            DropdownMenu(
+                                expanded = showOpenFilesMenu,
+                                onDismissRequest = { showOpenFilesMenu = false }
+                            ) {
+                                tabs.forEach { tab ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                tab.title + if (!tab.savedState.value) " •" else "",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedDocument = tab
+                                            showOpenFilesMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 }
             }
         }

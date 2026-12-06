@@ -1908,131 +1908,171 @@ private fun MemoVaultApp(
                 val activeDoc = selectedDocument
                 if (activeDoc != null) {
                     val toolbarPalette = fileThemePalette(activeDoc.editorTheme.value, darkTheme, appSurfaceColor, appThemeAccent)
-                    HorizontalDivider(color = toolbarPalette.divider)
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(toolbarPalette.background)
-                            .padding(horizontal = 4.dp, vertical = 0.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().background(toolbarPalette.background)
                     ) {
-                        IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(39.dp)) {
-                            ToolbarLineIcon("arrow-left", "Thoát tệp về danh sách", toolbarPalette.text, Modifier.size(20.dp))
-                        }
-                        Text(
-                            activeDoc.title,
-                            modifier = Modifier.widthIn(max = 220.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.15f),
-                            fontWeight = FontWeight.SemiBold,
-                            color = toolbarPalette.accent
-                        )
-                        Box {
-                            IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(39.dp)) {
-                                ToolbarLineIcon("chevron-down", "Danh sách tệp đang mở", toolbarPalette.accent, Modifier.size(20.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
+                                .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(42.dp)) {
+                                ToolbarLineIcon("arrow-left", "Thoát tệp về danh sách", toolbarPalette.text, Modifier.size(21.dp))
                             }
-                            DropdownMenu(
-                                expanded = showOpenFilesMenu,
-                                onDismissRequest = { showOpenFilesMenu = false },
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                Text(
+                                    activeDoc.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = toolbarPalette.text
+                                )
+                                Text(
+                                    if (activeDoc.isExternal) "BỘ NHỚ THIẾT BỊ" else "MEMOVAULT",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 0.8.sp),
+                                    color = toolbarPalette.secondaryText,
+                                    maxLines = 1
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("chevron-down", "Danh sách tệp đang mở", toolbarPalette.accent, Modifier.size(20.dp))
+                                }
+                                DropdownMenu(
+                                    expanded = showOpenFilesMenu,
+                                    onDismissRequest = { showOpenFilesMenu = false },
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 0.dp
+                                ) {
+                                    tabs.forEach { tab ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    tab.title + if (!tab.savedState.value) " •" else "",
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedDocument = tab
+                                                showOpenFilesMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "CHỈNH SỬA" else "ĐỌC",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 0.5.sp, fontWeight = FontWeight.SemiBold),
+                                color = toolbarPalette.accent,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(toolbarPalette.accent.copy(alpha = 0.12f))
+                                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                            )
+                        }
+                        HorizontalDivider(color = toolbarPalette.divider)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                tabs.forEach { tab ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                tab.title + if (!tab.savedState.value) " •" else "",
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        onClick = {
-                                            selectedDocument = tab
-                                            showOpenFilesMenu = false
-                                        }
+                                activeDoc.editorRevision.value
+                                IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("image", "Chọn biểu tượng cho ghi chú", toolbarPalette.accent, Modifier.size(20.dp))
+                                }
+                                IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
+                                    val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
+                                    scope.launch {
+                                        runCatching { saveDocument(activeDoc, currentText) }
+                                            .onSuccess { statusMessage = "Đã lưu" }
+                                            .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                    }
+                                }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("save", "Lưu", toolbarPalette.accent, Modifier.size(20.dp))
+                                }
+                                Text(
+                                    if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                                    color = if (activeDoc.savedState.value) toolbarPalette.saved else toolbarPalette.unsaved
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.width(1.dp).height(22.dp).background(toolbarPalette.divider))
+                                IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
+                                    activeDoc.editor?.undo()
+                                    activeDoc.editor?.text?.toString()?.let {
+                                        activeDoc.textState.value = it
+                                        activeDoc.savedState.value = it == activeDoc.savedText.value
+                                    }
+                                }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("undo", "Hoàn tác", if (activeDoc.editor?.canUndo() == true && isEditing) toolbarPalette.text else toolbarPalette.text.copy(alpha = 0.38f), Modifier.size(20.dp))
+                                }
+                                IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
+                                    activeDoc.editor?.redo()
+                                    activeDoc.editor?.text?.toString()?.let {
+                                        activeDoc.textState.value = it
+                                        activeDoc.savedState.value = it == activeDoc.savedText.value
+                                    }
+                                }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("redo", "Làm lại", if (activeDoc.editor?.canRedo() == true && isEditing) toolbarPalette.text else toolbarPalette.text.copy(alpha = 0.38f), Modifier.size(20.dp))
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("edit", if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", toolbarPalette.accent, Modifier.size(20.dp))
+                                }
+                                IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("search", "Tìm và thay thế", toolbarPalette.text, Modifier.size(20.dp))
+                                }
+                                if (searchActive && activeDoc.searchResultCount.value > 0) {
+                                    IconButton(onClick = {
+                                        activeDoc.editor?.searcher?.gotoPrevious()
+                                        searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
+                                    }, modifier = Modifier.size(36.dp)) {
+                                        ToolbarLineIcon("chevron-up", "Kết quả trước", toolbarPalette.text, Modifier.size(19.dp))
+                                    }
+                                    Text(
+                                        "${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = toolbarPalette.secondaryText
                                     )
+                                    IconButton(onClick = {
+                                        activeDoc.editor?.searcher?.gotoNext()
+                                        searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
+                                    }, modifier = Modifier.size(36.dp)) {
+                                        ToolbarLineIcon("chevron-down", "Kết quả tiếp", toolbarPalette.text, Modifier.size(19.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        activeDoc.editor?.searcher?.stopSearch()
+                                        activeDoc.searchResultCount.value = 0
+                                        searchActive = false
+                                        searchResultIndex = 0
+                                    }, modifier = Modifier.size(36.dp)) {
+                                        ToolbarLineIcon("close", "Bỏ đánh dấu", toolbarPalette.text, Modifier.size(19.dp))
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Box(Modifier.width(1.dp).height(22.dp).background(toolbarPalette.divider))
+                                IconButton(onClick = {
+                                    editorSettingsSnapshot = EditorSettingsSnapshot(
+                                        selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value, savedThemes.toList()
+                                    )
+                                    showEditorSettings = true
+                                }, modifier = Modifier.size(40.dp)) {
+                                    ToolbarLineIcon("palette", "Tùy chỉnh giao diện", toolbarPalette.accent, Modifier.size(20.dp))
                                 }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "SỬA" else "ĐỌC",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 1.15f),
-                            color = toolbarPalette.secondaryText,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
+                        HorizontalDivider(color = toolbarPalette.divider)
                     }
-                    HorizontalDivider(color = toolbarPalette.divider)
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(toolbarPalette.background)
-                            .padding(start = 10.dp, end = 12.dp, top = 0.8.dp, bottom = 0.8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        activeDoc.editorRevision.value
-                        IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(30.4.dp)) {
-                            ToolbarLineIcon("image", "Chọn biểu tượng cho ghi chú", toolbarPalette.accent, Modifier.size(20.dp))
-                        }
-                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
-                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
-                            scope.launch {
-                                runCatching { saveDocument(activeDoc, currentText) }
-                                    .onSuccess { statusMessage = "Đã lưu" }
-                                    .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
-                            }
-                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("save", "Lưu", toolbarPalette.accent, Modifier.size(20.dp)) }
-                        Text(
-                            if (activeDoc.savedState.value) "Đã lưu" else "Chưa lưu",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f),
-                            color = if (activeDoc.savedState.value) toolbarPalette.saved else toolbarPalette.unsaved
-                        )
-                        Spacer(Modifier.weight(1f))
-                        IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
-                            activeDoc.editor?.undo()
-                            activeDoc.editor?.text?.toString()?.let {
-                                activeDoc.textState.value = it
-                                activeDoc.savedState.value = it == activeDoc.savedText.value
-                            }
-                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("undo", "Hoàn tác", if (activeDoc.editor?.canUndo() == true && isEditing) toolbarPalette.text else toolbarPalette.text.copy(alpha = 0.38f), Modifier.size(20.dp)) }
-                        IconButton(enabled = activeDoc.editor?.canRedo() == true && isEditing, onClick = {
-                            activeDoc.editor?.redo()
-                            activeDoc.editor?.text?.toString()?.let {
-                                activeDoc.textState.value = it
-                                activeDoc.savedState.value = it == activeDoc.savedText.value
-                            }
-                        }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("redo", "Làm lại", if (activeDoc.editor?.canRedo() == true && isEditing) toolbarPalette.text else toolbarPalette.text.copy(alpha = 0.38f), Modifier.size(20.dp)) }
-                        IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(30.4.dp)) {
-                            ToolbarLineIcon("edit", if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", toolbarPalette.accent, Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(30.4.dp)) { ToolbarLineIcon("search", "Tìm và thay thế", toolbarPalette.text, Modifier.size(20.dp)) }
-                        if (searchActive && activeDoc.searchResultCount.value > 0) {
-                            IconButton(onClick = {
-                                activeDoc.editor?.searcher?.gotoPrevious()
-                                searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-up", "Kết quả trước", toolbarPalette.text, Modifier.size(20.dp)) }
-                            Text("${searchResultIndex.coerceAtLeast(1)}/${activeDoc.searchResultCount.value}", style = MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.8f))
-                            IconButton(onClick = {
-                                activeDoc.editor?.searcher?.gotoNext()
-                                searchResultIndex = runCatching { (activeDoc.editor?.searcher?.currentMatchedPositionIndex ?: -1) + 1 }.getOrDefault(0)
-                            }, modifier = Modifier.size(27.2.dp)) { ToolbarLineIcon("chevron-down", "Kết quả tiếp", toolbarPalette.text, Modifier.size(20.dp)) }
-                            IconButton(onClick = {
-                                activeDoc.editor?.searcher?.stopSearch()
-                                activeDoc.searchResultCount.value = 0
-                                searchActive = false
-                                searchResultIndex = 0
-                            }, modifier = Modifier.size(24.dp)) { ToolbarLineIcon("close", "Bỏ đánh dấu", toolbarPalette.text, Modifier.size(20.dp)) }
-                        }
-                        IconButton(onClick = {
-                            editorSettingsSnapshot = EditorSettingsSnapshot(
-                                selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value, savedThemes.toList()
-                            )
-                            showEditorSettings = true
-                        }, modifier = Modifier.size(30.4.dp)) {
-                            ToolbarLineIcon("palette", "Tùy chỉnh giao diện", toolbarPalette.accent, Modifier.size(20.dp))
-                        }
-                    }
-                    HorizontalDivider(color = toolbarPalette.divider)
                 }
             }
         }
@@ -2089,7 +2129,7 @@ private fun MemoVaultApp(
                         }
                         key(doc) {
                             AndroidView(
-                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 9.dp, end = 7.dp, top = 12.dp, bottom = 34.dp),
+                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 40.dp),
                                 factory = { viewContext ->
                                     CodeEditor(viewContext).apply {
                                         setText(doc.textState.value)

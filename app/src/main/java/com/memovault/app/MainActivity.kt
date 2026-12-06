@@ -1718,7 +1718,7 @@ private fun MemoVaultApp(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 10.dp, end = 12.dp, top = 1.dp, bottom = 1.dp),
+                            .padding(start = 10.dp, end = 12.dp, top = 0.8.dp, bottom = 0.8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         activeDoc.editorRevision.value

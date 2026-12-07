@@ -1096,13 +1096,13 @@ private fun MemoVaultApp(
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
     val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else appThemePalette.firstOrNull { it.first == appTheme }?.second ?: Color(0xFF59636D)
     val appBarColor = appThemeAccent
+    val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else Color(0xFFF7F8FA)
     val selectedEditorPalette = selectedDocument?.let {
         fileThemePalette(it.editorTheme.value, darkTheme, appSurfaceColor, appThemeAccent)
     }
     val editorNavigationBarColor = selectedEditorPalette?.toolbarBackground ?: appBarColor
     val appThemeOnAccent = bestOnColor(appThemeAccent)
     val appThemeAccentOnSurface = readableForeground(appThemeAccent, MaterialTheme.colorScheme.surface)
-    val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else Color(0xFFF7F8FA)
     val statusBarColor = selectedEditorPalette?.toolbarBackground ?: appBarColor
     SideEffect {
         val window = (context as? Activity)?.window

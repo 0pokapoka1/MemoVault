@@ -4318,28 +4318,13 @@ private fun FileBrowserStatusRow(
 }
 
 internal val defaultMemoIconOptions = listOf(
-    "file_text" to "Văn bản", "file_blank" to "Tệp trống", "notebook_pen" to "Sổ có bút",
-    "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép", "sticky_note" to "Giấy ghi chú",
-    "file_pen" to "Tệp có bút", "scroll" to "Cuộn giấy", "list_sheet" to "Danh sách",
-    "text_page" to "Trang văn bản", "notepad" to "Sổ ghi nhanh", "memo_page" to "Trang ghi nhớ",
-    "text_card" to "Thẻ văn bản", "booklet" to "Tập sách", "tabbed_page" to "Tài liệu có tab",
-    "document_stack" to "Chồng tài liệu", "book" to "Sách mở", "books" to "Chồng sách",
-    "binder" to "Bìa còng", "journal" to "Sổ nhật ký", "index_cards" to "Thẻ ghi chú",
-    "paper_stack" to "Xấp giấy", "paper_sheet" to "Tờ giấy", "file_tray" to "Khay tài liệu"
+    "file_text" to "Tờ giấy có dòng", "file_blank" to "Tờ giấy trơn",
+    "notebook_pen" to "Sổ ghi chú", "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép",
+    "sticky_note" to "Giấy ghi chú", "file_pen" to "Tờ giấy có bút"
 )
 internal val defaultFolderIconOptions = listOf(
     "folder" to "Thư mục", "folder_open" to "Thư mục mở",
-    "archive_box" to "Hộp lưu trữ", "package_box" to "Thùng hộp",
-    "briefcase" to "Cặp đựng tài liệu", "drawer" to "Ngăn kéo",
-    "filing_cabinet" to "Tủ hồ sơ", "bookshelf" to "Kệ sách",
-    "library" to "Thư viện", "book" to "Quyển sách",
-    "books" to "Chồng sách", "layers" to "Các lớp",
-    "archive_crate" to "Thùng lưu trữ", "folders" to "Chồng thư mục",
-    "crate" to "Thùng đựng", "cabinet" to "Tủ nhiều ngăn",
-    "storage_folder" to "Hộp tài liệu mở", "folder_box" to "Hộp hồ sơ",
-    "storage_bin" to "Thùng chứa", "file_tray" to "Khay tài liệu",
-    "shelf" to "Kệ", "box_stack" to "Chồng hộp",
-    "archive_drawer" to "Ngăn tủ hồ sơ", "storage_case" to "Hộp đựng"
+    "folder_check" to "Thư mục đã đánh dấu", "folder_heart" to "Thư mục yêu thích"
 )
 
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")

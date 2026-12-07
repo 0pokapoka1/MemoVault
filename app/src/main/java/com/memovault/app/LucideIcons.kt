@@ -629,9 +629,6 @@ internal object LucideIcons {
                 moveTo(4f, 5f); horizontalLineTo(10f); lineTo(12f, 8f); horizontalLineTo(20f); verticalLineTo(21f); horizontalLineTo(4f); close()
                 moveTo(8f, 12f); horizontalLineTo(16f); moveTo(8f, 16f); horizontalLineTo(16f)
             }
-        }
-    }
-
             36 -> strokePath { // ring binder
                 roundedRect(5f, 2f, 15f, 20f, 1f); moveTo(5f, 7f); horizontalLineTo(20f)
                 moveTo(8f, 5f); circle(8f, 5f, 0.7f); moveTo(8f, 12f); circle(8f, 12f, 0.7f); moveTo(8f, 19f); circle(8f, 19f, 0.7f)
@@ -684,6 +681,10 @@ internal object LucideIcons {
                 roundedRect(2f, 5f, 20f, 15f, 2f); moveTo(8f, 5f); verticalLineTo(3f); horizontalLineTo(16f); verticalLineTo(5f)
                 moveTo(2f, 11f); horizontalLineTo(22f); moveTo(10f, 11f); verticalLineTo(14f); horizontalLineTo(14f); verticalLineTo(11f)
             }
+        }
+    }
+
+
 
     val Binder = conceptIcon("binder", 36)
     val Journal = conceptIcon("journal", 37)

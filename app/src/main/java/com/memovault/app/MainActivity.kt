@@ -2069,8 +2069,7 @@ private fun MemoVaultApp(
                                     Icon(Icons.Default.Close, contentDescription = "Bỏ đánh dấu", tint = toolbarPalette.text, modifier = Modifier.size(19.dp))
                                 }
                             }
-                            Spacer(Modifier.width(2.dp))
-                            Box(Modifier.width(1.dp).height(20.dp).background(toolbarPalette.divider))
+                            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(20.dp).background(toolbarPalette.divider))
                             IconButton(onClick = {
                                 editorSettingsSnapshot = EditorSettingsSnapshot(
                                     selectedDocument, showLineNumbers, fontSize, fontFamily, selectedDocument?.editorTheme?.value, savedThemes.toList()

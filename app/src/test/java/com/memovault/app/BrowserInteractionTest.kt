@@ -177,32 +177,22 @@ class MemoIconSourceIntegrityTest {
 
 
 class DefaultIconOptionsTest {
-    @Test fun memoDefaultIconOptionsContainTwentyFourGeneralPurposeConcepts() {
+    @Test fun memoDefaultIconOptionsContainSevenLucideConcepts() {
         assertEquals(
-            listOf(
-                "file_text", "file_blank", "notebook_pen", "notebook", "clipboard", "sticky_note",
-                "file_pen", "scroll", "list_sheet", "text_page", "notepad", "memo_page",
-                "text_card", "booklet", "tabbed_page", "document_stack", "book", "books",
-                "binder", "journal", "index_cards", "paper_stack", "paper_sheet", "file_tray"
-            ),
+            listOf("file_text", "file_blank", "notebook_pen", "notebook", "clipboard", "sticky_note", "file_pen"),
             defaultMemoIconOptions.map { it.first }
         )
         assertEquals("notebook_pen", defaultMemoIconOptions[2].first)
-        assertEquals(24, defaultMemoIconOptions.map { it.first }.toSet().size)
+        assertEquals(7, defaultMemoIconOptions.map { it.first }.toSet().size)
     }
 
-    @Test fun folderDefaultIconOptionsContainTwentyFourGeneralPurposeConcepts() {
+    @Test fun folderDefaultIconOptionsContainFourLucideConcepts() {
         assertEquals(
-            listOf(
-                "folder", "folder_open", "archive_box", "package_box", "briefcase", "drawer",
-                "filing_cabinet", "bookshelf", "library", "book", "books", "layers",
-                "archive_crate", "folders", "crate", "cabinet", "storage_folder", "folder_box",
-                "storage_bin", "file_tray", "shelf", "box_stack", "archive_drawer", "storage_case"
-            ),
+            listOf("folder", "folder_open", "folder_check", "folder_heart"),
             defaultFolderIconOptions.map { it.first }
         )
         assertEquals("folder", defaultFolderIconOptions.first().first)
-        assertEquals(24, defaultFolderIconOptions.map { it.first }.toSet().size)
+        assertEquals(4, defaultFolderIconOptions.map { it.first }.toSet().size)
     }
 }
 

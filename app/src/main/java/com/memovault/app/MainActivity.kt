@@ -714,9 +714,11 @@ private fun fileThemePalette(
         }
         else -> fileThemeContentBackgroundColor(theme, false, fallbackBackground)
     }
-    val background = if (darkTheme && id != "Photo" && id != "Custom") {
-        themeSurfaceShade(themeBaseBackground, 0.16f)
-    } else themeBaseBackground
+    val background = when {
+        id == "Default" || id == "Photo" || id == "Custom" -> themeBaseBackground
+        darkTheme -> themeSurfaceShade(themeBaseBackground, 0.20f)
+        else -> blendTitleSurface(themeBaseBackground, Color.White, 0.10f)
+    }
     val text = when {
         id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
         id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)

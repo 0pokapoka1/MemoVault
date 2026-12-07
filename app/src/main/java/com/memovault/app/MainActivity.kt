@@ -4320,26 +4320,27 @@ private fun FileBrowserStatusRow(
 internal val defaultMemoIconOptions = listOf(
     "file_text" to "Văn bản", "file_blank" to "Tệp trống", "notebook_pen" to "Sổ có bút",
     "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép", "sticky_note" to "Giấy ghi chú",
-    "file_pen" to "Tệp có bút", "file_plus" to "Tệp mới", "file_check" to "Tệp đã đánh dấu",
-    "file_x" to "Tệp bị loại", "file_clock" to "Tệp gần đây", "file_search" to "Tệp tìm kiếm",
-    "file_code" to "Tệp mã", "file_json" to "Tệp dữ liệu", "file_image" to "Tệp hình ảnh",
-    "file_audio" to "Tệp âm thanh", "file_video" to "Tệp video", "file_archive" to "Tệp lưu trữ",
-    "file_lock" to "Tệp khóa", "file_key" to "Tệp bảo mật", "file_heart" to "Tệp yêu thích",
-    "file_chart" to "Tệp biểu đồ", "file_spreadsheet" to "Bảng tính", "file_question" to "Tệp chưa rõ"
+    "file_pen" to "Tệp có bút", "scroll" to "Cuộn giấy", "newspaper" to "Báo giấy",
+    "receipt" to "Hóa đơn", "list_sheet" to "Danh sách", "message_text" to "Ghi chú dạng hội thoại",
+    "text_page" to "Trang văn bản", "notepad" to "Sổ ghi nhanh", "memo_page" to "Trang ghi nhớ",
+    "book_marked" to "Sách đánh dấu", "text_card" to "Thẻ văn bản", "booklet" to "Tập sách",
+    "tabbed_page" to "Tài liệu có tab", "document_stack" to "Chồng tài liệu",
+    "book" to "Sách mở", "books" to "Chồng sách", "file_spreadsheet" to "Bảng biểu",
+    "file_code" to "Tài liệu mã"
 )
 internal val defaultFolderIconOptions = listOf(
     "folder" to "Thư mục", "folder_open" to "Thư mục mở",
-    "folder_check" to "Thư mục đã đánh dấu", "folder_heart" to "Thư mục yêu thích",
-    "folder_plus" to "Thư mục mới", "folder_minus" to "Thư mục thu gọn",
-    "folder_x" to "Thư mục bị loại", "folder_lock" to "Thư mục khóa",
-    "folder_key" to "Thư mục bảo mật", "folder_search" to "Thư mục tìm kiếm",
-    "folder_cog" to "Thư mục cài đặt", "folder_clock" to "Thư mục gần đây",
-    "folder_code" to "Thư mục mã", "folder_git" to "Thư mục nhánh",
-    "folder_tree" to "Cây thư mục", "folder_sync" to "Thư mục đồng bộ",
-    "folder_up" to "Thư mục đi lên", "folder_down" to "Thư mục đi xuống",
-    "folder_archive" to "Thư mục lưu trữ", "folder_dot" to "Thư mục nhóm",
-    "folder_pen" to "Thư mục chỉnh sửa", "folder_bookmark" to "Thư mục đánh dấu",
-    "folder_input" to "Thư mục nhập", "folder_output" to "Thư mục xuất"
+    "archive_box" to "Hộp lưu trữ", "package_box" to "Thùng hàng",
+    "briefcase" to "Cặp hồ sơ", "drawer" to "Ngăn kéo",
+    "filing_cabinet" to "Tủ hồ sơ", "bookshelf" to "Kệ sách",
+    "library" to "Thư viện", "book" to "Quyển sách",
+    "books" to "Chồng sách", "database" to "Cơ sở dữ liệu",
+    "hard_drive" to "Ổ lưu trữ", "server" to "Máy chủ",
+    "layers" to "Các lớp lưu trữ", "warehouse" to "Nhà kho",
+    "safe" to "Két sắt", "archive_crate" to "Thùng hồ sơ",
+    "folders" to "Chồng thư mục", "crate" to "Thùng gỗ",
+    "vault" to "Cửa kho bảo mật", "cabinet" to "Tủ nhiều ngăn",
+    "storage_folder" to "Hộp tài liệu mở", "folder_box" to "Hộp đựng hồ sơ"
 )
 
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
@@ -4352,6 +4353,41 @@ private fun MemoVaultFileIcon(
     iconStyle: String = if (isFolder) "folder" else "notebook_pen"
 ) {
     val imageVector = when (iconStyle) {
+        "archive_box" -> LucideIcons.ArchiveBox
+        "package_box" -> LucideIcons.PackageBox
+        "briefcase" -> LucideIcons.Briefcase
+        "drawer" -> LucideIcons.Drawer
+        "filing_cabinet" -> LucideIcons.FilingCabinet
+        "bookshelf" -> LucideIcons.Bookshelf
+        "library" -> LucideIcons.Library
+        "book" -> LucideIcons.Book
+        "books" -> LucideIcons.Books
+        "database" -> LucideIcons.Database
+        "hard_drive" -> LucideIcons.HardDrive
+        "server" -> LucideIcons.Server
+        "layers" -> LucideIcons.Layers
+        "warehouse" -> LucideIcons.Warehouse
+        "safe" -> LucideIcons.Safe
+        "archive_crate" -> LucideIcons.ArchiveCrate
+        "folders" -> LucideIcons.Folders
+        "crate" -> LucideIcons.Crate
+        "vault" -> LucideIcons.Vault
+        "cabinet" -> LucideIcons.Cabinet
+        "storage_folder" -> LucideIcons.StorageFolder
+        "folder_box" -> LucideIcons.FolderBox
+        "scroll" -> LucideIcons.Scroll
+        "newspaper" -> LucideIcons.Newspaper
+        "receipt" -> LucideIcons.Receipt
+        "list_sheet" -> LucideIcons.ListSheet
+        "message_text" -> LucideIcons.MessageText
+        "text_page" -> LucideIcons.TextPage
+        "notepad" -> LucideIcons.Notepad
+        "memo_page" -> LucideIcons.MemoPage
+        "book_marked" -> LucideIcons.BookMarked
+        "text_card" -> LucideIcons.TextCard
+        "booklet" -> LucideIcons.Booklet
+        "tabbed_page" -> LucideIcons.TabbedPage
+        "document_stack" -> LucideIcons.DocumentStack
         "folder_open" -> LucideIcons.FolderOpen
         "folder_check" -> LucideIcons.FolderCheck
         "folder_heart" -> LucideIcons.FolderHeart

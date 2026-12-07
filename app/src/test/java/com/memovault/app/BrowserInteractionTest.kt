@@ -177,12 +177,29 @@ class MemoIconSourceIntegrityTest {
 
 
 class DefaultIconOptionsTest {
-    @Test fun memoDefaultIconOptionsMatchTheApprovedSevenSamples() {
-        assertEquals(listOf("file_text","file_blank","notebook_pen","notebook","clipboard","sticky_note","file_pen"), defaultMemoIconOptions.map { it.first })
+    @Test fun memoDefaultIconOptionsMatchTheTwentyFourAvailableChoices() {
+        assertEquals(
+            listOf(
+                "file_text", "file_blank", "notebook_pen", "notebook", "clipboard", "sticky_note",
+                "file_pen", "file_plus", "file_check", "file_x", "file_clock", "file_search",
+                "file_code", "file_json", "file_image", "file_audio", "file_video", "file_archive",
+                "file_lock", "file_key", "file_heart", "file_chart", "file_spreadsheet", "file_question"
+            ),
+            defaultMemoIconOptions.map { it.first }
+        )
         assertEquals("notebook_pen", defaultMemoIconOptions[2].first)
     }
-    @Test fun folderDefaultIconOptionsMatchTheApprovedFourSamples() {
-        assertEquals(listOf("folder","folder_open","folder_check","folder_heart"), defaultFolderIconOptions.map { it.first })
+
+    @Test fun folderDefaultIconOptionsMatchTheTwentyFourAvailableChoices() {
+        assertEquals(
+            listOf(
+                "folder", "folder_open", "folder_check", "folder_heart", "folder_plus", "folder_minus",
+                "folder_x", "folder_lock", "folder_key", "folder_search", "folder_cog", "folder_clock",
+                "folder_code", "folder_git", "folder_tree", "folder_sync", "folder_up", "folder_down",
+                "folder_archive", "folder_dot", "folder_pen", "folder_bookmark", "folder_input", "folder_output"
+            ),
+            defaultFolderIconOptions.map { it.first }
+        )
         assertEquals("folder", defaultFolderIconOptions.first().first)
     }
 }

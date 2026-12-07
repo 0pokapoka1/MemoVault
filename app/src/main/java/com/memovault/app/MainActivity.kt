@@ -4318,12 +4318,28 @@ private fun FileBrowserStatusRow(
 }
 
 internal val defaultMemoIconOptions = listOf(
-    "file_text" to "Tờ giấy có dòng", "file_blank" to "Tờ giấy trơn",
-    "notebook_pen" to "Sổ ghi chú", "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép",
-    "sticky_note" to "Giấy ghi chú", "file_pen" to "Tờ giấy có bút"
+    "file_text" to "Văn bản", "file_blank" to "Tệp trống", "notebook_pen" to "Sổ có bút",
+    "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép", "sticky_note" to "Giấy ghi chú",
+    "file_pen" to "Tệp có bút", "file_plus" to "Tệp mới", "file_check" to "Tệp đã đánh dấu",
+    "file_x" to "Tệp bị loại", "file_clock" to "Tệp gần đây", "file_search" to "Tệp tìm kiếm",
+    "file_code" to "Tệp mã", "file_json" to "Tệp dữ liệu", "file_image" to "Tệp hình ảnh",
+    "file_audio" to "Tệp âm thanh", "file_video" to "Tệp video", "file_archive" to "Tệp lưu trữ",
+    "file_lock" to "Tệp khóa", "file_key" to "Tệp bảo mật", "file_heart" to "Tệp yêu thích",
+    "file_chart" to "Tệp biểu đồ", "file_spreadsheet" to "Bảng tính", "file_question" to "Tệp chưa rõ"
 )
 internal val defaultFolderIconOptions = listOf(
-    "folder" to "Thư mục", "folder_open" to "Thư mục mở", "folder_check" to "Thư mục đã đánh dấu", "folder_heart" to "Thư mục yêu thích"
+    "folder" to "Thư mục", "folder_open" to "Thư mục mở",
+    "folder_check" to "Thư mục đã đánh dấu", "folder_heart" to "Thư mục yêu thích",
+    "folder_plus" to "Thư mục mới", "folder_minus" to "Thư mục thu gọn",
+    "folder_x" to "Thư mục bị loại", "folder_lock" to "Thư mục khóa",
+    "folder_key" to "Thư mục bảo mật", "folder_search" to "Thư mục tìm kiếm",
+    "folder_cog" to "Thư mục cài đặt", "folder_clock" to "Thư mục gần đây",
+    "folder_code" to "Thư mục mã", "folder_git" to "Thư mục nhánh",
+    "folder_tree" to "Cây thư mục", "folder_sync" to "Thư mục đồng bộ",
+    "folder_up" to "Thư mục đi lên", "folder_down" to "Thư mục đi xuống",
+    "folder_archive" to "Thư mục lưu trữ", "folder_dot" to "Thư mục nhóm",
+    "folder_pen" to "Thư mục chỉnh sửa", "folder_bookmark" to "Thư mục đánh dấu",
+    "folder_input" to "Thư mục nhập", "folder_output" to "Thư mục xuất"
 )
 
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
@@ -4339,6 +4355,25 @@ private fun MemoVaultFileIcon(
         "folder_open" -> LucideIcons.FolderOpen
         "folder_check" -> LucideIcons.FolderCheck
         "folder_heart" -> LucideIcons.FolderHeart
+        "folder_plus" -> LucideIcons.FolderPlus
+        "folder_minus" -> LucideIcons.FolderMinus
+        "folder_x" -> LucideIcons.FolderX
+        "folder_lock" -> LucideIcons.FolderLock
+        "folder_key" -> LucideIcons.FolderKey
+        "folder_search" -> LucideIcons.FolderSearch
+        "folder_cog" -> LucideIcons.FolderCog
+        "folder_clock" -> LucideIcons.FolderClock
+        "folder_code" -> LucideIcons.FolderCode
+        "folder_git" -> LucideIcons.FolderGit
+        "folder_tree" -> LucideIcons.FolderTree
+        "folder_sync" -> LucideIcons.FolderSync
+        "folder_up" -> LucideIcons.FolderUp
+        "folder_down" -> LucideIcons.FolderDown
+        "folder_archive" -> LucideIcons.FolderArchive
+        "folder_dot" -> LucideIcons.FolderDot
+        "folder_pen" -> LucideIcons.FolderPen
+        "folder_bookmark" -> LucideIcons.FolderBookmark
+        "folder" -> LucideIcons.Folder
         "file_blank" -> LucideIcons.File
         "notebook_pen" -> LucideIcons.NotebookPen
         "notebook" -> LucideIcons.Notebook
@@ -4346,6 +4381,23 @@ private fun MemoVaultFileIcon(
         "sticky_note" -> LucideIcons.StickyNote
         "file_pen" -> LucideIcons.FilePenLine
         "file_text" -> LucideIcons.FileText
+        "file_plus" -> LucideIcons.FilePlus
+        "file_check" -> LucideIcons.FileCheck
+        "file_x" -> LucideIcons.FileX
+        "file_clock" -> LucideIcons.FileClock
+        "file_search" -> LucideIcons.FileSearch
+        "file_code" -> LucideIcons.FileCode
+        "file_json" -> LucideIcons.FileHeart
+        "file_image" -> LucideIcons.FileImage
+        "file_audio" -> LucideIcons.FileAudio
+        "file_video" -> LucideIcons.FileVideo
+        "file_archive" -> LucideIcons.FileArchive
+        "file_lock" -> LucideIcons.FileLock
+        "file_key" -> LucideIcons.FileKey
+        "file_heart" -> LucideIcons.FileHeart
+        "file_chart" -> LucideIcons.FileChart
+        "file_spreadsheet" -> LucideIcons.FileSpreadsheet
+        "file_question" -> LucideIcons.FileQuestion
         else -> if (isFolder) LucideIcons.Folder else LucideIcons.FileText
     }
     Icon(

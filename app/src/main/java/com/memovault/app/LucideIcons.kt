@@ -431,6 +431,11 @@ internal object LucideIcons {
                 moveTo(12f, 12f); verticalLineTo(20f); moveTo(15f, 12f); verticalLineTo(20f)
             }
             17 -> strokePath { circle(13f, 15f, 3f); moveTo(13f, 13f); verticalLineTo(15f); moveTo(13f, 17f); verticalLineTo(17.1f) }
+            18 -> strokePath {
+                moveTo(11f, 13f); curveTo(9f, 13f, 9f, 18f, 11f, 18f)
+                moveTo(16f, 13f); curveTo(18f, 13f, 18f, 18f, 16f, 18f)
+                moveTo(13f, 16f); lineTo(14f, 15f); lineTo(15f, 16f)
+            }
         }
     }
 
@@ -452,6 +457,8 @@ internal object LucideIcons {
     val FolderDot = folderVariant("folder-dot", 18)
     val FolderPen = folderVariant("folder-pen", 19)
     val FolderBookmark = folderVariant("folder-bookmark", 20)
+    val FolderInput = folderVariant("folder-input", 16)
+    val FolderOutput = folderVariant("folder-output", 15)
 
     val FilePlus = fileVariant("file-plus", 1)
     val FileCheck = fileVariant("file-check", 2)
@@ -470,5 +477,6 @@ internal object LucideIcons {
     val FileChart = fileVariant("file-chart-column", 15)
     val FileSpreadsheet = fileVariant("file-spreadsheet", 16)
     val FileQuestion = fileVariant("file-question", 17)
+    val FileJson = fileVariant("file-json", 18)
 
 }

@@ -733,13 +733,14 @@ private fun fileThemePalette(
         else -> blendTitleSurface(themeBaseBackground, Color.White, 0.10f)
     }
     val background = when {
+        id == "Midnight" && darkTheme -> Color(0xFF111A2B)
         id == "Midnight" && !darkTheme -> Color(0xFF1B2942)
         !darkTheme && id != "Photo" && id != "Custom" && id != "Default" ->
             softenLightThemeBackground(rawBackground)
         else -> rawBackground
     }
     val text = when {
-        id == "Midnight" && !darkTheme -> Color(0xFFE8EFFB)
+        id == "Midnight" -> Color(0xFFE8EFFB)
         id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
         id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)
         id == "Default" && !darkTheme -> Color(0xFF202020)
@@ -775,18 +776,19 @@ private fun fileThemePalette(
     // Midnight keeps a deliberate deep-blue reading surface and restrained blue controls.
     // Default file theme uses neutral black for active reader controls across every app theme.
     val accent = when {
-        id == "Midnight" && !darkTheme -> Color(0xFFAFC8F2)
+        id == "Midnight" -> Color(0xFFAFC8F2)
         id == "Default" && !darkTheme -> Color(0xFF202020)
         else -> readableForeground(accentCandidate, background, 3.0f)
     }
-    val secondary = if (id == "Midnight" && !darkTheme) Color(0xFFB8C8E0)
+    val secondary = if (id == "Midnight") Color(0xFFB8C8E0)
         else readableForeground(text.copy(alpha = 0.72f), background, 4.0f)
-    val divider = text.copy(alpha = if (id == "Midnight" && !darkTheme) 0.07f else if (darkTheme) 0.16f else 0.12f)
+    val divider = text.copy(alpha = if (id == "Midnight") 0.09f else if (darkTheme) 0.16f else 0.12f)
     val saved = readableForeground(if (darkTheme) Color(0xFF83B99A) else Color(0xFF47765B), background, 3.0f)
     val unsaved = readableForeground(if (darkTheme) Color(0xFFE5A09A) else Color(0xFFB4534B), background, 3.0f)
     // The title/toolbar surface uses a more saturated tint derived from the
     // theme accent, while the reading canvas remains deliberately near-white.
     val toolbarBackground = when {
+        id == "Midnight" && darkTheme -> Color(0xFF1B2A43)
         id == "Midnight" && !darkTheme -> Color(0xFF263A59)
         darkTheme -> themeSurfaceShade(background, 0.23f)
         else -> {
@@ -2126,7 +2128,7 @@ private fun MemoVaultApp(
                         ) {
                             activeDoc.editorRevision.value
                             IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(32.dp)) {
-                                Icon(LucideIcons.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = if (activeDoc.editorTheme.value.substringBefore("|") == "Default") Color(0xFF202020) else toolbarPalette.accent, modifier = Modifier.size(16.dp))
+                                Icon(LucideIcons.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = toolbarPalette.accent, modifier = Modifier.size(16.dp))
                             }
                             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(toolbarPalette.divider))
                             IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {

@@ -1026,6 +1026,7 @@ private fun MemoVaultApp(
     var showEditorSettings by remember { mutableStateOf(false) }
     var showMemoIconPicker by remember { mutableStateOf(false) }
     var showOpenFilesMenu by remember { mutableStateOf(false) }
+    var showDocumentActionsMenu by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
     var appSettingsSnapshot by remember { mutableStateOf<AppSettingsSnapshot?>(null) }
     var editorSettingsSnapshot by remember { mutableStateOf<EditorSettingsSnapshot?>(null) }
@@ -1975,20 +1976,113 @@ private fun MemoVaultApp(
                             }
                             Box(Modifier.weight(1f)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clickable { showOpenFilesMenu = true },
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        activeDoc.title,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (darkTheme) toolbarPalette.text else themeTileColors(activeDoc.editorTheme.value, appThemeAccent).first
-                                    )
-                                    IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(28.dp)) {
-                                        Icon(LucideIcons.ChevronDown, contentDescription = "Danh sách tệp đang mở", tint = toolbarPalette.accent, modifier = Modifier.size(20.dp))
+                                    Box(
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                            .clickable { showOpenFilesMenu = true }
+                                            .padding(vertical = 5.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Text(
+                                            activeDoc.title,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (darkTheme) toolbarPalette.text else themeTileColors(activeDoc.editorTheme.value, appThemeAccent).first
+                                        )
+                                    }
+                                    Box {
+                                        IconButton(
+                                            onClick = { showDocumentActionsMenu = true },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(LucideIcons.ChevronDown, contentDescription = "Thao tác với tệp", tint = toolbarPalette.accent, modifier = Modifier.size(20.dp))
+                                        }
+                                        DropdownMenu(
+                                            expanded = showDocumentActionsMenu,
+                                            onDismissRequest = { showDocumentActionsMenu = false },
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                            tonalElevation = 0.dp
+                                        ) {
+                                            val documentPinKey = if (activeDoc.isExternal) "external:${activeDoc.externalUri ?: activeDoc.file.uri}" else "internal:${activeDoc.file.absolutePath}"
+                                            val documentIsPinned = isMemoPinned(documentPinKey)
+                                            DropdownMenuItem(
+                                                text = { Text(if (documentIsPinned) "Bỏ ghim" else "Ghim") },
+                                                onClick = {
+                                                    val nowPinned = toggleMemoPin(documentPinKey)
+                                                    statusMessage = if (nowPinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú"
+                                                    showDocumentActionsMenu = false
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Đổi tên") },
+                                                onClick = {
+                                                    showDocumentActionsMenu = false
+                                                    if (activeDoc.isExternal) {
+                                                        renameExternalFile = activeDoc.file
+                                                        renameExternalInput = activeDoc.title.removeSuffix(".txt").removeSuffix(".TXT")
+                                                    } else {
+                                                        actionFile = activeDoc.file
+                                                        actionInput = activeDoc.title.removeSuffix(".txt").removeSuffix(".TXT")
+                                                        fileAction = FileAction.RENAME
+                                                    }
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Di chuyển") },
+                                                onClick = {
+                                                    showDocumentActionsMenu = false
+                                                    if (!activeDoc.savedState.value) {
+                                                        statusMessage = "Hãy lưu tệp trước khi di chuyển"
+                                                    } else {
+                                                        clipboardFiles.clear()
+                                                        clipboardExternalFiles.clear()
+                                                        if (activeDoc.isExternal) clipboardExternalFiles.add(activeDoc.file)
+                                                        else clipboardFiles.add(activeDoc.file)
+                                                        clipboardIsCut = true
+                                                        val wasExternal = activeDoc.isExternal
+                                                        closeTab(activeDoc)
+                                                        if (tabs.isEmpty()) {
+                                                            showExternal = wasExternal
+                                                            if (wasExternal && activeDoc.returnExternalFolder != null) externalFolder = activeDoc.returnExternalFolder
+                                                        }
+                                                        statusMessage = "Đã chuẩn bị di chuyển. Mở thư mục đích rồi chọn Dán."
+                                                    }
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Thông tin") },
+                                                onClick = {
+                                                    showDocumentActionsMenu = false
+                                                    if (activeDoc.isExternal) infoExternal = activeDoc.file else infoFile = activeDoc.file
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Xóa") },
+                                                onClick = {
+                                                    showDocumentActionsMenu = false
+                                                    if (!activeDoc.savedState.value) {
+                                                        statusMessage = "Hãy lưu hoặc đóng tệp chưa lưu trước khi xóa"
+                                                    } else {
+                                                        val wasExternal = activeDoc.isExternal
+                                                        closeTab(activeDoc)
+                                                        if (wasExternal) {
+                                                            selectedExternalFiles.clear()
+                                                            selectedExternalFiles.add(activeDoc.file)
+                                                            showExternalBulkDeleteConfirm = true
+                                                        } else {
+                                                            selectedFiles.clear()
+                                                            selectedFiles.add(activeDoc.file)
+                                                            showBulkDeleteConfirm = true
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                                 DropdownMenu(

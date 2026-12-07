@@ -4373,6 +4373,8 @@ private fun MemoVaultFileIcon(
         "folder_dot" -> LucideIcons.FolderDot
         "folder_pen" -> LucideIcons.FolderPen
         "folder_bookmark" -> LucideIcons.FolderBookmark
+        "folder_input" -> LucideIcons.FolderInput
+        "folder_output" -> LucideIcons.FolderOutput
         "folder" -> LucideIcons.Folder
         "file_blank" -> LucideIcons.File
         "notebook_pen" -> LucideIcons.NotebookPen
@@ -4387,7 +4389,7 @@ private fun MemoVaultFileIcon(
         "file_clock" -> LucideIcons.FileClock
         "file_search" -> LucideIcons.FileSearch
         "file_code" -> LucideIcons.FileCode
-        "file_json" -> LucideIcons.FileHeart
+        "file_json" -> LucideIcons.FileJson
         "file_image" -> LucideIcons.FileImage
         "file_audio" -> LucideIcons.FileAudio
         "file_video" -> LucideIcons.FileVideo

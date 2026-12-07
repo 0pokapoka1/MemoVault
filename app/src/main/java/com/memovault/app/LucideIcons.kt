@@ -319,4 +319,156 @@ internal object LucideIcons {
         }
     }
 
+    private fun folderVariant(name: String, variant: Int): ImageVector = icon(name) {
+        strokePath {
+            moveTo(20f, 20f); horizontalLineTo(4f)
+            curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+            verticalLineTo(5f); curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
+            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(20f)
+            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f); verticalLineTo(18f)
+            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+        }
+        when (variant) {
+            1 -> strokePath { moveTo(12f, 13f); lineTo(14.5f, 15.5f); lineTo(19f, 11f) }
+            2 -> strokePath {
+                moveTo(15f, 17f)
+                curveTo(11.8f, 14.7f, 12.4f, 12f, 14.3f, 12f)
+                curveTo(15.1f, 12f, 15.6f, 12.5f, 16f, 13f)
+                curveTo(16.4f, 12.5f, 16.9f, 12f, 17.7f, 12f)
+                curveTo(19.6f, 12f, 20.2f, 14.7f, 17f, 17f); close()
+            }
+            3 -> strokePath { moveTo(16f, 11f); verticalLineTo(17f); moveTo(13f, 14f); horizontalLineTo(19f) }
+            4 -> strokePath { moveTo(13f, 14f); horizontalLineTo(19f) }
+            5 -> strokePath { moveTo(13f, 11f); lineTo(19f, 17f); moveTo(19f, 11f); lineTo(13f, 17f) }
+            6 -> strokePath {
+                roundedRect(13f, 13f, 7f, 6f, 1f)
+                moveTo(15f, 13f); verticalLineTo(11.5f)
+                curveTo(15f, 9.2f, 18f, 9.2f, 18f, 11.5f); verticalLineTo(13f)
+            }
+            7 -> strokePath { circle(14f, 14f, 2f); moveTo(16f, 14f); horizontalLineTo(21f); verticalLineTo(16f); moveTo(19f, 14f); verticalLineTo(16f) }
+            8 -> strokePath { circle(15f, 13f, 3f); moveTo(17.2f, 15.2f); lineTo(20f, 18f) }
+            9 -> strokePath {
+                circle(16f, 14f, 2f)
+                moveTo(16f, 10f); verticalLineTo(11f); moveTo(16f, 17f); verticalLineTo(18f)
+                moveTo(12f, 14f); horizontalLineTo(13f); moveTo(19f, 14f); horizontalLineTo(20f)
+                moveTo(13.2f, 11.2f); lineTo(14f, 12f); moveTo(18f, 16f); lineTo(18.8f, 16.8f)
+            }
+            10 -> strokePath {
+                circle(16f, 14f, 4f); moveTo(16f, 11.5f); verticalLineTo(14f); lineTo(18f, 15.2f)
+            }
+            11 -> strokePath { moveTo(14f, 12f); lineTo(11f, 15f); lineTo(14f, 18f); moveTo(18f, 12f); lineTo(21f, 15f); lineTo(18f, 18f) }
+            12 -> strokePath {
+                moveTo(14f, 11f); verticalLineTo(18f); moveTo(14f, 13f); lineTo(18f, 11f)
+                moveTo(14f, 15f); lineTo(18f, 18f); circle(14f, 10f, 1f); circle(18f, 11f, 1f); circle(18f, 18f, 1f)
+            }
+            13 -> strokePath {
+                moveTo(16f, 11f); verticalLineTo(18f); moveTo(16f, 14f); horizontalLineTo(19f)
+                moveTo(16f, 14f); horizontalLineTo(13f); circle(16f, 10f, 1f); circle(13f, 14f, 1f); circle(19f, 14f, 1f); circle(16f, 19f, 1f)
+            }
+            14 -> strokePath {
+                moveTo(13f, 13f); curveTo(13f, 10f, 18f, 10f, 19f, 13f)
+                moveTo(19f, 13f); lineTo(19f, 10f); moveTo(19f, 13f); lineTo(16f, 13f)
+                moveTo(19f, 16f); curveTo(19f, 19f, 14f, 19f, 13f, 16f)
+                moveTo(13f, 16f); lineTo(13f, 19f); moveTo(13f, 16f); lineTo(16f, 16f)
+            }
+            15 -> strokePath { moveTo(16f, 18f); verticalLineTo(11f); moveTo(13f, 14f); lineTo(16f, 11f); lineTo(19f, 14f) }
+            16 -> strokePath { moveTo(16f, 11f); verticalLineTo(18f); moveTo(13f, 15f); lineTo(16f, 18f); lineTo(19f, 15f) }
+            17 -> strokePath {
+                roundedRect(13f, 12f, 7f, 6f, 1f)
+                moveTo(13f, 14f); horizontalLineTo(20f); moveTo(16.5f, 12f); verticalLineTo(15f)
+            }
+            18 -> strokePath { circle(14f, 13f, 1f); circle(18f, 13f, 1f); circle(16f, 17f, 1f) }
+            19 -> strokePath { moveTo(13f, 18f); lineTo(19f, 12f); lineTo(21f, 14f); lineTo(15f, 20f); lineTo(12f, 21f); close() }
+            20 -> strokePath { moveTo(14f, 11f); verticalLineTo(19f); lineTo(17f, 17f); lineTo(20f, 19f); verticalLineTo(11f) }
+        }
+    }
+
+    private fun fileVariant(name: String, variant: Int): ImageVector = icon(name) {
+        strokePath {
+            moveTo(14f, 2f); horizontalLineTo(6f)
+            curveTo(4.9f, 2f, 4f, 2.9f, 4f, 4f); verticalLineTo(20f)
+            curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f); horizontalLineTo(18f)
+            curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f); verticalLineTo(8f)
+            lineTo(14f, 2f); close()
+            moveTo(14f, 2f); verticalLineTo(8f); horizontalLineTo(20f)
+        }
+        when (variant) {
+            1 -> strokePath { moveTo(12f, 13f); verticalLineTo(19f); moveTo(9f, 16f); horizontalLineTo(15f) }
+            2 -> strokePath { moveTo(8f, 15f); lineTo(11f, 18f); lineTo(17f, 12f) }
+            3 -> strokePath { moveTo(9f, 13f); lineTo(16f, 20f); moveTo(16f, 13f); lineTo(9f, 20f) }
+            4 -> strokePath { circle(14f, 15f, 4f); moveTo(14f, 12.5f); verticalLineTo(15f); lineTo(16f, 16f) }
+            5 -> strokePath { circle(13f, 15f, 3f); moveTo(15.2f, 17.2f); lineTo(18f, 20f) }
+            6 -> strokePath { moveTo(9f, 13f); lineTo(12f, 16f); lineTo(9f, 19f); moveTo(16f, 13f); lineTo(13f, 16f); lineTo(16f, 19f) }
+            7 -> strokePath { moveTo(10f, 14f); curveTo(8f, 12f, 11f, 10f, 13f, 12f); curveTo(15f, 10f, 18f, 12f, 16f, 14f); lineTo(13f, 18f); close() }
+            8 -> strokePath {
+                moveTo(9f, 15f); lineTo(11f, 13f); lineTo(13f, 15f); lineTo(15f, 13f); lineTo(17f, 15f)
+                moveTo(9f, 18f); horizontalLineTo(17f)
+            }
+            9 -> strokePath {
+                roundedRect(9f, 13f, 8f, 6f, 1f)
+                moveTo(12f, 13f); lineTo(12f, 16f); lineTo(14f, 14.5f); lineTo(16f, 16f); verticalLineTo(13f)
+            }
+            10 -> strokePath {
+                moveTo(10f, 14f); lineTo(17f, 14f); moveTo(10f, 17f); lineTo(17f, 17f)
+                moveTo(10f, 20f); lineTo(17f, 20f)
+            }
+            11 -> strokePath {
+                roundedRect(9f, 13f, 8f, 6f, 1f)
+                moveTo(9f, 15f); horizontalLineTo(17f); moveTo(13f, 13f); verticalLineTo(16f)
+            }
+            12 -> strokePath {
+                roundedRect(10f, 14f, 7f, 5f, 1f)
+                moveTo(12f, 14f); verticalLineTo(12f); curveTo(12f, 9f, 16f, 9f, 16f, 12f); verticalLineTo(14f)
+            }
+            13 -> strokePath { circle(12f, 14f, 2f); moveTo(14f, 14f); horizontalLineTo(19f); verticalLineTo(16f); moveTo(17f, 14f); verticalLineTo(16f) }
+            14 -> strokePath {
+                moveTo(12f, 19f); curveTo(8f, 16f, 9f, 12f, 12f, 13f)
+                curveTo(13f, 10f, 18f, 11f, 17f, 15f); curveTo(17f, 18f, 14f, 19f, 12f, 19f); close()
+            }
+            15 -> strokePath { moveTo(9f, 19f); verticalLineTo(15f); moveTo(13f, 19f); verticalLineTo(11f); moveTo(17f, 19f); verticalLineTo(13f); moveTo(8f, 19f); horizontalLineTo(19f) }
+            16 -> strokePath {
+                moveTo(9f, 13f); horizontalLineTo(17f); moveTo(9f, 16f); horizontalLineTo(17f); moveTo(9f, 19f); horizontalLineTo(17f)
+                moveTo(12f, 12f); verticalLineTo(20f); moveTo(15f, 12f); verticalLineTo(20f)
+            }
+            17 -> strokePath { circle(13f, 15f, 3f); moveTo(13f, 13f); verticalLineTo(15f); moveTo(13f, 17f); verticalLineTo(17.1f) }
+        }
+    }
+
+    val FolderPlus = folderVariant("folder-plus", 3)
+    val FolderMinus = folderVariant("folder-minus", 4)
+    val FolderX = folderVariant("folder-x", 5)
+    val FolderLock = folderVariant("folder-lock", 6)
+    val FolderKey = folderVariant("folder-key", 7)
+    val FolderSearch = folderVariant("folder-search", 8)
+    val FolderCog = folderVariant("folder-cog", 9)
+    val FolderClock = folderVariant("folder-clock", 10)
+    val FolderCode = folderVariant("folder-code", 11)
+    val FolderGit = folderVariant("folder-git", 12)
+    val FolderTree = folderVariant("folder-tree", 13)
+    val FolderSync = folderVariant("folder-sync", 14)
+    val FolderUp = folderVariant("folder-up", 15)
+    val FolderDown = folderVariant("folder-down", 16)
+    val FolderArchive = folderVariant("folder-archive", 17)
+    val FolderDot = folderVariant("folder-dot", 18)
+    val FolderPen = folderVariant("folder-pen", 19)
+    val FolderBookmark = folderVariant("folder-bookmark", 20)
+
+    val FilePlus = fileVariant("file-plus", 1)
+    val FileCheck = fileVariant("file-check", 2)
+    val FileX = fileVariant("file-x", 3)
+    val FileClock = fileVariant("file-clock", 4)
+    val FileSearch = fileVariant("file-search", 5)
+    val FileCode = fileVariant("file-code", 6)
+    val FileHeart = fileVariant("file-heart", 7)
+    val FileAudio = fileVariant("file-audio", 8)
+    val FileVideo = fileVariant("file-video", 9)
+    val FileTextLines = fileVariant("file-text-lines", 10)
+    val FileArchive = fileVariant("file-archive", 11)
+    val FileLock = fileVariant("file-lock", 12)
+    val FileKey = fileVariant("file-key", 13)
+    val FileImage = fileVariant("file-image", 14)
+    val FileChart = fileVariant("file-chart-column", 15)
+    val FileSpreadsheet = fileVariant("file-spreadsheet", 16)
+    val FileQuestion = fileVariant("file-question", 17)
+
 }

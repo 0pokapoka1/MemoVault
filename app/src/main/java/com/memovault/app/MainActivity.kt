@@ -226,9 +226,9 @@ private data class OpenDocument(
     val editorTheme: androidx.compose.runtime.MutableState<String>,
     var encoding: TextEncoding = TextEncoding(Charsets.UTF_8, byteArrayOf()),
     val isExternal: Boolean = false,
-    val externalUri: Uri? = null,
+    var externalUri: Uri? = null,
     val externalCanWrite: Boolean = true,
-    val returnExternalFolder: File? = null,
+    var returnExternalFolder: File? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
@@ -1120,6 +1120,9 @@ private fun MemoVaultApp(
     var showSortMenu by remember { mutableStateOf(false) }
     var showActionMenu by remember { mutableStateOf(false) }
     var showExternalBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var showExternalFolderDeleteConfirm by remember { mutableStateOf(false) }
+    var externalFolderNonTxtCount by remember { mutableStateOf(0) }
+    var externalFolderScanIncomplete by remember { mutableStateOf(false) }
     var internalQuery by remember { mutableStateOf("") }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var showPasteConflictDialog by remember { mutableStateOf(false) }
@@ -1268,6 +1271,36 @@ private fun MemoVaultApp(
         return paths.sortedByDescending { it.absolutePath.length }.all { item ->
             isAllowedDevicePath(item) && !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
         }
+    }
+
+    fun performExternalDelete() {
+        val hasOpen = selectedExternalFiles.any { item ->
+            tabs.any { doc ->
+                doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                    openPath == item.absolutePath ||
+                        (item.isDirectory && openPath.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator))
+                } == true
+            }
+        }
+        if (hasOpen) {
+            statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
+        } else {
+            val failed = mutableListOf<File>()
+            selectedExternalFiles.toList().forEach { item ->
+                val paths = externalTreePaths(item)
+                val deleted = !isExternalRootFolder(item) && paths != null &&
+                    paths.all { isAllowedDevicePath(it) } && deleteExternalTreeSafely(item)
+                if (deleted) removeExternalMetadata(paths!!.map { it.uri }) else failed.add(item)
+            }
+            selectedExternalFiles.clear()
+            selectedExternalFiles.addAll(failed)
+            showActionMenu = failed.isNotEmpty()
+            statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
+                else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+            refreshKey++
+        }
+        showExternalBulkDeleteConfirm = false
+        showExternalFolderDeleteConfirm = false
     }
 
     fun copyExternalMetadata(source: File, target: File) {
@@ -2745,7 +2778,29 @@ private fun MemoVaultApp(
                         renameExternalInput = oneExternalEntry?.name?.let { if (oneExternalEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
                         selectedExternalFiles.clear(); showActionMenu = false
                     },
-                    onDelete = { showExternalBulkDeleteConfirm = true; showActionMenu = false },
+                    onDelete = {
+                        showActionMenu = false
+                        if (selectedExternalFiles.any { it.isDirectory }) {
+                            val selectedSnapshot = selectedExternalFiles.toList()
+                            scope.launch {
+                                val scan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    var nonTxtCount = 0
+                                    var incomplete = false
+                                    selectedSnapshot.filter { it.isDirectory }.forEach { folder ->
+                                        val paths = externalTreePaths(folder)
+                                        if (paths == null) incomplete = true
+                                        else nonTxtCount += paths.count { it.isFile && !it.extension.equals("txt", true) }
+                                    }
+                                    nonTxtCount to incomplete
+                                }
+                                externalFolderNonTxtCount = scan.first
+                                externalFolderScanIncomplete = scan.second
+                                showExternalFolderDeleteConfirm = true
+                            }
+                        } else {
+                            showExternalBulkDeleteConfirm = true
+                        }
+                    },
                     onCancelClipboard = {
                         clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
                         statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
@@ -3130,43 +3185,41 @@ private fun MemoVaultApp(
     if (showExternalBulkDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showExternalBulkDeleteConfirm = false },
-            title = { Text("Xóa ${selectedExternalFiles.size} mục?") },
+            title = { Text("Xóa ${selectedExternalFiles.size} tệp?") },
             text = {
                 Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } +
-                    if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "")
+                    if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} tệp khác" else "")
             },
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             confirmButton = {
-                Button(onClick = {
-                    val hasOpen = selectedExternalFiles.any { item ->
-                        tabs.any { doc ->
-                            doc.isExternal && doc.externalUri?.path?.let { openPath ->
-                                openPath == item.absolutePath ||
-                                    (item.isDirectory && openPath.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator))
-                            } == true
-                        }
-                    }
-                    if (hasOpen) statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
-                    else {
-                        val failed = mutableListOf<File>()
-                        selectedExternalFiles.toList().forEach { item ->
-                            val paths = externalTreePaths(item)
-                            val deleted = !isExternalRootFolder(item) && paths != null &&
-                                paths.all { isAllowedDevicePath(it) } && deleteExternalTreeSafely(item)
-                            if (deleted) removeExternalMetadata(paths!!.map { it.uri }) else failed.add(item)
-                        }
-                        selectedExternalFiles.clear()
-                        selectedExternalFiles.addAll(failed)
-                        showActionMenu = failed.isNotEmpty()
-                        statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
-                            else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
-                        refreshKey++
-                    }
-                    showExternalBulkDeleteConfirm = false
-                }) { Text("Xóa") }
+                Button(onClick = { performExternalDelete() }) { Text("Xóa") }
             },
             dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } }
+        )
+    }
+
+    if (showExternalFolderDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExternalFolderDeleteConfirm = false },
+            title = { Text("Xóa thư mục và nội dung?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } +
+                        if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "")
+                    when {
+                        externalFolderScanIncomplete -> Text("Không thể kiểm tra đầy đủ nội dung của ít nhất một thư mục. MemoVault sẽ từ chối xóa thư mục không thể kiểm tra an toàn.", color = MaterialTheme.colorScheme.error)
+                        externalFolderNonTxtCount > 0 -> Text("Cảnh báo: có ${externalFolderNonTxtCount} tệp không phải TXT bên trong các thư mục đã chọn. Những tệp này cũng sẽ bị xóa.", color = MaterialTheme.colorScheme.error)
+                        else -> Text("Các thư mục đã chọn chỉ chứa tệp TXT hoặc thư mục con. Toàn bộ nội dung bên trong sẽ bị xóa.")
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            confirmButton = {
+                Button(onClick = { performExternalDelete() }, enabled = !externalFolderScanIncomplete) { Text("Xóa thư mục") }
+            },
+            dismissButton = { TextButton(onClick = { showExternalFolderDeleteConfirm = false }) { Text("Hủy") } }
         )
     }
 
@@ -3319,14 +3372,15 @@ private fun MemoVaultApp(
                     val sourcePath = source?.uri?.path?.let(::File)
                     val destination = if (sourcePath?.parentFile != null) File(sourcePath.parentFile, newName) else null
                     val pathsBefore = sourcePath?.let(::externalTreePaths)
-                    val openSource = sourcePath != null && tabs.any { doc ->
+                    val matchingOpenDocs = if (sourcePath == null) emptyList() else tabs.filter { doc ->
                         doc.isExternal && doc.externalUri?.path?.let { openPath ->
                             openPath == sourcePath.absolutePath ||
                                 (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
                         } == true
                     }
+                    val dirtyOpenDoc = matchingOpenDocs.firstOrNull { !it.savedState.value }
                     val wasDirectory = sourcePath?.isDirectory == true
-                    val valid = source != null && sourcePath != null && destination != null &&
+                    val valid = source != null && sourcePath != null && source?.uri?.scheme == "file" && destination != null &&
                         !isExternalRootFolder(sourcePath) && isAllowedDevicePath(sourcePath) &&
                         isSafeChildName(newName) &&
                         !(sourcePath.isDirectory && isReservedRecycleFolderName(newName)) &&
@@ -3337,12 +3391,27 @@ private fun MemoVaultApp(
                         } == true
                     when {
                         !valid -> statusMessage = "Tên hoặc vị trí không hợp lệ"
-                        openSource -> statusMessage = "Hãy đóng các tệp đang mở trong mục này trước khi đổi tên"
+                        dirtyOpenDoc != null -> statusMessage = "Hãy lưu ${dirtyOpenDoc.title} trước khi đổi tên"
                         destination!!.exists() -> statusMessage = "Tên đã tồn tại"
                         pathsBefore == null -> statusMessage = "Không thể truy cập đầy đủ nội dung thư mục"
                         else -> {
                             val ok = runCatching { sourcePath!!.renameTo(destination!!) }.getOrDefault(false)
                             if (ok) {
+                                matchingOpenDocs.forEach { doc ->
+                                    val oldPath = File(doc.externalUri?.path ?: return@forEach)
+                                    val relative = if (oldPath == sourcePath) "." else oldPath.relativeTo(sourcePath!!)
+                                    val updatedFile = if (relative == ".") destination!! else File(destination!!, relative)
+                                    doc.externalUri = updatedFile.uri
+                                    if (relative == ".") doc.title = displayEntryName(updatedFile.name, false)
+                                    if (wasDirectory) {
+                                        val returnFolder = doc.returnExternalFolder
+                                        if (returnFolder != null && (returnFolder.absolutePath == sourcePath!!.absolutePath ||
+                                            returnFolder.absolutePath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))) {
+                                            val returnRelative = if (returnFolder == sourcePath) "." else returnFolder.relativeTo(sourcePath)
+                                            doc.returnExternalFolder = if (returnRelative == ".") destination!! else File(destination!!, returnRelative)
+                                        }
+                                    }
+                                }
                                 migrateExternalMetadata(sourcePath!!, destination!!, pathsBefore!!)
                                 statusMessage = if (wasDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
                                 refreshKey++

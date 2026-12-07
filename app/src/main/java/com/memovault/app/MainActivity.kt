@@ -508,6 +508,7 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
     val parts = theme.split("|")
     return when (parts.firstOrNull()) {
         "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
+        "Default" -> Color.White
         "Paper" -> Color(0xFFFFF8E9)
         "Mint" -> Color(0xFFECF8F2)
         "Lavender" -> Color(0xFFF2EEFC)
@@ -765,7 +766,9 @@ private fun fileThemePalette(
         }
     }
     val accentCandidate = themeAccent(theme, fallbackAccent)
-    val accent = readableForeground(accentCandidate, background, 3.0f)
+    // Default file theme keeps reader controls neutral black, independent of the app accent.
+    val accent = if (id == "Default" && !darkTheme) Color(0xFF202020)
+        else readableForeground(accentCandidate, background, 3.0f)
     val secondary = readableForeground(text.copy(alpha = 0.72f), background, 4.0f)
     val divider = text.copy(alpha = if (darkTheme) 0.16f else 0.12f)
     val saved = readableForeground(if (darkTheme) Color(0xFF83B99A) else Color(0xFF47765B), background, 3.0f)
@@ -1025,7 +1028,6 @@ private fun MemoVaultApp(
     var pickerColor by remember { mutableStateOf(Color(0xFFD0B45D)) }
     var pickerDarkColor by remember { mutableStateOf(Color(0xFF59636D)) }
     var pickerLightColor by remember { mutableStateOf(Color(0xFFEFF1F2)) }
-    var pickerTitleColor by remember { mutableStateOf(Color(0xFF9AA2A8)) }
     var pickerColorSlot by remember { mutableStateOf("dark") }
     var showFindDialog by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
@@ -3631,12 +3633,11 @@ private fun MemoVaultApp(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(onClick = { pickerColorSlot = "dark" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerDarkColor)) { Text("Tên file", color = bestOnColor(pickerDarkColor), maxLines = 1) }
                             Button(onClick = { pickerColorSlot = "light" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerLightColor)) { Text("Nền nội dung", color = bestOnColor(pickerLightColor), maxLines = 1) }
-                            Button(onClick = { pickerColorSlot = "title" }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = pickerTitleColor)) { Text("Thanh tiêu đề", color = bestOnColor(pickerTitleColor), maxLines = 1) }
                         }
                         val selectedPickerColor = when (pickerColorSlot) {
                             "dark" -> pickerDarkColor
                             "light" -> pickerLightColor
-                            else -> pickerTitleColor
+                            else -> pickerDarkColor
                         }
                         ColorHslPicker(
                             when (pickerColorSlot) { "dark" -> "Chỉnh màu tên file"; "light" -> "Chỉnh màu nền nội dung"; else -> "Chỉnh màu thanh tiêu đề" },
@@ -3645,15 +3646,14 @@ private fun MemoVaultApp(
                             when (pickerColorSlot) {
                                 "dark" -> pickerDarkColor = color
                                 "light" -> pickerLightColor = color
-                                else -> pickerTitleColor = color
+                                else -> pickerDarkColor = color
                             }
                         }
                         Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerDarkColor))
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerLightColor))
-                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(pickerTitleColor))
                         }
-                        Text("Ba màu lần lượt dùng cho tên file, nền nội dung và thanh tiêu đề.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Hai màu lần lượt dùng cho tên file và nền nội dung.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -3665,8 +3665,7 @@ private fun MemoVaultApp(
                         selectedDocument?.let { doc ->
                             val darkHex = "#%06X".format(pickerDarkColor.toArgb() and 0xFFFFFF)
                             val lightHex = "#%06X".format(pickerLightColor.toArgb() and 0xFFFFFF)
-                            val titleHex = "#%06X".format(pickerTitleColor.toArgb() and 0xFFFFFF)
-                            doc.editorTheme.value = "Custom|$darkHex|$lightHex|$titleHex"
+                            doc.editorTheme.value = "Custom|$darkHex|$lightHex"
                             themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
                             statusMessage = "Đã áp dụng giao diện màu tùy chỉnh"
                         }
@@ -3760,8 +3759,6 @@ private fun MemoVaultApp(
                     val initialColors = activeDoc?.let { themeTileColors(it.editorTheme.value, appThemeAccent) }
                     pickerDarkColor = initialColors?.first ?: appThemeAccent
                     pickerLightColor = initialColors?.second ?: appThemeAccent.copy(alpha = 0.14f).compositeOver(Color.White)
-                    pickerTitleColor = activeDoc?.let { fileThemeTitleBarColor(it.editorTheme.value, darkTheme, appSurfaceColor, pickerTitleFallback) }
-                        ?: blendTitleSurface(pickerLightColor, customMemoTextColor(pickerLightColor))
                     pickerColorSlot = "dark"
                     showColorPicker = true
                 }, enabled = activeDoc != null) { Icon(Icons.Default.Palette, null); Text("  Tạo giao diện từ màu") }

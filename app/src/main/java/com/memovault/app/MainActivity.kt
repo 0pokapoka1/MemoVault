@@ -770,15 +770,12 @@ private fun fileThemePalette(
     val divider = text.copy(alpha = if (darkTheme) 0.16f else 0.12f)
     val saved = readableForeground(if (darkTheme) Color(0xFF83B99A) else Color(0xFF47765B), background, 3.0f)
     val unsaved = readableForeground(if (darkTheme) Color(0xFFE5A09A) else Color(0xFFB4534B), background, 3.0f)
-    // Toolbar and reading canvas use two nearby shades of the selected theme color.
+    // The title/toolbar surface uses a more saturated tint derived from the
+    // theme accent, while the reading canvas remains deliberately near-white.
     val toolbarBackground = if (darkTheme) {
         themeSurfaceShade(background, 0.23f)
-    } else if (id != "Photo" && id != "Custom" && id != "Default") {
-        blendTitleSurface(themeBaseBackground, Color.White, 0.12f)
     } else {
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(background.toArgb(), hsv)
-        themeSurfaceShade(background, (hsv[2] - 0.045f).coerceIn(0.72f, 0.98f))
+        blendTitleSurface(accentCandidate, Color.White, 0.86f)
     }
     return FileThemePalette(background, toolbarBackground, text, secondary, accent, divider, saved, unsaved)
 }
@@ -1099,13 +1096,14 @@ private fun MemoVaultApp(
     var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
     val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else appThemePalette.firstOrNull { it.first == appTheme }?.second ?: Color(0xFF59636D)
     val appBarColor = appThemeAccent
-    val editorNavigationBarColor = if (selectedDocument != null) MaterialTheme.colorScheme.surfaceVariant else appBarColor
+    val selectedEditorPalette = selectedDocument?.let {
+        fileThemePalette(it.editorTheme.value, darkTheme, appSurfaceColor, appThemeAccent)
+    }
+    val editorNavigationBarColor = selectedEditorPalette?.toolbarBackground ?: appBarColor
     val appThemeOnAccent = bestOnColor(appThemeAccent)
     val appThemeAccentOnSurface = readableForeground(appThemeAccent, MaterialTheme.colorScheme.surface)
     val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else Color(0xFFF7F8FA)
-    val statusBarColor = if (selectedDocument != null) {
-        if (darkTheme) MaterialTheme.colorScheme.surface else themeStatusBarColor(selectedDocument!!.editorTheme.value, MaterialTheme.colorScheme.background)
-    } else appBarColor
+    val statusBarColor = selectedEditorPalette?.toolbarBackground ?: appBarColor
     SideEffect {
         val window = (context as? Activity)?.window
         if (window != null) {
@@ -1957,18 +1955,23 @@ private fun MemoVaultApp(
                             IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(32.dp)) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách", tint = toolbarPalette.text, modifier = Modifier.size(18.dp))
                             }
-                            Text(
-                                activeDoc.title,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
-                                fontWeight = FontWeight.SemiBold,
-                                color = toolbarPalette.text
-                            )
-                            Box {
-                                IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = toolbarPalette.accent, modifier = Modifier.size(16.dp))
+                            Box(Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { showOpenFilesMenu = true },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        activeDoc.title,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (darkTheme) toolbarPalette.text else themeTileColors(activeDoc.editorTheme.value, appThemeAccent).first
+                                    )
+                                    IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = toolbarPalette.accent, modifier = Modifier.size(20.dp))
+                                    }
                                 }
                                 DropdownMenu(
                                     expanded = showOpenFilesMenu,
@@ -2010,7 +2013,7 @@ private fun MemoVaultApp(
                         ) {
                             activeDoc.editorRevision.value
                             IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = toolbarPalette.accent, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = Color(0xFF202020), modifier = Modifier.size(16.dp))
                             }
                             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(toolbarPalette.divider))
                             IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
@@ -2029,7 +2032,6 @@ private fun MemoVaultApp(
                                 color = if (activeDoc.savedState.value) toolbarPalette.saved else toolbarPalette.unsaved,
                                 maxLines = 1
                             )
-                            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(toolbarPalette.divider))
                             Spacer(Modifier.weight(1f))
                             IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
                                 activeDoc.editor?.undo()
@@ -2268,7 +2270,7 @@ private fun MemoVaultApp(
                         }
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                             HorizontalDivider(color = editorPalette.divider)
-                            Row(Modifier.fillMaxWidth().background(editorPalette.background).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().background(editorPalette.toolbarBackground).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)

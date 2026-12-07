@@ -4320,27 +4320,26 @@ private fun FileBrowserStatusRow(
 internal val defaultMemoIconOptions = listOf(
     "file_text" to "Văn bản", "file_blank" to "Tệp trống", "notebook_pen" to "Sổ có bút",
     "notebook" to "Quyển sổ", "clipboard" to "Bảng ghi chép", "sticky_note" to "Giấy ghi chú",
-    "file_pen" to "Tệp có bút", "scroll" to "Cuộn giấy", "newspaper" to "Báo giấy",
-    "receipt" to "Hóa đơn", "list_sheet" to "Danh sách", "message_text" to "Ghi chú dạng hội thoại",
+    "file_pen" to "Tệp có bút", "scroll" to "Cuộn giấy", "list_sheet" to "Danh sách",
     "text_page" to "Trang văn bản", "notepad" to "Sổ ghi nhanh", "memo_page" to "Trang ghi nhớ",
-    "book_marked" to "Sách đánh dấu", "text_card" to "Thẻ văn bản", "booklet" to "Tập sách",
-    "tabbed_page" to "Tài liệu có tab", "document_stack" to "Chồng tài liệu",
-    "book" to "Sách mở", "books" to "Chồng sách", "file_spreadsheet" to "Bảng biểu",
-    "file_code" to "Tài liệu mã"
+    "text_card" to "Thẻ văn bản", "booklet" to "Tập sách", "tabbed_page" to "Tài liệu có tab",
+    "document_stack" to "Chồng tài liệu", "book" to "Sách mở", "books" to "Chồng sách",
+    "binder" to "Bìa còng", "journal" to "Sổ nhật ký", "index_cards" to "Thẻ ghi chú",
+    "paper_stack" to "Xấp giấy", "paper_sheet" to "Tờ giấy", "file_tray" to "Khay tài liệu"
 )
 internal val defaultFolderIconOptions = listOf(
     "folder" to "Thư mục", "folder_open" to "Thư mục mở",
-    "archive_box" to "Hộp lưu trữ", "package_box" to "Thùng hàng",
-    "briefcase" to "Cặp hồ sơ", "drawer" to "Ngăn kéo",
+    "archive_box" to "Hộp lưu trữ", "package_box" to "Thùng hộp",
+    "briefcase" to "Cặp đựng tài liệu", "drawer" to "Ngăn kéo",
     "filing_cabinet" to "Tủ hồ sơ", "bookshelf" to "Kệ sách",
     "library" to "Thư viện", "book" to "Quyển sách",
-    "books" to "Chồng sách", "database" to "Cơ sở dữ liệu",
-    "hard_drive" to "Ổ lưu trữ", "server" to "Máy chủ",
-    "layers" to "Các lớp lưu trữ", "warehouse" to "Nhà kho",
-    "safe" to "Két sắt", "archive_crate" to "Thùng hồ sơ",
-    "folders" to "Chồng thư mục", "crate" to "Thùng gỗ",
-    "vault" to "Cửa kho bảo mật", "cabinet" to "Tủ nhiều ngăn",
-    "storage_folder" to "Hộp tài liệu mở", "folder_box" to "Hộp đựng hồ sơ"
+    "books" to "Chồng sách", "layers" to "Các lớp",
+    "archive_crate" to "Thùng lưu trữ", "folders" to "Chồng thư mục",
+    "crate" to "Thùng đựng", "cabinet" to "Tủ nhiều ngăn",
+    "storage_folder" to "Hộp tài liệu mở", "folder_box" to "Hộp hồ sơ",
+    "storage_bin" to "Thùng chứa", "file_tray" to "Khay tài liệu",
+    "shelf" to "Kệ", "box_stack" to "Chồng hộp",
+    "archive_drawer" to "Ngăn tủ hồ sơ", "storage_case" to "Hộp đựng"
 )
 
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
@@ -4353,6 +4352,17 @@ private fun MemoVaultFileIcon(
     iconStyle: String = if (isFolder) "folder" else "notebook_pen"
 ) {
     val imageVector = when (iconStyle) {
+        "binder" -> LucideIcons.Binder
+        "journal" -> LucideIcons.Journal
+        "index_cards" -> LucideIcons.IndexCards
+        "paper_stack" -> LucideIcons.PaperStack
+        "paper_sheet" -> LucideIcons.PaperSheet
+        "storage_bin" -> LucideIcons.StorageBin
+        "file_tray" -> LucideIcons.FileTray
+        "shelf" -> LucideIcons.Shelf
+        "box_stack" -> LucideIcons.BoxStack
+        "archive_drawer" -> LucideIcons.ArchiveDrawer
+        "storage_case" -> LucideIcons.StorageCase
         "archive_box" -> LucideIcons.ArchiveBox
         "package_box" -> LucideIcons.PackageBox
         "briefcase" -> LucideIcons.Briefcase

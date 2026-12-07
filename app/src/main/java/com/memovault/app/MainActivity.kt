@@ -2019,7 +2019,7 @@ private fun MemoVaultApp(
                         ) {
                             activeDoc.editorRevision.value
                             IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(32.dp)) {
-                                Icon(LucideIcons.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = Color(0xFF202020), modifier = Modifier.size(16.dp))
+                                Icon(LucideIcons.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = if (activeDoc.editorTheme.value.substringBefore("|") == "Default") Color(0xFF202020) else toolbarPalette.accent, modifier = Modifier.size(16.dp))
                             }
                             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(toolbarPalette.divider))
                             IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {

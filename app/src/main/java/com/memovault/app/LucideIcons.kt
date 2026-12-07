@@ -632,6 +632,71 @@ internal object LucideIcons {
         }
     }
 
+            36 -> strokePath { // ring binder
+                roundedRect(5f, 2f, 15f, 20f, 1f); moveTo(5f, 7f); horizontalLineTo(20f)
+                moveTo(8f, 5f); circle(8f, 5f, 0.7f); moveTo(8f, 12f); circle(8f, 12f, 0.7f); moveTo(8f, 19f); circle(8f, 19f, 0.7f)
+                moveTo(11f, 11f); horizontalLineTo(17f); moveTo(11f, 15f); horizontalLineTo(17f)
+            }
+            37 -> strokePath { // journal
+                roundedRect(4f, 2f, 16f, 20f, 2f); moveTo(8f, 2f); verticalLineTo(22f)
+                moveTo(11f, 8f); horizontalLineTo(17f); moveTo(11f, 12f); horizontalLineTo(17f); moveTo(11f, 16f); horizontalLineTo(15f)
+            }
+            38 -> strokePath { // index cards
+                roundedRect(5f, 6f, 15f, 14f, 1f); roundedRect(3f, 4f, 15f, 14f, 1f)
+                moveTo(7f, 9f); horizontalLineTo(14f); moveTo(7f, 13f); horizontalLineTo(14f)
+            }
+            39 -> strokePath { // paper stack
+                moveTo(7f, 3f); horizontalLineTo(18f); lineTo(21f, 6f); verticalLineTo(19f); horizontalLineTo(7f); close()
+                moveTo(4f, 6f); verticalLineTo(21f); horizontalLineTo(18f)
+                moveTo(18f, 3f); verticalLineTo(6f); horizontalLineTo(21f)
+                moveTo(10f, 11f); horizontalLineTo(17f); moveTo(10f, 15f); horizontalLineTo(17f)
+            }
+            40 -> strokePath { // paper sheet
+                moveTo(5f, 2f); horizontalLineTo(15f); lineTo(20f, 7f); verticalLineTo(22f); horizontalLineTo(5f); close()
+                moveTo(15f, 2f); verticalLineTo(7f); horizontalLineTo(20f)
+                moveTo(8f, 12f); horizontalLineTo(17f); moveTo(8f, 16f); horizontalLineTo(17f)
+            }
+            41 -> strokePath { // storage bin
+                moveTo(3f, 7f); horizontalLineTo(21f); lineTo(19f, 21f); horizontalLineTo(5f); close()
+                moveTo(2f, 7f); lineTo(5f, 3f); horizontalLineTo(19f); lineTo(22f, 7f)
+                moveTo(9f, 11f); horizontalLineTo(15f)
+            }
+            42 -> strokePath { // file tray
+                moveTo(3f, 14f); horizontalLineTo(21f); lineTo(19f, 21f); horizontalLineTo(5f); close()
+                moveTo(5f, 14f); lineTo(7f, 5f); horizontalLineTo(17f); lineTo(19f, 14f)
+                moveTo(9f, 9f); horizontalLineTo(15f)
+            }
+            43 -> strokePath { // shelf
+                moveTo(3f, 3f); verticalLineTo(21f); moveTo(21f, 3f); verticalLineTo(21f)
+                moveTo(3f, 9f); horizontalLineTo(21f); moveTo(3f, 16f); horizontalLineTo(21f)
+                moveTo(7f, 4f); verticalLineTo(8f); moveTo(13f, 4f); verticalLineTo(8f); moveTo(16f, 10f); verticalLineTo(15f)
+            }
+            44 -> strokePath { // box stack
+                moveTo(3f, 7f); lineTo(10f, 3f); lineTo(17f, 7f); lineTo(10f, 11f); close()
+                moveTo(7f, 12f); lineTo(14f, 16f); lineTo(21f, 12f)
+                moveTo(7f, 16f); lineTo(14f, 20f); lineTo(21f, 16f)
+            }
+            45 -> strokePath { // archive drawer
+                roundedRect(3f, 3f, 18f, 18f, 1f); moveTo(3f, 10f); horizontalLineTo(21f)
+                moveTo(9f, 6.5f); horizontalLineTo(15f); moveTo(9f, 14f); horizontalLineTo(15f)
+            }
+            46 -> strokePath { // storage case
+                roundedRect(2f, 5f, 20f, 15f, 2f); moveTo(8f, 5f); verticalLineTo(3f); horizontalLineTo(16f); verticalLineTo(5f)
+                moveTo(2f, 11f); horizontalLineTo(22f); moveTo(10f, 11f); verticalLineTo(14f); horizontalLineTo(14f); verticalLineTo(11f)
+            }
+
+    val Binder = conceptIcon("binder", 36)
+    val Journal = conceptIcon("journal", 37)
+    val IndexCards = conceptIcon("index-cards", 38)
+    val PaperStack = conceptIcon("paper-stack", 39)
+    val PaperSheet = conceptIcon("paper-sheet", 40)
+    val StorageBin = conceptIcon("storage-bin", 41)
+    val FileTray = conceptIcon("file-tray", 42)
+    val Shelf = conceptIcon("shelf", 43)
+    val BoxStack = conceptIcon("box-stack", 44)
+    val ArchiveDrawer = conceptIcon("archive-drawer", 45)
+    val StorageCase = conceptIcon("storage-case", 46)
+
     val ArchiveBox = conceptIcon("archive-box", 1)
     val PackageBox = conceptIcon("package-box", 2)
     val Briefcase = conceptIcon("briefcase", 3)

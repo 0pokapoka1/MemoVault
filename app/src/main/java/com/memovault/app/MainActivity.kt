@@ -3245,7 +3245,12 @@ private fun MemoVaultApp(
                         Triple(failed, recycleProtected, removedPaths)
                     }
                     removeThemePrefs(result.third)
-                    tabs.toList().filter { doc -> !doc.file.exists() }.forEach { doc ->
+                    tabs.toList().filter { doc ->
+                        snapshot.any { file ->
+                            doc.file.absolutePath == file.absolutePath ||
+                                (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))
+                        } && !doc.file.exists()
+                    }.forEach { doc ->
                         tabs.remove(doc)
                         if (selectedDocument == doc) selectedDocument = null
                     }
@@ -3577,34 +3582,44 @@ private fun MemoVaultApp(
                         statusMessage = "Tên tệp không hợp lệ"
                     } else {
                         val fileName = "$baseName.txt"
-                        runCatching {
-                            if (saveAsTarget == "device") {
-                                check(canSaveToDevice && deviceFolder != null && deviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
-                                val destinationFile = File(deviceFolder!!.uri.path ?: error("Không xác định được thư mục đích"), fileName)
-                                check(!java.nio.file.Files.isSymbolicLink(destinationFile.toPath()) && isAllowedDevicePath(destinationFile) &&
-                                    runCatching { destinationFile.canonicalFile.parentFile == deviceFolder.canonicalFile }.getOrDefault(false)
-                                ) { "Chỉ có thể lưu trực tiếp trong Documents hoặc Download" }
-                                check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
-                                check(destinationFile.createNewFile()) { "Không thể tạo tệp tại vị trí đã chọn" }
-                                try {
-                                    destinationFile.outputStream().use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
-                                } catch (error: Throwable) {
-                                    destinationFile.delete()
-                                    throw error
+                        val targetMode = saveAsTarget
+                        val targetDeviceFolder = deviceFolder
+                        val targetInternalFolder = saveAsInternalFolder ?: currentFolder
+                        val rootSnapshot = root
+                        val canWriteDevice = canSaveToDevice
+                        scope.launch {
+                            val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    if (targetMode == "device") {
+                                        check(canWriteDevice && targetDeviceFolder != null && targetDeviceFolder.uri.path?.let(::File)?.let { isAllowedDevicePath(it) } == true) { "Chỉ có thể lưu bên trong Documents hoặc Download" }
+                                        val destinationFile = File(targetDeviceFolder!!.uri.path ?: error("Không xác định được thư mục đích"), fileName)
+                                        check(!java.nio.file.Files.isSymbolicLink(destinationFile.toPath()) && isAllowedDevicePath(destinationFile) &&
+                                            runCatching { destinationFile.canonicalFile.parentFile == targetDeviceFolder.canonicalFile }.getOrDefault(false)
+                                        ) { "Chỉ có thể lưu trực tiếp trong Documents hoặc Download" }
+                                        check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                        check(destinationFile.createNewFile()) { "Không thể tạo tệp tại vị trí đã chọn" }
+                                        try {
+                                            destinationFile.outputStream().use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
+                                        } catch (error: Throwable) {
+                                            destinationFile.delete()
+                                            throw error
+                                        }
+                                    } else {
+                                        check(runCatching { val path = targetInternalFolder.canonicalPath; val base = rootSnapshot.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false)) { "Chỉ có thể lưu trong MemoVault" }
+                                        val destination = File(targetInternalFolder, fileName)
+                                        check(isSafeChildPath(rootSnapshot, targetInternalFolder, destination)) { "Chỉ có thể lưu trực tiếp trong thư mục MemoVault đã chọn" }
+                                        check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
+                                        source.copyTo(destination, overwrite = false)
+                                    }
                                 }
-                            } else {
-                                val internalDestinationFolder = saveAsInternalFolder ?: currentFolder
-                                check(runCatching { val path = internalDestinationFolder.canonicalPath; val base = root.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false)) { "Chỉ có thể lưu trong MemoVault" }
-                                val destination = File(internalDestinationFolder, fileName)
-                                check(isSafeChildPath(root, internalDestinationFolder, destination)) { "Chỉ có thể lưu trực tiếp trong thư mục MemoVault đã chọn" }
-                                check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
-                                source.copyTo(destination, overwrite = false)
                             }
-                        }.onSuccess {
-                            refreshKey++
-                            statusMessage = "Đã xuất bản sao TXT"
-                        }.onFailure {
-                            statusMessage = it.message ?: "Không thể lưu bản sao TXT"
+                            outcome.onSuccess {
+                                refreshKey++
+                                statusMessage = "Đã xuất bản sao TXT"
+                            }.onFailure {
+                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                statusMessage = it.message ?: "Không thể lưu bản sao TXT"
+                            }
                         }
                     }
                     showSaveAsDialog = false

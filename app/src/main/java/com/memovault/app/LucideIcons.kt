@@ -479,4 +479,193 @@ internal object LucideIcons {
     val FileQuestion = fileVariant("file-question", 17)
     val FileJson = fileVariant("file-json", 18)
 
+    private fun conceptIcon(name: String, kind: Int): ImageVector = icon(name) {
+        when (kind) {
+            1 -> strokePath { // archive box
+                moveTo(3f, 4f); horizontalLineTo(21f); lineTo(22f, 8f); horizontalLineTo(2f); close()
+                moveTo(4f, 8f); verticalLineTo(20f); horizontalLineTo(20f); verticalLineTo(8f)
+                moveTo(10f, 12f); horizontalLineTo(14f); verticalLineTo(15f); horizontalLineTo(10f); close()
+            }
+            2 -> strokePath { // package cube
+                moveTo(12f, 2f); lineTo(21f, 7f); verticalLineTo(17f); lineTo(12f, 22f); lineTo(3f, 17f); verticalLineTo(7f); close()
+                moveTo(3f, 7f); lineTo(12f, 12f); lineTo(21f, 7f)
+                moveTo(12f, 12f); verticalLineTo(22f); moveTo(7.5f, 4.5f); lineTo(16.5f, 9.5f)
+            }
+            3 -> strokePath { // briefcase
+                roundedRect(2f, 7f, 20f, 14f, 2f); moveTo(9f, 7f); verticalLineTo(5f); curveTo(9f, 3f, 10f, 3f, 12f, 3f); curveTo(14f, 3f, 15f, 3f, 15f, 5f); verticalLineTo(7f)
+                moveTo(2f, 12f); horizontalLineTo(22f); moveTo(10f, 12f); verticalLineTo(14f); horizontalLineTo(14f); verticalLineTo(12f)
+            }
+            4 -> strokePath { // drawer
+                roundedRect(3f, 3f, 18f, 18f, 1f); moveTo(3f, 10f); horizontalLineTo(21f); moveTo(3f, 16f); horizontalLineTo(21f)
+                moveTo(10f, 6.5f); horizontalLineTo(14f); moveTo(10f, 13.5f); horizontalLineTo(14f)
+            }
+            5 -> strokePath { // filing cabinet
+                roundedRect(4f, 2f, 16f, 20f, 1f); moveTo(4f, 9f); horizontalLineTo(20f); moveTo(4f, 16f); horizontalLineTo(20f)
+                moveTo(10f, 5.5f); horizontalLineTo(14f); moveTo(10f, 12.5f); horizontalLineTo(14f); moveTo(10f, 19f); horizontalLineTo(14f)
+            }
+            6 -> strokePath { // bookshelf
+                roundedRect(2f, 3f, 20f, 18f, 1f); moveTo(2f, 11f); horizontalLineTo(22f); moveTo(2f, 16f); horizontalLineTo(22f)
+                moveTo(6f, 4f); verticalLineTo(10f); moveTo(11f, 5f); verticalLineTo(10f); moveTo(16f, 4f); verticalLineTo(10f)
+                moveTo(7f, 12f); verticalLineTo(15f); moveTo(13f, 12f); verticalLineTo(15f); moveTo(18f, 12f); verticalLineTo(15f)
+            }
+            7 -> strokePath { // library building
+                moveTo(2f, 9f); lineTo(12f, 3f); lineTo(22f, 9f); close()
+                moveTo(4f, 21f); horizontalLineTo(20f); moveTo(3f, 9f); horizontalLineTo(21f)
+                moveTo(6f, 10f); verticalLineTo(19f); moveTo(11f, 10f); verticalLineTo(19f); moveTo(16f, 10f); verticalLineTo(19f)
+            }
+            8 -> strokePath { // book
+                moveTo(12f, 7f); curveTo(9f, 4f, 5f, 4f, 2f, 6f); verticalLineTo(20f); curveTo(6f, 18f, 9f, 18f, 12f, 21f)
+                moveTo(12f, 7f); curveTo(15f, 4f, 19f, 4f, 22f, 6f); verticalLineTo(20f); curveTo(18f, 18f, 15f, 18f, 12f, 21f); close()
+                moveTo(12f, 7f); verticalLineTo(21f)
+            }
+            9 -> strokePath { // books stack
+                roundedRect(3f, 5f, 5f, 15f, 1f); roundedRect(9f, 3f, 5f, 17f, 1f); roundedRect(15f, 7f, 6f, 13f, 1f)
+                moveTo(4f, 9f); horizontalLineTo(7f); moveTo(10f, 7f); horizontalLineTo(13f); moveTo(16f, 11f); horizontalLineTo(20f)
+            }
+            10 -> strokePath { // database cylinder
+                moveTo(4f, 5f); curveTo(4f, 2f, 20f, 2f, 20f, 5f); curveTo(20f, 8f, 4f, 8f, 4f, 5f); close()
+                moveTo(4f, 5f); verticalLineTo(19f); curveTo(4f, 22f, 20f, 22f, 20f, 19f); verticalLineTo(5f)
+                moveTo(4f, 12f); curveTo(4f, 15f, 20f, 15f, 20f, 12f)
+            }
+            11 -> strokePath { // hard drive
+                roundedRect(2f, 5f, 20f, 14f, 2f); moveTo(2f, 14f); horizontalLineTo(22f); circle(17f, 16.5f, 1f); circle(6f, 16.5f, 0.6f)
+                moveTo(7f, 9f); horizontalLineTo(17f)
+            }
+            12 -> strokePath { // server rack
+                roundedRect(4f, 2f, 16f, 20f, 2f); moveTo(4f, 9f); horizontalLineTo(20f); moveTo(4f, 15f); horizontalLineTo(20f)
+                circle(8f, 5.5f, 0.8f); circle(8f, 12f, 0.8f); circle(8f, 18f, 0.8f); moveTo(12f, 5.5f); horizontalLineTo(17f); moveTo(12f, 12f); horizontalLineTo(17f); moveTo(12f, 18f); horizontalLineTo(17f)
+            }
+            13 -> strokePath { // layers
+                moveTo(12f, 2f); lineTo(22f, 8f); lineTo(12f, 14f); lineTo(2f, 8f); close()
+                moveTo(2f, 12f); lineTo(12f, 18f); lineTo(22f, 12f); moveTo(2f, 16f); lineTo(12f, 22f); lineTo(22f, 16f)
+            }
+            14 -> strokePath { // warehouse
+                moveTo(2f, 9f); lineTo(12f, 3f); lineTo(22f, 9f); verticalLineTo(21f); horizontalLineTo(2f); close()
+                moveTo(7f, 21f); verticalLineTo(13f); horizontalLineTo(17f); verticalLineTo(21f); moveTo(5f, 11f); horizontalLineTo(19f)
+            }
+            15 -> strokePath { // safe
+                roundedRect(3f, 2f, 18f, 20f, 2f); roundedRect(7f, 6f, 10f, 12f, 1f); circle(12f, 12f, 2f)
+                moveTo(12f, 10f); verticalLineTo(14f); moveTo(10f, 12f); horizontalLineTo(14f); moveTo(17f, 4f); verticalLineTo(6f)
+            }
+            16 -> strokePath { // archive crate
+                moveTo(3f, 4f); horizontalLineTo(21f); verticalLineTo(20f); horizontalLineTo(3f); close()
+                moveTo(3f, 9f); horizontalLineTo(21f); moveTo(8f, 9f); verticalLineTo(20f); moveTo(16f, 9f); verticalLineTo(20f)
+                moveTo(10f, 4f); verticalLineTo(7f); horizontalLineTo(14f); verticalLineTo(4f)
+            }
+            17 -> strokePath { // stacked folders silhouette
+                moveTo(4f, 8f); verticalLineTo(5f); curveTo(4f, 4f, 5f, 3f, 6f, 3f); horizontalLineTo(11f); lineTo(13f, 6f); horizontalLineTo(19f); curveTo(20f, 6f, 21f, 7f, 21f, 8f)
+                moveTo(2f, 12f); horizontalLineTo(17f); curveTo(19f, 12f, 20f, 13f, 20f, 15f); verticalLineTo(20f); horizontalLineTo(4f); curveTo(3f, 20f, 2f, 19f, 2f, 18f); close()
+            }
+            18 -> strokePath { // crate
+                moveTo(3f, 5f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(3f); close()
+                moveTo(3f, 9f); lineTo(21f, 15f); moveTo(3f, 15f); lineTo(21f, 9f)
+                moveTo(8f, 5f); verticalLineTo(19f); moveTo(16f, 5f); verticalLineTo(19f)
+            }
+            19 -> strokePath { // vault door
+                circle(12f, 12f, 9f); circle(12f, 12f, 5f); moveTo(12f, 3f); verticalLineTo(7f); moveTo(12f, 17f); verticalLineTo(21f)
+                moveTo(3f, 12f); horizontalLineTo(7f); moveTo(17f, 12f); horizontalLineTo(21f); circle(12f, 12f, 1f)
+            }
+            20 -> strokePath { // bookcase with doors
+                roundedRect(3f, 2f, 18f, 20f, 1f); moveTo(12f, 2f); verticalLineTo(22f); moveTo(6f, 7f); horizontalLineTo(9f); moveTo(15f, 7f); horizontalLineTo(18f)
+                moveTo(6f, 12f); horizontalLineTo(9f); moveTo(15f, 12f); horizontalLineTo(18f); moveTo(6f, 17f); horizontalLineTo(9f); moveTo(15f, 17f); horizontalLineTo(18f)
+            }
+            21 -> strokePath { // open archive folder alternative silhouette
+                moveTo(3f, 7f); horizontalLineTo(21f); lineTo(22f, 11f); horizontalLineTo(2f); close()
+                moveTo(4f, 11f); verticalLineTo(20f); horizontalLineTo(20f); verticalLineTo(11f); moveTo(9f, 15f); horizontalLineTo(15f)
+            }
+            22 -> strokePath { // folder archive crate
+                moveTo(2f, 7f); horizontalLineTo(9f); lineTo(11f, 9f); horizontalLineTo(22f); verticalLineTo(19f); horizontalLineTo(2f); close()
+                moveTo(7f, 12f); horizontalLineTo(17f); verticalLineTo(16f); horizontalLineTo(7f); close()
+            }
+            23 -> strokePath { // document stack
+                moveTo(7f, 4f); horizontalLineTo(17f); lineTo(21f, 8f); verticalLineTo(19f); horizontalLineTo(7f); close()
+                moveTo(4f, 7f); verticalLineTo(21f); horizontalLineTo(18f); moveTo(17f, 4f); verticalLineTo(8f); horizontalLineTo(21f)
+            }
+            24 -> strokePath { // scroll
+                moveTo(6f, 4f); curveTo(2f, 4f, 2f, 9f, 6f, 9f); horizontalLineTo(18f); curveTo(22f, 9f, 22f, 4f, 18f, 4f); horizontalLineTo(6f)
+                moveTo(6f, 9f); verticalLineTo(18f); curveTo(6f, 21f, 9f, 21f, 11f, 21f); horizontalLineTo(18f); verticalLineTo(9f)
+                moveTo(10f, 13f); horizontalLineTo(16f); moveTo(10f, 17f); horizontalLineTo(16f)
+            }
+            25 -> strokePath { // newspaper
+                roundedRect(2f, 4f, 20f, 16f, 1f); roundedRect(5f, 7f, 6f, 6f, 0f)
+                moveTo(14f, 8f); horizontalLineTo(19f); moveTo(14f, 11f); horizontalLineTo(19f); moveTo(5f, 16f); horizontalLineTo(19f)
+            }
+            26 -> strokePath { // receipt
+                moveTo(5f, 2f); lineTo(8f, 4f); lineTo(11f, 2f); lineTo(14f, 4f); lineTo(17f, 2f); lineTo(20f, 4f); verticalLineTo(22f); lineTo(17f, 20f); lineTo(14f, 22f); lineTo(11f, 20f); lineTo(8f, 22f); lineTo(5f, 20f); close()
+                moveTo(9f, 9f); horizontalLineTo(16f); moveTo(9f, 13f); horizontalLineTo(16f); moveTo(9f, 17f); horizontalLineTo(13f)
+            }
+            27 -> strokePath { // list sheet
+                roundedRect(3f, 2f, 18f, 20f, 2f); circle(7f, 8f, 0.7f); circle(7f, 12f, 0.7f); circle(7f, 16f, 0.7f)
+                moveTo(11f, 8f); horizontalLineTo(17f); moveTo(11f, 12f); horizontalLineTo(17f); moveTo(11f, 16f); horizontalLineTo(17f)
+            }
+            28 -> strokePath { // speech note
+                roundedRect(2f, 3f, 20f, 15f, 3f); moveTo(8f, 18f); lineTo(6f, 22f); lineTo(13f, 18f)
+                moveTo(7f, 8f); horizontalLineTo(17f); moveTo(7f, 12f); horizontalLineTo(14f)
+            }
+            29 -> strokePath { // text page
+                moveTo(5f, 2f); horizontalLineTo(19f); verticalLineTo(22f); horizontalLineTo(5f); close()
+                moveTo(8f, 7f); horizontalLineTo(16f); moveTo(8f, 11f); horizontalLineTo(16f); moveTo(8f, 15f); horizontalLineTo(16f); moveTo(8f, 19f); horizontalLineTo(13f)
+            }
+            30 -> strokePath { // notepad
+                roundedRect(4f, 3f, 16f, 19f, 1f); moveTo(8f, 3f); verticalLineTo(1f); moveTo(12f, 3f); verticalLineTo(1f); moveTo(16f, 3f); verticalLineTo(1f)
+                moveTo(8f, 9f); horizontalLineTo(16f); moveTo(8f, 13f); horizontalLineTo(16f); moveTo(8f, 17f); horizontalLineTo(14f)
+            }
+            31 -> strokePath { // page with folded corner and lines
+                moveTo(6f, 2f); horizontalLineTo(14f); lineTo(20f, 8f); verticalLineTo(21f); horizontalLineTo(6f); close()
+                moveTo(14f, 2f); verticalLineTo(8f); horizontalLineTo(20f); moveTo(9f, 12f); horizontalLineTo(17f); moveTo(9f, 16f); horizontalLineTo(17f)
+            }
+            32 -> strokePath { // book marked
+                moveTo(4f, 4f); curveTo(4f, 3f, 5f, 2f, 7f, 2f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(7f); curveTo(5f, 20f, 4f, 21f, 4f, 22f); close()
+                moveTo(4f, 4f); verticalLineTo(22f); moveTo(14f, 3f); verticalLineTo(11f); lineTo(17f, 9f); lineTo(20f, 11f)
+            }
+            33 -> strokePath { // text card
+                roundedRect(2f, 4f, 20f, 16f, 2f); moveTo(6f, 9f); horizontalLineTo(18f); moveTo(6f, 13f); horizontalLineTo(18f); moveTo(6f, 17f); horizontalLineTo(13f)
+            }
+            34 -> strokePath { // folded multi-page booklet
+                moveTo(3f, 5f); curveTo(7f, 3f, 10f, 4f, 12f, 7f); curveTo(14f, 4f, 17f, 3f, 21f, 5f); verticalLineTo(20f); curveTo(17f, 18f, 14f, 19f, 12f, 22f); curveTo(10f, 19f, 7f, 18f, 3f, 20f); close()
+                moveTo(12f, 7f); verticalLineTo(22f); moveTo(6f, 9f); lineTo(9f, 10f); moveTo(15f, 10f); lineTo(18f, 9f)
+            }
+            35 -> strokePath { // paper with tab
+                moveTo(4f, 5f); horizontalLineTo(10f); lineTo(12f, 8f); horizontalLineTo(20f); verticalLineTo(21f); horizontalLineTo(4f); close()
+                moveTo(8f, 12f); horizontalLineTo(16f); moveTo(8f, 16f); horizontalLineTo(16f)
+            }
+        }
+    }
+
+    val ArchiveBox = conceptIcon("archive-box", 1)
+    val PackageBox = conceptIcon("package-box", 2)
+    val Briefcase = conceptIcon("briefcase", 3)
+    val Drawer = conceptIcon("drawer", 4)
+    val FilingCabinet = conceptIcon("filing-cabinet", 5)
+    val Bookshelf = conceptIcon("bookshelf", 6)
+    val Library = conceptIcon("library", 7)
+    val Book = conceptIcon("book", 8)
+    val Books = conceptIcon("books", 9)
+    val Database = conceptIcon("database", 10)
+    val HardDrive = conceptIcon("hard-drive", 11)
+    val Server = conceptIcon("server", 12)
+    val Layers = conceptIcon("layers", 13)
+    val Warehouse = conceptIcon("warehouse", 14)
+    val Safe = conceptIcon("safe", 15)
+    val ArchiveCrate = conceptIcon("archive-crate", 16)
+    val Folders = conceptIcon("folders", 17)
+    val Crate = conceptIcon("crate", 18)
+    val Vault = conceptIcon("vault", 19)
+    val Cabinet = conceptIcon("cabinet", 20)
+    val StorageFolder = conceptIcon("storage-folder", 21)
+    val FolderBox = conceptIcon("folder-box", 22)
+    val DocumentStack = conceptIcon("document-stack", 23)
+    val Scroll = conceptIcon("scroll", 24)
+    val Newspaper = conceptIcon("newspaper", 25)
+    val Receipt = conceptIcon("receipt", 26)
+    val ListSheet = conceptIcon("list-sheet", 27)
+    val MessageText = conceptIcon("message-text", 28)
+    val TextPage = conceptIcon("text-page", 29)
+    val Notepad = conceptIcon("notepad", 30)
+    val MemoPage = conceptIcon("memo-page", 31)
+    val BookMarked = conceptIcon("book-marked", 32)
+    val TextCard = conceptIcon("text-card", 33)
+    val Booklet = conceptIcon("booklet", 34)
+    val TabbedPage = conceptIcon("tabbed-page", 35)
+
 }

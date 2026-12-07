@@ -742,7 +742,7 @@ private fun fileThemePalette(
     val background = if (darkTheme && id != "Default") Color(0xFF15191D) else themedBackground
     val text = when {
         id == "Midnight" -> Color(0xFFE8EFFB)
-        id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
+        id == "Custom" -> customMemoTextColor(if (darkTheme) background else themeTileColors(theme, fallbackAccent).second)
         id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)
         id == "Default" && !darkTheme -> Color(0xFF202020)
         darkTheme -> Color(0xFFE5E9EC)
@@ -841,17 +841,24 @@ private fun hslToColor(h:Float,s:Float,l:Float):Color {
     return Color(r+m,g+m,b+m)
 }
 @Composable
-private fun ColorHslPicker(title:String, selectedColor:Color, onColorChange:(Color)->Unit) {
+private fun ColorHslPicker(title:String, selectedColor:Color, darkTheme:Boolean, onColorChange:(Color)->Unit) {
     val hsl=colorToHsl(selectedColor)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF0F2F3)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-        Text(title,style=MaterialTheme.typography.titleSmall)
+    val pickerBackground = if (darkTheme) Color(0xFF252C32) else Color(0xFFF0F2F3)
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val sliderColors = if (darkTheme) {
+        SliderDefaults.colors(thumbColor=Color(0xFFC2CBD1),activeTrackColor=Color(0xFF9EADB7),inactiveTrackColor=Color(0xFF48535C))
+    } else {
+        SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1))
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(pickerBackground).padding(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Text(title,style=MaterialTheme.typography.titleSmall,color=labelColor)
         Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(selectedColor))
-        Text("H – Sắc độ: "+hsl.h.toInt()+"°",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
-        Text("S – Độ bão hòa: "+(hsl.s*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
-        Text("L – Độ sáng: "+(hsl.l*100).toInt()+"%",style=MaterialTheme.typography.labelSmall)
-        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f,colors=SliderDefaults.colors(thumbColor=Color(0xFF59636D),activeTrackColor=Color(0xFF687780),inactiveTrackColor=Color(0xFFD9DEE1)))
+        Text("H – Sắc độ: "+hsl.h.toInt()+"°",style=MaterialTheme.typography.labelSmall,color=labelColor)
+        Slider(value=hsl.h,onValueChange={onColorChange(hslToColor(it,hsl.s,hsl.l))},valueRange=0f..360f,colors=sliderColors)
+        Text("S – Độ bão hòa: "+(hsl.s*100).toInt()+"%",style=MaterialTheme.typography.labelSmall,color=labelColor)
+        Slider(value=hsl.s,onValueChange={onColorChange(hslToColor(hsl.h,it,hsl.l))},valueRange=0f..1f,colors=sliderColors)
+        Text("L – Độ sáng: "+(hsl.l*100).toInt()+"%",style=MaterialTheme.typography.labelSmall,color=labelColor)
+        Slider(value=hsl.l,onValueChange={onColorChange(hslToColor(hsl.h,hsl.s,it))},valueRange=0f..1f,colors=sliderColors)
     }
 }
 
@@ -3711,7 +3718,7 @@ private fun MemoVaultApp(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (colorPickerTarget == "app") {
-                        ColorHslPicker("Màu chủ đạo của ứng dụng", pickerColor) { pickerColor = it }
+                        ColorHslPicker("Màu chủ đạo của ứng dụng", pickerColor, darkTheme) { pickerColor = it }
                         Text("Chỉ màu chủ đạo của ứng dụng thay đổi; các vùng khác giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3725,7 +3732,8 @@ private fun MemoVaultApp(
                         }
                         ColorHslPicker(
                             when (pickerColorSlot) { "dark" -> "Chỉnh màu tên file"; else -> "Chỉnh màu nền nội dung" },
-                            selectedPickerColor
+                            selectedPickerColor,
+                            darkTheme
                         ) { color ->
                             when (pickerColorSlot) {
                                 "dark" -> pickerDarkColor = color

@@ -159,4 +159,164 @@ internal object LucideIcons {
             circle(12f, 19f, 1f)
         }
     }
+
+    val Folder = icon("folder") {
+        strokePath {
+            moveTo(20f, 20f); horizontalLineTo(4f)
+            curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+            verticalLineTo(5f); curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
+            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(20f)
+            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f); verticalLineTo(18f)
+            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+        }
+    }
+
+    val FolderOpen = icon("folder-open") {
+        strokePath {
+            moveTo(3f, 7f); verticalLineTo(5f)
+            curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f)
+            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(19f)
+            curveTo(20.1f, 6f, 21f, 6.9f, 21f, 8f); verticalLineTo(11f)
+            moveTo(2.4f, 17.5f); lineTo(4.1f, 12.7f)
+            curveTo(4.4f, 11.7f, 5.3f, 11f, 6.3f, 11f)
+            horizontalLineTo(20f)
+            curveTo(21.4f, 11f, 22.3f, 12.4f, 21.7f, 13.7f)
+            lineTo(19.6f, 18.3f)
+            curveTo(19.2f, 19.3f, 18.3f, 20f, 17.2f, 20f)
+            horizontalLineTo(4.3f)
+            curveTo(2.9f, 20f, 1.9f, 18.8f, 2.4f, 17.5f)
+        }
+    }
+
+    val FolderCheck = icon("folder-check") {
+        strokePath {
+            moveTo(20f, 20f); horizontalLineTo(4f)
+            curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+            verticalLineTo(5f); curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
+            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(20f)
+            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f); verticalLineTo(18f)
+            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+            moveTo(8f, 13f); lineTo(11f, 16f); lineTo(16f, 11f)
+        }
+    }
+
+    val FolderHeart = icon("folder-heart") {
+        strokePath {
+            moveTo(20f, 20f); horizontalLineTo(4f)
+            curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+            verticalLineTo(5f); curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
+            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(20f)
+            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f); verticalLineTo(18f)
+            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+            moveTo(12f, 16f)
+            curveTo(8.8f, 13.7f, 9.4f, 11f, 11.3f, 11f)
+            curveTo(12.1f, 11f, 12.6f, 11.5f, 13f, 12f)
+            curveTo(13.4f, 11.5f, 13.9f, 11f, 14.7f, 11f)
+            curveTo(16.6f, 11f, 17.2f, 13.7f, 14f, 16f)
+            lineTo(13f, 16.8f); close()
+        }
+    }
+
+    val File = icon("file") {
+        strokePath {
+            moveTo(14f, 2f); horizontalLineTo(6f)
+            curveTo(4.9f, 2f, 4f, 2.9f, 4f, 4f); verticalLineTo(20f)
+            curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f); horizontalLineTo(18f)
+            curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f); verticalLineTo(8f)
+            lineTo(14f, 2f); close()
+            moveTo(14f, 2f); verticalLineTo(8f); horizontalLineTo(20f)
+        }
+    }
+
+    val FileText = icon("file-text") {
+        strokePath {
+            moveTo(14f, 2f); horizontalLineTo(6f)
+            curveTo(4.9f, 2f, 4f, 2.9f, 4f, 4f); verticalLineTo(20f)
+            curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f); horizontalLineTo(18f)
+            curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f); verticalLineTo(8f)
+            lineTo(14f, 2f); close()
+            moveTo(14f, 2f); verticalLineTo(8f); horizontalLineTo(20f)
+            moveTo(8f, 13f); horizontalLineTo(16f)
+            moveTo(8f, 17f); horizontalLineTo(16f)
+            moveTo(8f, 9f); horizontalLineTo(10f)
+        }
+    }
+
+    val Notebook = icon("notebook") {
+        strokePath {
+            moveTo(2f, 6f); horizontalLineTo(4f)
+            moveTo(2f, 10f); horizontalLineTo(4f)
+            moveTo(2f, 14f); horizontalLineTo(4f)
+            moveTo(2f, 18f); horizontalLineTo(4f)
+            moveTo(6f, 2f); horizontalLineTo(19f)
+            curveTo(20.1f, 2f, 21f, 2.9f, 21f, 4f); verticalLineTo(20f)
+            curveTo(21f, 21.1f, 20.1f, 22f, 19f, 22f); horizontalLineTo(6f)
+            curveTo(4.9f, 22f, 4f, 21.1f, 4f, 20f); verticalLineTo(4f)
+            curveTo(4f, 2.9f, 4.9f, 2f, 6f, 2f)
+            moveTo(8f, 7f); horizontalLineTo(17f)
+            moveTo(8f, 11f); horizontalLineTo(17f)
+            moveTo(8f, 15f); horizontalLineTo(15f)
+        }
+    }
+
+    val NotebookPen = icon("notebook-pen") {
+        strokePath {
+            moveTo(2f, 6f); horizontalLineTo(4f)
+            moveTo(2f, 10f); horizontalLineTo(4f)
+            moveTo(2f, 14f); horizontalLineTo(4f)
+            moveTo(2f, 18f); horizontalLineTo(4f)
+            moveTo(6f, 2f); horizontalLineTo(17f)
+            curveTo(18.1f, 2f, 19f, 2.9f, 19f, 4f); verticalLineTo(11f)
+            moveTo(4f, 4f); verticalLineTo(20f)
+            curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f); horizontalLineTo(14f)
+            moveTo(8f, 7f); horizontalLineTo(15f)
+            moveTo(8f, 11f); horizontalLineTo(14f)
+            moveTo(8f, 15f); horizontalLineTo(11f)
+            moveTo(15f, 19f); lineTo(20.5f, 13.5f)
+            curveTo(21.2f, 12.8f, 22.2f, 12.8f, 22.9f, 13.5f)
+            curveTo(23.6f, 14.2f, 23.6f, 15.2f, 22.9f, 15.9f)
+            lineTo(17.4f, 21.4f); lineTo(14f, 22f); close()
+        }
+    }
+
+    val ClipboardList = icon("clipboard-list") {
+        strokePath {
+            moveTo(9f, 5f); horizontalLineTo(7f)
+            curveTo(5.9f, 5f, 5f, 5.9f, 5f, 7f); verticalLineTo(20f)
+            curveTo(5f, 21.1f, 5.9f, 22f, 7f, 22f); horizontalLineTo(17f)
+            curveTo(18.1f, 22f, 19f, 21.1f, 19f, 20f); verticalLineTo(7f)
+            curveTo(19f, 5.9f, 18.1f, 5f, 17f, 5f); horizontalLineTo(15f)
+            moveTo(9f, 5f); curveTo(9f, 3.9f, 9.9f, 3f, 11f, 3f)
+            horizontalLineTo(13f); curveTo(14.1f, 3f, 15f, 3.9f, 15f, 5f)
+            verticalLineTo(7f); horizontalLineTo(9f); close()
+            moveTo(9f, 12f); horizontalLineTo(15f)
+            moveTo(9f, 16f); horizontalLineTo(15f)
+        }
+    }
+
+    val StickyNote = icon("sticky-note") {
+        strokePath {
+            moveTo(5f, 3f); horizontalLineTo(19f)
+            curveTo(20.1f, 3f, 21f, 3.9f, 21f, 5f); verticalLineTo(15f)
+            lineTo(15f, 21f); horizontalLineTo(5f)
+            curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f); verticalLineTo(5f)
+            curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f)
+            moveTo(15f, 21f); verticalLineTo(15f); horizontalLineTo(21f)
+        }
+    }
+
+    val FilePenLine = icon("file-pen-line") {
+        strokePath {
+            moveTo(12f, 2f); horizontalLineTo(6f)
+            curveTo(4.9f, 2f, 4f, 2.9f, 4f, 4f); verticalLineTo(20f)
+            curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f); horizontalLineTo(11f)
+            moveTo(14f, 2f); verticalLineTo(8f); horizontalLineTo(20f)
+            moveTo(14f, 2f); lineTo(20f, 8f)
+            moveTo(12f, 18f); lineTo(18.5f, 11.5f)
+            curveTo(19.3f, 10.7f, 20.3f, 10.7f, 21.1f, 11.5f)
+            curveTo(21.9f, 12.3f, 21.9f, 13.3f, 21.1f, 14.1f)
+            lineTo(14.6f, 20.6f); lineTo(11f, 21f); close()
+        }
+    }
+
 }

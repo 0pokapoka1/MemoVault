@@ -1355,6 +1355,45 @@ private fun MemoVaultApp(
         } else context.contentResolver.openOutputStream(uri, mode)
     }
 
+    fun writeContentUriSafely(uri: Uri, text: String, encoding: TextEncoding) {
+        if (uri.scheme != "content") {
+            throw java.io.IOException("Địa chỉ tệp bên ngoài không hợp lệ")
+        }
+        val writePermission = context.checkUriPermission(
+            uri,
+            android.os.Process.myPid(),
+            android.os.Process.myUid(),
+            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!writePermission) {
+            throw SecurityException("Quyền ghi vào tệp từ ứng dụng nguồn không còn hiệu lực. Hãy mở lại tệp và cấp quyền ghi.")
+        }
+
+        val output = try {
+            context.contentResolver.openOutputStream(uri, "wt")
+        } catch (error: SecurityException) {
+            throw SecurityException("Ứng dụng nguồn từ chối quyền ghi vào tệp.", error)
+        } catch (error: Exception) {
+            throw java.io.IOException(
+                "Không thể mở tệp bên ngoài để ghi: ${error.message ?: error.javaClass.simpleName}",
+                error
+            )
+        } ?: throw java.io.IOException("Ứng dụng nguồn không cung cấp luồng ghi cho tệp này.")
+
+        try {
+            output.use {
+                it.write(encoding.bom)
+                it.write(text.toByteArray(encoding.charset))
+                it.flush()
+            }
+        } catch (error: Exception) {
+            throw java.io.IOException(
+                "Ghi tệp bên ngoài thất bại. Nội dung vẫn được giữ trong MemoVault để bạn thử lưu lại. Chi tiết: ${error.message ?: error.javaClass.simpleName}",
+                error
+            )
+        }
+    }
+
     fun resetBrowserInteractionState() {
         selectedFiles.clear()
         selectedExternalFiles.clear()
@@ -1547,38 +1586,39 @@ private fun MemoVaultApp(
     suspend fun saveDocument(doc: OpenDocument, text: String) {
         val revisionAtStart = doc.saveRevision.value
         val encodingAtStart = doc.encoding
-        doc.saveMutex.withLock {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val uri = doc.externalUri
-                if (uri != null) {
-                    if (uri.scheme == "file") {
-                        val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
-                        saveTextSafely(externalFile, text, encodingAtStart)
-                    } else {
-                        val output = openStorageOutputStream(uri, "wt")
-                            ?: error("Không được cấp quyền ghi vào file bên ngoài")
-                        output.use {
-                            it.write(encodingAtStart.bom)
-                            it.write(text.toByteArray(encodingAtStart.charset))
-                            it.flush()
+        try {
+            doc.saveMutex.withLock {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val uri = doc.externalUri
+                    if (uri != null) {
+                        if (uri.scheme == "file") {
+                            val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
+                            saveTextSafely(externalFile, text, encodingAtStart)
+                        } else {
+                            writeContentUriSafely(uri, text, encodingAtStart)
                         }
-                    }
-                    saveTextSafely(doc.file, text, encodingAtStart)
-                } else saveTextSafely(doc.file, text, encodingAtStart)
+                        saveTextSafely(doc.file, text, encodingAtStart)
+                    } else saveTextSafely(doc.file, text, encodingAtStart)
+                }
+                doc.savedText.value = text
+                val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+                val unchangedSinceSaveStarted =
+                    doc.saveRevision.value == revisionAtStart &&
+                    doc.encoding.charset.name() == encodingAtStart.charset.name() &&
+                    doc.encoding.bom.contentEquals(encodingAtStart.bom) &&
+                    currentText == text
+                if (unchangedSinceSaveStarted) {
+                    doc.textState.value = text
+                    doc.savedState.value = true
+                } else {
+                    doc.savedState.value = false
+                }
             }
-            doc.savedText.value = text
-            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
-            val unchangedSinceSaveStarted =
-                doc.saveRevision.value == revisionAtStart &&
-                doc.encoding.charset.name() == encodingAtStart.charset.name() &&
-                doc.encoding.bom.contentEquals(encodingAtStart.bom) &&
-                currentText == text
-            if (unchangedSinceSaveStarted) {
-                doc.textState.value = text
-                doc.savedState.value = true
-            } else {
-                doc.savedState.value = false
-            }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            doc.savedState.value = false
+            throw error
         }
     }
 

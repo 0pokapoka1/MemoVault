@@ -147,6 +147,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -231,6 +232,8 @@ private data class OpenDocument(
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
+    val saveRevision: androidx.compose.runtime.MutableState<Long> = mutableStateOf(0L),
+    val saveMutex: kotlinx.coroutines.sync.Mutex = kotlinx.coroutines.sync.Mutex(),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false
 )
@@ -1481,27 +1484,41 @@ private fun MemoVaultApp(
     }
 
     suspend fun saveDocument(doc: OpenDocument, text: String) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val uri = doc.externalUri
-            if (uri != null) {
-                if (uri.scheme == "file") {
-                    val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
-                    saveTextSafely(externalFile, text, doc.encoding)
-                } else {
-                    val output = openStorageOutputStream(uri, "wt")
-                        ?: error("Không được cấp quyền ghi vào file bên ngoài")
-                    output.use {
-                        it.write(doc.encoding.bom)
-                        it.write(text.toByteArray(doc.encoding.charset))
-                        it.flush()
+        val revisionAtStart = doc.saveRevision.value
+        val encodingAtStart = doc.encoding
+        doc.saveMutex.withLock {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val uri = doc.externalUri
+                if (uri != null) {
+                    if (uri.scheme == "file") {
+                        val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
+                        saveTextSafely(externalFile, text, encodingAtStart)
+                    } else {
+                        val output = openStorageOutputStream(uri, "wt")
+                            ?: error("Không được cấp quyền ghi vào file bên ngoài")
+                        output.use {
+                            it.write(encodingAtStart.bom)
+                            it.write(text.toByteArray(encodingAtStart.charset))
+                            it.flush()
+                        }
                     }
-                }
-                saveTextSafely(doc.file, text, doc.encoding)
-            } else saveTextSafely(doc.file, text, doc.encoding)
+                    saveTextSafely(doc.file, text, encodingAtStart)
+                } else saveTextSafely(doc.file, text, encodingAtStart)
+            }
+            doc.savedText.value = text
+            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+            val unchangedSinceSaveStarted =
+                doc.saveRevision.value == revisionAtStart &&
+                doc.encoding.charset.name() == encodingAtStart.charset.name() &&
+                doc.encoding.bom.contentEquals(encodingAtStart.bom) &&
+                currentText == text
+            if (unchangedSinceSaveStarted) {
+                doc.textState.value = text
+                doc.savedState.value = true
+            } else {
+                doc.savedState.value = false
+            }
         }
-        doc.textState.value = text
-        doc.savedText.value = text
-        doc.savedState.value = true
     }
 
     fun closeTab(doc: OpenDocument) {
@@ -2317,6 +2334,7 @@ private fun MemoVaultApp(
                                             if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                                                 doc.savedState.value = false
                                                 doc.editorRevision.value++
+                                                doc.saveRevision.value++
                                             }
                                         }
                                         subscribeEvent(PublishSearchResultEvent::class.java) { _, _ ->
@@ -2433,7 +2451,10 @@ private fun MemoVaultApp(
                                         val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                                         scope.launch {
                                             runCatching { saveDocument(doc, currentText) }
-                                                .onSuccess { statusMessage = "Đã lưu" }
+                                                .onSuccess {
+                                                    statusMessage = if (doc.savedState.value) "Đã lưu"
+                                                        else "Có chỉnh sửa mới phát sinh trong lúc lưu. Bạn hãy lưu lại."
+                                                }
                                                 .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                                         }
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -2450,10 +2471,10 @@ private fun MemoVaultApp(
                                     containerColor = MaterialTheme.colorScheme.surface,
                                     tonalElevation = 0.dp
                                 ) {
-                                    DropdownMenuItem(text = { Text("UTF-8") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf()); doc.savedState.value = false; showEncodingMenu = false })
-                                    DropdownMenuItem(text = { Text("UTF-8 BOM") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
-                                    DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; showEncodingMenu = false })
-                                    DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-8") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf()); doc.savedState.value = false; doc.saveRevision.value++; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-8 BOM") }, onClick = { doc.encoding = TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())); doc.savedState.value = false; doc.saveRevision.value++; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-16 LE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())); doc.savedState.value = false; doc.saveRevision.value++; showEncodingMenu = false })
+                                    DropdownMenuItem(text = { Text("UTF-16 BE") }, onClick = { doc.encoding = TextEncoding(java.nio.charset.Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte())); doc.savedState.value = false; doc.saveRevision.value++; showEncodingMenu = false })
                                     HorizontalDivider()
                                     DropdownMenuItem(text = { Text("Máy tính") }, onClick = {
                                         showCalculator = true
@@ -3965,7 +3986,10 @@ private fun MemoVaultApp(
                     if (doc != null) {
                         val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                         scope.launch {
-                            val saved = runCatching { saveDocument(doc, currentText) }.isSuccess
+                            val saved = runCatching {
+                                saveDocument(doc, currentText)
+                                doc.savedState.value
+                            }.getOrDefault(false)
                             if (saved) {
                                 val index = tabs.indexOf(doc)
                                 tabs.remove(doc)
@@ -3975,7 +3999,7 @@ private fun MemoVaultApp(
                                 }
                                 showUnsavedDialog = false
                                 documentToClose = null
-                            } else statusMessage = "Không thể lưu tệp"
+                            } else statusMessage = "Có chỉnh sửa mới phát sinh trong lúc lưu. Hãy lưu lại trước khi đóng."
                         }
                     }
                 }) { Text("Lưu và đóng") }

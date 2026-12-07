@@ -3378,7 +3378,7 @@ private fun MemoVaultApp(
                                 (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
                         } == true
                     }
-                    val dirtyOpenDoc = matchingOpenDocs.firstOrNull { !it.savedState.value }
+                    val dirtyOpenDoc = matchingOpenDocs.firstOrNull { !it.savedState.value || it.saveMutex.isLocked }
                     val wasDirectory = sourcePath?.isDirectory == true
                     val valid = source != null && sourcePath != null && source?.uri?.scheme == "file" && destination != null &&
                         !isExternalRootFolder(sourcePath) && isAllowedDevicePath(sourcePath) &&

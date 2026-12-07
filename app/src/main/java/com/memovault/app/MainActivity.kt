@@ -508,7 +508,6 @@ private fun themeStatusBarColor(theme: String, fallback: Color): Color {
     val parts = theme.split("|")
     return when (parts.firstOrNull()) {
         "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
-        "Default" -> Color.White
         "Paper" -> Color(0xFFFFF8E9)
         "Mint" -> Color(0xFFECF8F2)
         "Lavender" -> Color(0xFFF2EEFC)
@@ -641,6 +640,7 @@ private fun fileThemeContentBackgroundColor(theme: String, darkTheme: Boolean, f
     val id = parts.firstOrNull() ?: "Default"
     if (darkTheme && id != "Photo" && id != "Custom") return Color(0xFF171C20)
     return when (id) {
+        "Default" -> Color.White
         "Paper" -> Color(0xFFFFF8E9)
         "Mint" -> Color(0xFFECF8F2)
         "Lavender" -> Color(0xFFF2EEFC)
@@ -3640,7 +3640,7 @@ private fun MemoVaultApp(
                             else -> pickerDarkColor
                         }
                         ColorHslPicker(
-                            when (pickerColorSlot) { "dark" -> "Chỉnh màu tên file"; "light" -> "Chỉnh màu nền nội dung"; else -> "Chỉnh màu thanh tiêu đề" },
+                            when (pickerColorSlot) { "dark" -> "Chỉnh màu tên file"; else -> "Chỉnh màu nền nội dung" },
                             selectedPickerColor
                         ) { color ->
                             when (pickerColorSlot) {

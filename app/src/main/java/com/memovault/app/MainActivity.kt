@@ -3219,43 +3219,47 @@ private fun MemoVaultApp(
     if (showBulkDeleteConfirm) {
         AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
-            val dirty = selectedFiles.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
+            val snapshot = selectedFiles.toList()
+            val dirty = snapshot.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
             if (dirty != null) {
                 statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
+                showBulkDeleteConfirm = false
             } else {
-                val failed = mutableListOf<File>()
-                var recycleProtected = false
-                selectedFiles.toList().forEach { file ->
-                    if (file.isDirectory && containsRecycleDirectory(file) { isWithinDirectory(root, it) }) {
-                        recycleProtected = true
-                        failed.add(file)
-                    } else {
-                        val rootPath = file.absolutePath
-                        val wasDirectory = file.isDirectory
-                        val themeKeys = collectThemeKeysRecursively(file)
-                        val deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
-                        removeThemePrefs(themeKeys.filter { !File(it).exists() })
-                        tabs.filter { doc ->
-                            (doc.file.absolutePath == rootPath || (wasDirectory && doc.file.absolutePath.startsWith(rootPath + File.separator))) &&
-                                !doc.file.exists()
-                        }.forEach { doc ->
-                            tabs.remove(doc)
-                            if (selectedDocument == doc) selectedDocument = null
+                showBulkDeleteConfirm = false
+                scope.launch {
+                    val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val failed = mutableListOf<File>()
+                        val removedPaths = mutableListOf<String>()
+                        var recycleProtected = false
+                        snapshot.forEach { file ->
+                            if (file.isDirectory && containsRecycleDirectory(file) { isWithinDirectory(root, it) }) {
+                                recycleProtected = true
+                                failed.add(file)
+                            } else {
+                                val themeKeys = collectThemeKeysRecursively(file)
+                                runCatching { file.deleteRecursively() }
+                                removedPaths.addAll(themeKeys.filter { !File(it).exists() })
+                                if (file.exists()) failed.add(file)
+                            }
                         }
-                        if (!deleted && file.exists()) failed.add(file)
+                        Triple(failed, recycleProtected, removedPaths)
                     }
+                    removeThemePrefs(result.third)
+                    tabs.toList().filter { doc -> !doc.file.exists() }.forEach { doc ->
+                        tabs.remove(doc)
+                        if (selectedDocument == doc) selectedDocument = null
+                    }
+                    selectedFiles.clear()
+                    selectedFiles.addAll(result.first)
+                    showActionMenu = result.first.isNotEmpty()
+                    statusMessage = when {
+                        result.second -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
+                        result.first.isEmpty() -> "Đã xóa các mục đã chọn"
+                        else -> "Không thể xóa hoàn toàn: ${result.first.joinToString { it.name }}"
+                    }
+                    refreshKey++
                 }
-                selectedFiles.clear()
-                selectedFiles.addAll(failed)
-                showActionMenu = failed.isNotEmpty()
-                statusMessage = when {
-                    recycleProtected -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
-                    failed.isEmpty() -> "Đã xóa các mục đã chọn"
-                    else -> "Không thể xóa hoàn toàn: ${failed.joinToString { it.name }}"
-                }
-                refreshKey++
             }
-            showBulkDeleteConfirm = false
         }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
 

@@ -3221,7 +3221,7 @@ private fun MemoVaultApp(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             confirmButton = {
-                Button(onClick = { performExternalDelete(externalFolderDeleteTargets) }, enabled = !externalFolderScanIncomplete) { Text("Xóa thư mục") }
+                Button(onClick = { performExternalDelete(externalFolderDeleteTargets) }, enabled = !externalFolderScanIncomplete) { Text(if (externalFolderDeleteTargets.size == 1 && externalFolderDeleteTargets.single().isDirectory) "Xóa thư mục" else "Xóa mục đã chọn") }
             },
             dismissButton = { TextButton(onClick = { showExternalFolderDeleteConfirm = false }) { Text("Hủy") } }
         )

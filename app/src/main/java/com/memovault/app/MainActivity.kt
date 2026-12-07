@@ -3986,11 +3986,11 @@ private fun MemoVaultApp(
                     if (doc != null) {
                         val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                         scope.launch {
-                            val saved = runCatching {
+                            val saveResult = runCatching {
                                 saveDocument(doc, currentText)
                                 doc.savedState.value
-                            }.getOrDefault(false)
-                            if (saved) {
+                            }
+                            if (saveResult.getOrNull() == true) {
                                 val index = tabs.indexOf(doc)
                                 tabs.remove(doc)
                                 if (selectedDocument == doc) {
@@ -3999,7 +3999,11 @@ private fun MemoVaultApp(
                                 }
                                 showUnsavedDialog = false
                                 documentToClose = null
-                            } else statusMessage = "Có chỉnh sửa mới phát sinh trong lúc lưu. Hãy lưu lại trước khi đóng."
+                            } else if (saveResult.isFailure) {
+                                statusMessage = "Không thể lưu tệp: ${saveResult.exceptionOrNull()?.message ?: "lỗi không xác định"}"
+                            } else {
+                                statusMessage = "Có thay đổi mới phát sinh trong lúc lưu. Hãy lưu lại trước khi đóng."
+                            }
                         }
                     }
                 }) { Text("Lưu và đóng") }

@@ -730,13 +730,16 @@ private fun fileThemePalette(
         darkTheme -> themeSurfaceShade(themeBaseBackground, 0.20f)
         else -> blendTitleSurface(themeBaseBackground, Color.White, 0.10f)
     }
-    val background = when {
+    val themedBackground = when {
         id == "Midnight" && darkTheme -> Color(0xFF111A2B)
         id == "Midnight" && !darkTheme -> Color(0xFF1B2942)
         !darkTheme && id != "Photo" && id != "Custom" && id != "Default" ->
             softenLightThemeBackground(rawBackground)
         else -> rawBackground
     }
+    // In dark mode, every non-Default file theme shares the Default reader canvas.
+    // Keep the theme-derived surface separately so its toolbar can retain its own tint.
+    val background = if (darkTheme && id != "Default") Color(0xFF15191D) else themedBackground
     val text = when {
         id == "Midnight" -> Color(0xFFE8EFFB)
         id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
@@ -788,7 +791,7 @@ private fun fileThemePalette(
     val toolbarBackground = when {
         id == "Midnight" && darkTheme -> Color(0xFF1B2A43)
         id == "Midnight" && !darkTheme -> Color(0xFF263A59)
-        darkTheme -> themeSurfaceShade(background, 0.23f)
+        darkTheme -> themeSurfaceShade(themedBackground, 0.23f)
         else -> {
         // Keep the theme hue as a restrained tint: the reading canvas is near-white,
         // and the title/toolbar surface should separate from it without becoming a

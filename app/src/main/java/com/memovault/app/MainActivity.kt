@@ -1093,6 +1093,7 @@ private fun MemoVaultApp(
     val clipboardFiles = remember { mutableStateListOf<File>() }
     val clipboardExternalFiles = remember { mutableStateListOf<File>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
+    var pasteInProgress by remember { mutableStateOf(false) }
     var pinnedMemoKeys by remember { mutableStateOf(themePrefs.getString("pinned_memo_keys", "").orEmpty().split("\\n").filter { it.isNotBlank() }.toSet()) }
     fun isMemoPinned(key: String): Boolean = key in pinnedMemoKeys
     fun persistPinnedMemoKeys() {
@@ -1750,8 +1751,15 @@ private fun MemoVaultApp(
     }
 
     fun pasteClipboard() {
-        if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
-        scope.launch { pasteClipboardAsync() }
+        if (pasteInProgress || (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty())) return
+        pasteInProgress = true
+        scope.launch {
+            try {
+                pasteClipboardAsync()
+            } finally {
+                pasteInProgress = false
+            }
+        }
     }
 
     suspend fun pasteClipboardAsync() {
@@ -1845,7 +1853,7 @@ private fun MemoVaultApp(
                         !runCatching { target.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false) ->
                         blockedReason = "Đường dẫn đích không hợp lệ"
                     else -> {
-                        val pathsBefore = externalTreePaths(sourcePath)
+                        val pathsBefore = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { externalTreePaths(sourcePath) }
                         if (pathsBefore == null) {
                             blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
                         } else if (clipboardIsCut) {

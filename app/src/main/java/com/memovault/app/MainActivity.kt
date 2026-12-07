@@ -1941,22 +1941,15 @@ private fun MemoVaultApp(
                             IconButton(onClick = { exitCurrentDocument() }, modifier = Modifier.size(42.dp)) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Thoát tệp về danh sách", tint = toolbarPalette.text, modifier = Modifier.size(21.dp))
                             }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                Text(
-                                    activeDoc.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = toolbarPalette.text
-                                )
-                                Text(
-                                    if (activeDoc.isExternal) "BỘ NHỚ THIẾT BỊ" else "MEMOVAULT",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 0.8.sp),
-                                    color = toolbarPalette.secondaryText,
-                                    maxLines = 1
-                                )
-                            }
+                            Text(
+                                activeDoc.title,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = toolbarPalette.text
+                            )
                             Box {
                                 IconButton(onClick = { showOpenFilesMenu = true }, modifier = Modifier.size(40.dp)) {
                                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Danh sách tệp đang mở", tint = toolbarPalette.accent, modifier = Modifier.size(20.dp))
@@ -2003,6 +1996,7 @@ private fun MemoVaultApp(
                             IconButton(onClick = { showMemoIconPicker = true }, modifier = Modifier.size(36.dp)) {
                                 Icon(Icons.Default.Image, contentDescription = "Chọn biểu tượng cho ghi chú", tint = toolbarPalette.accent, modifier = Modifier.size(20.dp))
                             }
+                            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(20.dp).background(toolbarPalette.divider))
                             IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
                                 val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
                                 scope.launch {
@@ -2043,6 +2037,7 @@ private fun MemoVaultApp(
                             IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = { isEditing = !isEditing }, modifier = Modifier.size(36.dp)) {
                                 Icon(Icons.Default.Edit, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = toolbarPalette.accent, modifier = Modifier.size(20.dp))
                             }
+                            Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(20.dp).background(toolbarPalette.divider))
                             IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(36.dp)) {
                                 Icon(Icons.Default.Search, contentDescription = "Tìm và thay thế", tint = toolbarPalette.text, modifier = Modifier.size(20.dp))
                             }

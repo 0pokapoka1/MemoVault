@@ -1386,6 +1386,8 @@ private fun MemoVaultApp(
                 it.write(text.toByteArray(encoding.charset))
                 it.flush()
             }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
         } catch (error: Exception) {
             throw java.io.IOException(
                 "Ghi tệp bên ngoài thất bại. Nội dung vẫn được giữ trong MemoVault để bạn thử lưu lại. Chi tiết: ${error.message ?: error.javaClass.simpleName}",
@@ -1615,6 +1617,7 @@ private fun MemoVaultApp(
                 }
             }
         } catch (error: kotlinx.coroutines.CancellationException) {
+            doc.savedState.value = false
             throw error
         } catch (error: Exception) {
             doc.savedState.value = false

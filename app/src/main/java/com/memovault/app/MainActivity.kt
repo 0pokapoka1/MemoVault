@@ -732,10 +732,14 @@ private fun fileThemePalette(
         darkTheme -> themeSurfaceShade(themeBaseBackground, 0.20f)
         else -> blendTitleSurface(themeBaseBackground, Color.White, 0.10f)
     }
-    val background = if (!darkTheme && id != "Photo" && id != "Custom" && id != "Default") {
-        softenLightThemeBackground(rawBackground)
-    } else rawBackground
+    val background = when {
+        id == "Midnight" && !darkTheme -> Color(0xFF1B2942)
+        !darkTheme && id != "Photo" && id != "Custom" && id != "Default" ->
+            softenLightThemeBackground(rawBackground)
+        else -> rawBackground
+    }
     val text = when {
+        id == "Midnight" && !darkTheme -> Color(0xFFE8EFFB)
         id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
         id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)
         id == "Default" && !darkTheme -> Color(0xFF202020)
@@ -768,22 +772,29 @@ private fun fileThemePalette(
         }
     }
     val accentCandidate = themeAccent(theme, fallbackAccent)
+    // Midnight keeps a deliberate deep-blue reading surface and restrained blue controls.
     // Default file theme uses neutral black for active reader controls across every app theme.
-    val accent = if (id == "Default" && !darkTheme) Color(0xFF202020)
-        else readableForeground(accentCandidate, background, 3.0f)
-    val secondary = readableForeground(text.copy(alpha = 0.72f), background, 4.0f)
-    val divider = text.copy(alpha = if (darkTheme) 0.16f else 0.12f)
+    val accent = when {
+        id == "Midnight" && !darkTheme -> Color(0xFFAFC8F2)
+        id == "Default" && !darkTheme -> Color(0xFF202020)
+        else -> readableForeground(accentCandidate, background, 3.0f)
+    }
+    val secondary = if (id == "Midnight" && !darkTheme) Color(0xFFB8C8E0)
+        else readableForeground(text.copy(alpha = 0.72f), background, 4.0f)
+    val divider = text.copy(alpha = if (id == "Midnight" && !darkTheme) 0.07f else if (darkTheme) 0.16f else 0.12f)
     val saved = readableForeground(if (darkTheme) Color(0xFF83B99A) else Color(0xFF47765B), background, 3.0f)
     val unsaved = readableForeground(if (darkTheme) Color(0xFFE5A09A) else Color(0xFFB4534B), background, 3.0f)
     // The title/toolbar surface uses a more saturated tint derived from the
     // theme accent, while the reading canvas remains deliberately near-white.
-    val toolbarBackground = if (darkTheme) {
-        themeSurfaceShade(background, 0.23f)
-    } else {
+    val toolbarBackground = when {
+        id == "Midnight" && !darkTheme -> Color(0xFF263A59)
+        darkTheme -> themeSurfaceShade(background, 0.23f)
+        else -> {
         // Keep the theme hue as a restrained tint: the reading canvas is near-white,
         // and the title/toolbar surface should separate from it without becoming a
         // large saturated color block.
         blendTitleSurface(accentCandidate, Color.White, 0.88f)
+        }
     }
     return FileThemePalette(background, toolbarBackground, text, secondary, accent, divider, saved, unsaved)
 }

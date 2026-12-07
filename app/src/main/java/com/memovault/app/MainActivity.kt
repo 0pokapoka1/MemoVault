@@ -738,6 +738,7 @@ private fun fileThemePalette(
     val text = when {
         id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
         id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)
+        id == "Default" && !darkTheme -> Color(0xFF202020)
         darkTheme -> Color(0xFFE5E9EC)
         else -> when (id) {
             "Paper" -> Color(0xFF332F29)
@@ -767,8 +768,8 @@ private fun fileThemePalette(
         }
     }
     val accentCandidate = themeAccent(theme, fallbackAccent)
-    // Only Lavender needs the Default-file reader icons normalized to black; preserve other app themes.
-    val accent = if (id == "Default" && !darkTheme && fallbackAccent == Color(0xFF8067B7)) Color(0xFF202020)
+    // Default file theme uses neutral black for active reader controls across every app theme.
+    val accent = if (id == "Default" && !darkTheme) Color(0xFF202020)
         else readableForeground(accentCandidate, background, 3.0f)
     val secondary = readableForeground(text.copy(alpha = 0.72f), background, 4.0f)
     val divider = text.copy(alpha = if (darkTheme) 0.16f else 0.12f)

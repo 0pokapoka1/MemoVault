@@ -672,6 +672,14 @@ private fun fileThemeContentBackgroundColor(theme: String, darkTheme: Boolean, f
     }
 }
 
+private fun themeSurfaceShade(color: Color, value: Float): Color {
+    val argb = color.toArgb()
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(argb, hsv)
+    hsv[2] = value.coerceIn(0.08f, 0.98f)
+    return Color(android.graphics.Color.HSVToColor(android.graphics.Color.alpha(argb), hsv))
+}
+
 private data class FileThemePalette(
     val background: Color,
     val toolbarBackground: Color,
@@ -691,9 +699,8 @@ private fun fileThemePalette(
 ): FileThemePalette {
     val parts = theme.split("|")
     val id = parts.firstOrNull() ?: "Default"
-    val background = when {
-        darkTheme && id != "Photo" && id != "Custom" -> Color(0xFF171C20)
-        id == "Photo" -> {
+    val themeBaseBackground = when (id) {
+        "Photo" -> {
             val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }
                 .getOrDefault(fallbackBackground)
             val brightness = (parts.getOrNull(10)?.toFloatOrNull()
@@ -707,6 +714,9 @@ private fun fileThemePalette(
         }
         else -> fileThemeContentBackgroundColor(theme, false, fallbackBackground)
     }
+    val background = if (darkTheme && id != "Photo" && id != "Custom") {
+        themeSurfaceShade(themeBaseBackground, 0.16f)
+    } else themeBaseBackground
     val text = when {
         id == "Custom" -> customMemoTextColor(themeTileColors(theme, fallbackAccent).second)
         id == "Photo" -> if (relativeLuminance(background) > 0.48f) Color(0xFF242424) else Color(0xFFF5F7F8)
@@ -744,9 +754,14 @@ private fun fileThemePalette(
     val divider = text.copy(alpha = if (darkTheme) 0.16f else 0.12f)
     val saved = readableForeground(if (darkTheme) Color(0xFF83B99A) else Color(0xFF47765B), background, 3.0f)
     val unsaved = readableForeground(if (darkTheme) Color(0xFFE5A09A) else Color(0xFFB4534B), background, 3.0f)
-    // Keep the reading canvas distinct from the control chrome without changing the selected theme hue.
-    val toolbarBase = if (darkTheme) Color(0xFF101418) else Color.White
-    val toolbarBackground = background.copy(alpha = if (darkTheme) 0.86f else 0.78f).compositeOver(toolbarBase)
+    // Toolbar and reading canvas use two nearby shades of the selected theme color.
+    val toolbarBackground = if (darkTheme) {
+        themeSurfaceShade(background, 0.23f)
+    } else {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(background.toArgb(), hsv)
+        themeSurfaceShade(background, (hsv[2] - 0.045f).coerceIn(0.72f, 0.98f))
+    }
     return FileThemePalette(background, toolbarBackground, text, secondary, accent, divider, saved, unsaved)
 }
 
@@ -1978,7 +1993,6 @@ private fun MemoVaultApp(
                         HorizontalDivider(color = toolbarPalette.divider)
                         Row(
                             modifier = Modifier.fillMaxWidth().height(44.dp)
-                                .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)

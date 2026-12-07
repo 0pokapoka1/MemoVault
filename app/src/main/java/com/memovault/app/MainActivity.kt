@@ -2784,7 +2784,7 @@ private fun MemoVaultApp(
                             val selectedSnapshot = selectedExternalFiles.toList()
                             scope.launch {
                                 val scan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    var nonTxtCount = 0
+                                    var nonTxtCount = selectedSnapshot.count { it.isFile && !it.extension.equals("txt", true) }
                                     var incomplete = false
                                     selectedSnapshot.filter { it.isDirectory }.forEach { folder ->
                                         val paths = externalTreePaths(folder)
@@ -3373,7 +3373,7 @@ private fun MemoVaultApp(
                     val destination = if (sourcePath?.parentFile != null) File(sourcePath.parentFile, newName) else null
                     val pathsBefore = sourcePath?.let(::externalTreePaths)
                     val matchingOpenDocs = if (sourcePath == null) emptyList() else tabs.filter { doc ->
-                        doc.isExternal && doc.externalUri?.path?.let { openPath ->
+                        doc.isExternal && doc.externalUri?.scheme == "file" && doc.externalUri?.path?.let { openPath ->
                             openPath == sourcePath.absolutePath ||
                                 (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
                         } == true
@@ -3399,16 +3399,16 @@ private fun MemoVaultApp(
                             if (ok) {
                                 matchingOpenDocs.forEach { doc ->
                                     val oldPath = File(doc.externalUri?.path ?: return@forEach)
-                                    val relative = if (oldPath == sourcePath) "." else oldPath.relativeTo(sourcePath!!)
-                                    val updatedFile = if (relative == ".") destination!! else File(destination!!, relative)
+                                    val relative = if (oldPath == sourcePath) null else oldPath.relativeTo(sourcePath!!)
+                                    val updatedFile = if (relative == null) destination!! else File(destination!!, relative.path)
                                     doc.externalUri = updatedFile.uri
-                                    if (relative == ".") doc.title = displayEntryName(updatedFile.name, false)
+                                    if (relative == null) doc.title = displayEntryName(updatedFile.name, false)
                                     if (wasDirectory) {
                                         val returnFolder = doc.returnExternalFolder
                                         if (returnFolder != null && (returnFolder.absolutePath == sourcePath!!.absolutePath ||
-                                            returnFolder.absolutePath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))) {
-                                            val returnRelative = if (returnFolder == sourcePath) "." else returnFolder.relativeTo(sourcePath)
-                                            doc.returnExternalFolder = if (returnRelative == ".") destination!! else File(destination!!, returnRelative)
+                                            returnFolder.absolutePath.startsWith(sourcePath!!.absolutePath.trimEnd(File.separatorChar) + File.separator))) {
+                                            val returnRelative = if (returnFolder == sourcePath) null else returnFolder.relativeTo(sourcePath!!)
+                                            doc.returnExternalFolder = if (returnRelative == null) destination!! else File(destination!!, returnRelative.path)
                                         }
                                     }
                                 }

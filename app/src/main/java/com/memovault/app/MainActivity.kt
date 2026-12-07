@@ -3817,12 +3817,12 @@ private fun MemoVaultApp(
                     Text("Đổi biểu tượng mặc định cho thư mục và TXT. Biểu tượng đã tùy chỉnh riêng được giữ nguyên.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Thư mục", Modifier.weight(1f))
-                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon, strokeScale = 0.68f)
+                        MemoVaultFileIcon(true, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultFolderIcon)
                         TextButton(onClick = { defaultIconPickerTarget = "folder"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("TXT / Ghi chú", Modifier.weight(1f))
-                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon, strokeScale = 0.68f)
+                        MemoVaultFileIcon(false, MaterialTheme.colorScheme.onSurface, Modifier.size(36.dp), defaultMemoIcon)
                         TextButton(onClick = { defaultIconPickerTarget = "memo"; showDefaultIconPicker = true }) { Text("Thay đổi") }
                     }
                 }
@@ -4329,30 +4329,31 @@ internal val defaultFolderIconOptions = listOf(
 internal val memoIconOptions = listOf("💥", "💦", "💫", "👑", "💎", "💍", "💣", "🍇", "🍈", "🍉", "🍊", "🍎", "🥝", "🥕", "🌽", "🌶️", "🥦", "🍄", "🍻", "🍹", "🍺", "🍰", "🎂", "🍧", "🍥", "🧁", "🍪", "🍭", "🍬", "✨", "🎁", "🎀", "🏆", "🔮", "🎯", "🎮", "🎲", "🧩", "🖼️", "🎨", "🎭", "🃏", "⛳", "🎏", "🎄", "🎉", "🌐", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️", "🏝️", "🏜️", "🏞️", "🏟️", "🏗️", "🧱", "🏘️", "🏡", "🏦", "🏣", "🏨", "🗽", "🏰", "🕌", "⛪", "⛩️", "🏙️", "🌆", "🌄", "🌅", "🌇", "🌉", "♨️", "🌌", "🚃", "💈", "🎠", "🎢", "⏰", "⏱️", "⌛", "⏳", "⭐", "☀️", "🌟", "🌦️", "⛅", "🌛", "🌜", "🌕", "🌠", "☁️", "⚡", "🌈", "❄️", "☄️", "🔥", "💧", "🌊", "🌀", "🛸", "🚀", "🛎️", "⛵", "🏠", "🍃", "🍂", "🍁", "☘️", "🌿", "🌾", "🌲", "🌵", "🌳", "🌼", "🌺", "🌻", "🌹", "🌷", "💮", "🌸", "💐", "🕸️", "📖", "📃", "📜", "📄", "📑", "📙", "📚", "✉️", "📊", "📉", "📈", "📋", "✂️", "📌", "🗒️", "🗓️", "⚜️", "🔱", "🔆", "❇️", "✳️", "✴️", "〽️", "💠")
 
 @Composable
-private fun MemoVaultFileIcon(isFolder: Boolean, tint: Color, modifier: Modifier = Modifier, iconStyle: String = if (isFolder) "folder" else "notebook_pen", strokeScale: Float = 1f) {
-    Canvas(modifier) {
-        val w=size.width; val h=size.height; val sw=(w*.075f*strokeScale).coerceAtLeast(1.dp.toPx())
-        val stroke=androidx.compose.ui.graphics.drawscope.Stroke(width=sw,cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round)
-        fun line(x1:Float,y1:Float,x2:Float,y2:Float,width:Float=sw){drawLine(tint,androidx.compose.ui.geometry.Offset(w*x1,h*y1),androidx.compose.ui.geometry.Offset(w*x2,h*y2),width)}
-        if(isFolder){
-            val folder=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.20f);lineTo(w*.42f,h*.20f);lineTo(w*.52f,h*.32f);lineTo(w*.88f,h*.32f);lineTo(w*.88f,h*.70f);quadraticTo(w*.88f,h*.78f,w*.80f,h*.78f);lineTo(w*.18f,h*.78f);quadraticTo(w*.11f,h*.78f,w*.11f,h*.70f);lineTo(w*.11f,h*.28f);quadraticTo(w*.11f,h*.20f,w*.19f,h*.20f);close()}
-            if(iconStyle=="folder_open"){
-                val back=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.25f);lineTo(w*.43f,h*.25f);lineTo(w*.53f,h*.36f);lineTo(w*.88f,h*.36f);lineTo(w*.78f,h*.76f);lineTo(w*.15f,h*.76f);close()};drawPath(back,tint,style=stroke)
-                val front=androidx.compose.ui.graphics.Path().apply{moveTo(w*.12f,h*.39f);lineTo(w*.89f,h*.39f);lineTo(w*.77f,h*.76f);lineTo(w*.12f,h*.76f);close()};drawPath(front,tint,style=stroke)
-            }else{drawPath(folder,tint,style=stroke)
-                if(iconStyle=="folder_check"){line(.38f,.52f,.48f,.62f);line(.48f,.62f,.68f,.41f)}
-                if(iconStyle=="folder_heart"){val heart=androidx.compose.ui.graphics.Path().apply{moveTo(w*.62f,h*.47f);cubicTo(w*.48f,h*.35f,w*.36f,h*.52f,w*.62f,h*.69f);cubicTo(w*.88f,h*.52f,w*.76f,h*.35f,w*.62f,h*.47f)};drawPath(heart,tint,style=stroke)}
-            }
-        }else{
-            val page=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.09f);lineTo(w*.61f,h*.09f);lineTo(w*.82f,h*.30f);lineTo(w*.82f,h*.88f);quadraticTo(w*.82f,h*.94f,w*.75f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.15f,h*.94f,w*.15f,h*.87f);lineTo(w*.15f,h*.16f);quadraticTo(w*.15f,h*.09f,w*.22f,h*.09f);close()}
-            when(iconStyle){
-                "notebook_pen","notebook"->{val book=androidx.compose.ui.graphics.Path().apply{moveTo(w*.25f,h*.12f);lineTo(w*.73f,h*.12f);quadraticTo(w*.82f,h*.12f,w*.82f,h*.22f);lineTo(w*.82f,h*.86f);quadraticTo(w*.82f,h*.93f,w*.73f,h*.93f);lineTo(w*.25f,h*.93f);quadraticTo(w*.18f,h*.93f,w*.18f,h*.84f);lineTo(w*.18f,h*.21f);quadraticTo(w*.18f,h*.12f,w*.25f,h*.12f);close()};drawPath(book,tint,style=stroke);for(i in 0..2)line(.32f,.37f+i*.16f,.67f,.37f+i*.16f,sw*.8f);if(iconStyle=="notebook_pen"){line(.56f,.78f,.83f,.51f,sw*1.25f);line(.54f,.81f,.61f,.78f,sw)}else{for(i in 0..3)line(.13f,.28f+i*.17f,.23f,.28f+i*.17f,sw)}}
-                "clipboard"->{drawPath(page,tint,style=stroke);line(.40f,.10f,.40f,.22f);line(.40f,.10f,.62f,.10f);line(.62f,.10f,.62f,.22f);for(i in 0..2)line(.30f,.43f+i*.16f,.68f,.43f+i*.16f,sw*.8f)}
-                "sticky_note"->{val note=androidx.compose.ui.graphics.Path().apply{moveTo(w*.22f,h*.12f);lineTo(w*.70f,h*.12f);lineTo(w*.86f,h*.28f);lineTo(w*.86f,h*.78f);lineTo(w*.70f,h*.94f);lineTo(w*.22f,h*.94f);quadraticTo(w*.14f,h*.94f,w*.14f,h*.86f);lineTo(w*.14f,h*.20f);quadraticTo(w*.14f,h*.12f,w*.22f,h*.12f);close()};drawPath(note,tint,style=stroke);line(.70f,.12f,.70f,.29f);line(.70f,.29f,.86f,.29f)}
-                else->{drawPath(page,tint,style=stroke);line(.61f,.10f,.61f,.31f);line(.61f,.31f,.81f,.31f);when(iconStyle){"file_text"->for(i in 0..2)line(.30f,.48f+i*.14f,.68f,.48f+i*.14f,sw*.8f);"file_type"->{line(.38f,.53f,.68f,.53f);line(.53f,.53f,.53f,.78f);line(.44f,.78f,.62f,.78f)};"file_pen"->{line(.38f,.73f,.72f,.40f,sw*1.3f);line(.34f,.78f,.43f,.76f,sw)}}}
-            }
-        }
+private fun MemoVaultFileIcon(
+    isFolder: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    iconStyle: String = if (isFolder) "folder" else "notebook_pen"
+) {
+    val imageVector = when (iconStyle) {
+        "folder_open" -> LucideIcons.FolderOpen
+        "folder_check" -> LucideIcons.FolderCheck
+        "folder_heart" -> LucideIcons.FolderHeart
+        "file_blank" -> LucideIcons.File
+        "notebook_pen" -> LucideIcons.NotebookPen
+        "notebook" -> LucideIcons.Notebook
+        "clipboard" -> LucideIcons.ClipboardList
+        "sticky_note" -> LucideIcons.StickyNote
+        "file_pen" -> LucideIcons.FilePenLine
+        "file_text" -> LucideIcons.FileText
+        else -> if (isFolder) LucideIcons.Folder else LucideIcons.FileText
     }
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier
+    )
 }
 @Composable
 private fun TailEllipsizedText(

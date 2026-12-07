@@ -775,7 +775,10 @@ private fun fileThemePalette(
     val toolbarBackground = if (darkTheme) {
         themeSurfaceShade(background, 0.23f)
     } else {
-        blendTitleSurface(accentCandidate, Color.White, 0.72f)
+        // Keep the theme hue as a restrained tint: the reading canvas is near-white,
+        // and the title/toolbar surface should separate from it without becoming a
+        // large saturated color block.
+        blendTitleSurface(accentCandidate, Color.White, 0.88f)
     }
     return FileThemePalette(background, toolbarBackground, text, secondary, accent, divider, saved, unsaved)
 }

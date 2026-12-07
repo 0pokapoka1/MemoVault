@@ -232,9 +232,7 @@ private data class OpenDocument(
     var scrollY: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
-    var pendingSearchJump: Boolean = false,
-    var pendingReplaceText: String? = null,
-    var pendingReplaceAll: Boolean = false
+    var pendingSearchJump: Boolean = false
 )
 
 private fun memoVaultEditorColorScheme(foreground: Color, accent: Color): EditorColorScheme {
@@ -1061,7 +1059,6 @@ private fun MemoVaultApp(
     var showCalculator by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
-    var replaceQuery by remember { mutableStateOf("") }
     var findCaseSensitive by remember { mutableStateOf(false) }
     var fontSize by remember { mutableStateOf(themePrefs.getInt("setting_font_size", 18).coerceIn(10, 20)) }
     var fontFamily by remember { mutableStateOf(themePrefs.getString("setting_font_family", "Sans") ?: "Sans") }
@@ -2171,7 +2168,7 @@ private fun MemoVaultApp(
                                 Icon(LucideIcons.Pencil, contentDescription = if (isEditing) "Kết thúc chỉnh sửa" else "Chỉnh sửa", tint = toolbarPalette.accent, modifier = Modifier.size(16.dp))
                             }
                             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(toolbarPalette.divider))
-                            IconButton(onClick = { showFindDialog = true; findQuery = ""; replaceQuery = "" }, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = { showFindDialog = true; findQuery = "" }, modifier = Modifier.size(32.dp)) {
                                 Icon(LucideIcons.Search, contentDescription = "Tìm và thay thế", tint = toolbarPalette.text, modifier = Modifier.size(16.dp))
                             }
                             if (searchActive && activeDoc.searchResultCount.value > 0) {
@@ -2316,17 +2313,7 @@ private fun MemoVaultApp(
                                             post {
                                                 val count = runCatching { searcher.matchedPositionCount }.getOrDefault(0)
                                                 doc.searchResultCount.value = count
-                                                val replacement = doc.pendingReplaceText
-                                                if (doc.pendingReplaceAll) {
-                                                    doc.pendingReplaceAll = false
-                                                    doc.pendingReplaceText = null
-                                                    if (count > 0 && replacement != null) {
-                                                        searcher.replaceAll(replacement, Runnable {
-                                                            doc.savedState.value = false
-                                                            doc.editorRevision.value++
-                                                        })
-                                                    }
-                                                } else if (doc.pendingSearchJump) {
+                                                if (doc.pendingSearchJump) {
                                                     if (count > 0) {
                                                         searcher.gotoNext()
                                                         searchResultIndex = 1
@@ -3551,7 +3538,6 @@ private fun MemoVaultApp(
         AlertDialog(onDismissRequest = { showFindDialog = false }, title = { Text("Tìm trong văn bản") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true, label = { Text("Từ hoặc cụm từ cần tìm") })
-                OutlinedTextField(value = replaceQuery, onValueChange = { replaceQuery = it }, singleLine = true, label = { Text("Thay bằng") })
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Phân biệt hoa thường", Modifier.weight(1f)); Switch(checked = findCaseSensitive, onCheckedChange = { findCaseSensitive = it }) }
                 Text("Tìm thấy $matchCount kết quả · Sora Editor sẽ đánh dấu các vị trí khớp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
@@ -3562,25 +3548,10 @@ private fun MemoVaultApp(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
-                    enabled = findQuery.isNotBlank() && matchCount > 0 && isEditing && (!doc.isExternal || doc.externalCanWrite),
-                    onClick = {
-                        val editor = doc.editor
-                        if (editor != null) {
-                            doc.pendingReplaceText = replaceQuery
-                            doc.pendingReplaceAll = true
-                            doc.pendingSearchJump = false
-                            editor.searcher.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
-                        }
-                        showFindDialog = false
-                    }
-                ) { Text("Thay tất cả") }
                 Button(enabled = findQuery.isNotBlank() && matchCount > 0, onClick = {
                     searchActive = true
                     searchResultIndex = 0
                     doc.pendingSearchJump = true
-                    doc.pendingReplaceText = null
-                    doc.pendingReplaceAll = false
                     doc.editor?.searcher?.search(findQuery, EditorSearcher.SearchOptions(!findCaseSensitive, false))
                     showFindDialog = false
                 }) { Text("Tìm và đánh dấu") }

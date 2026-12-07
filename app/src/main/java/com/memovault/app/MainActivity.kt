@@ -1123,6 +1123,7 @@ private fun MemoVaultApp(
     var showExternalFolderDeleteConfirm by remember { mutableStateOf(false) }
     var externalFolderNonTxtCount by remember { mutableStateOf(0) }
     var externalFolderScanIncomplete by remember { mutableStateOf(false) }
+    var externalFolderDeleteTargets by remember { mutableStateOf<List<File>>(emptyList()) }
     var internalQuery by remember { mutableStateOf("") }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var showPasteConflictDialog by remember { mutableStateOf(false) }
@@ -1273,8 +1274,8 @@ private fun MemoVaultApp(
         }
     }
 
-    fun performExternalDelete() {
-        val hasOpen = selectedExternalFiles.any { item ->
+    fun performExternalDelete(targets: List<File>) {
+        val hasOpen = targets.any { item ->
             tabs.any { doc ->
                 doc.isExternal && doc.externalUri?.path?.let { openPath ->
                     openPath == item.absolutePath ||
@@ -1286,15 +1287,17 @@ private fun MemoVaultApp(
             statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
         } else {
             val failed = mutableListOf<File>()
-            selectedExternalFiles.toList().forEach { item ->
+            targets.forEach { item ->
                 val paths = externalTreePaths(item)
                 val deleted = !isExternalRootFolder(item) && paths != null &&
                     paths.all { isAllowedDevicePath(it) } && deleteExternalTreeSafely(item)
                 if (deleted) removeExternalMetadata(paths!!.map { it.uri }) else failed.add(item)
             }
-            selectedExternalFiles.clear()
-            selectedExternalFiles.addAll(failed)
-            showActionMenu = failed.isNotEmpty()
+            if (selectedExternalFiles.toList() == targets) {
+                selectedExternalFiles.clear()
+                selectedExternalFiles.addAll(failed)
+                showActionMenu = failed.isNotEmpty()
+            }
             statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
                 else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
             refreshKey++
@@ -2782,6 +2785,7 @@ private fun MemoVaultApp(
                         showActionMenu = false
                         if (selectedExternalFiles.any { it.isDirectory }) {
                             val selectedSnapshot = selectedExternalFiles.toList()
+                            externalFolderDeleteTargets = selectedSnapshot
                             scope.launch {
                                 val scan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                     var nonTxtCount = selectedSnapshot.count { it.isFile && !it.extension.equals("txt", true) }
@@ -3193,7 +3197,7 @@ private fun MemoVaultApp(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             confirmButton = {
-                Button(onClick = { performExternalDelete() }) { Text("Xóa") }
+                Button(onClick = { performExternalDelete(selectedExternalFiles.toList()) }) { Text("Xóa") }
             },
             dismissButton = { TextButton(onClick = { showExternalBulkDeleteConfirm = false }) { Text("Hủy") } }
         )
@@ -3202,14 +3206,14 @@ private fun MemoVaultApp(
     if (showExternalFolderDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showExternalFolderDeleteConfirm = false },
-            title = { Text("Xóa thư mục và nội dung?") },
+            title = { Text(if (externalFolderDeleteTargets.size == 1) "Xóa thư mục và nội dung?" else "Xóa các mục đã chọn?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(selectedExternalFiles.take(6).joinToString("\n") { it.name ?: "(không tên)" } +
-                        if (selectedExternalFiles.size > 6) "\n… và ${selectedExternalFiles.size - 6} mục khác" else "")
+                    Text(externalFolderDeleteTargets.take(6).joinToString("\n") { it.name ?: "(không tên)" } +
+                        if (externalFolderDeleteTargets.size > 6) "\n… và ${externalFolderDeleteTargets.size - 6} mục khác" else "")
                     when {
                         externalFolderScanIncomplete -> Text("Không thể kiểm tra đầy đủ nội dung của ít nhất một thư mục. MemoVault sẽ từ chối xóa thư mục không thể kiểm tra an toàn.", color = MaterialTheme.colorScheme.error)
-                        externalFolderNonTxtCount > 0 -> Text("Cảnh báo: có ${externalFolderNonTxtCount} tệp không phải TXT bên trong các thư mục đã chọn. Những tệp này cũng sẽ bị xóa.", color = MaterialTheme.colorScheme.error)
+                        externalFolderNonTxtCount > 0 -> Text("Cảnh báo: có ${externalFolderNonTxtCount} tệp không phải TXT trong các mục đang chọn hoặc bên trong thư mục đã chọn. Những tệp này cũng sẽ bị xóa.", color = MaterialTheme.colorScheme.error)
                         else -> Text("Các thư mục đã chọn chỉ chứa tệp TXT hoặc thư mục con. Toàn bộ nội dung bên trong sẽ bị xóa.")
                     }
                 }
@@ -3217,7 +3221,7 @@ private fun MemoVaultApp(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             confirmButton = {
-                Button(onClick = { performExternalDelete() }, enabled = !externalFolderScanIncomplete) { Text("Xóa thư mục") }
+                Button(onClick = { performExternalDelete(externalFolderDeleteTargets) }, enabled = !externalFolderScanIncomplete) { Text("Xóa thư mục") }
             },
             dismissButton = { TextButton(onClick = { showExternalFolderDeleteConfirm = false }) { Text("Hủy") } }
         )

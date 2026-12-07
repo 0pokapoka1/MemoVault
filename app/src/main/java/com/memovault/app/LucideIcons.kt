@@ -16,6 +16,29 @@ internal object LucideIcons {
     private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
 
+    private fun androidx.compose.ui.graphics.vector.PathBuilder.circle(cx: Float, cy: Float, radius: Float) {
+        val k = radius * 0.5522848f
+        moveTo(cx + radius, cy)
+        curveTo(cx + radius, cy + k, cx + k, cy + radius, cx, cy + radius)
+        curveTo(cx - k, cy + radius, cx - radius, cy + k, cx - radius, cy)
+        curveTo(cx - radius, cy - k, cx - k, cy - radius, cx, cy - radius)
+        curveTo(cx + k, cy - radius, cx + radius, cy - k, cx + radius, cy)
+        close()
+    }
+
+    private fun androidx.compose.ui.graphics.vector.PathBuilder.roundedRect(left: Float, top: Float, width: Float, height: Float, radius: Float) {
+        moveTo(left + radius, top)
+        lineTo(left + width - radius, top)
+        curveTo(left + width - radius / 2, top, left + width, top + radius / 2, left + width, top + radius)
+        lineTo(left + width, top + height - radius)
+        curveTo(left + width, top + height - radius / 2, left + width - radius / 2, top + height, left + width - radius, top + height)
+        lineTo(left + radius, top + height)
+        curveTo(left + radius / 2, top + height, left, top + height - radius / 2, left, top + height - radius)
+        lineTo(left, top + radius)
+        curveTo(left, top + radius / 2, left + radius / 2, top, left + radius, top)
+        close()
+    }
+
     private fun ImageVector.Builder.strokePath(block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) {
         path(
             fill = null,
@@ -40,15 +63,15 @@ internal object LucideIcons {
 
     val Image = icon("image") {
         strokePath {
-            rect(3f, 3f, 18f, 18f, 2f)
+            roundedRect(3f, 3f, 18f, 18f, 2f)
             circle(8.5f, 8.5f, 1.5f)
-            pathMoveTo(21f, 15f); lineTo(16f, 10f); lineTo(5f, 21f)
+            moveTo(21f, 15f); lineTo(16f, 10f); lineTo(5f, 21f)
         }
     }
 
     val Save = icon("save") {
         strokePath {
-            pathMoveTo(19f, 21f); lineTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
+            moveTo(19f, 21f); lineTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
             lineTo(3f, 5f); curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f)
             lineTo(16f, 3f); lineTo(21f, 8f); lineTo(21f, 19f)
             curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f)
@@ -59,7 +82,7 @@ internal object LucideIcons {
 
     val Undo2 = icon("undo-2") {
         strokePath {
-            pathMoveTo(9f, 14f); lineTo(4f, 9f); lineTo(9f, 4f)
+            moveTo(9f, 14f); lineTo(4f, 9f); lineTo(9f, 4f)
             moveTo(4f, 9f); horizontalLineTo(14f)
             curveTo(18.4f, 9f, 21f, 11.6f, 21f, 16f)
         }
@@ -67,7 +90,7 @@ internal object LucideIcons {
 
     val Redo2 = icon("redo-2") {
         strokePath {
-            pathMoveTo(15f, 14f); lineTo(20f, 9f); lineTo(15f, 4f)
+            moveTo(15f, 14f); lineTo(20f, 9f); lineTo(15f, 4f)
             moveTo(20f, 9f); horizontalLineTo(10f)
             curveTo(5.6f, 9f, 3f, 11.6f, 3f, 16f)
         }
@@ -75,7 +98,7 @@ internal object LucideIcons {
 
     val Pencil = icon("pencil") {
         strokePath {
-            pathMoveTo(12f, 20f); lineTo(20f, 12f)
+            moveTo(12f, 20f); lineTo(20f, 12f)
             curveTo(21.1f, 10.9f, 21.1f, 9.1f, 20f, 8f)
             lineTo(16f, 4f); curveTo(14.9f, 2.9f, 13.1f, 2.9f, 12f, 4f)
             lineTo(4f, 12f); lineTo(3f, 21f); lineTo(12f, 20f)
@@ -87,13 +110,13 @@ internal object LucideIcons {
     val Search = icon("search") {
         strokePath {
             circle(10.8f, 10.8f, 7.3f)
-            pathMoveTo(16.2f, 16.2f); lineTo(21f, 21f)
+            moveTo(16.2f, 16.2f); lineTo(21f, 21f)
         }
     }
 
     val Palette = icon("palette") {
         strokePath {
-            pathMoveTo(12f, 2f)
+            moveTo(12f, 2f)
             curveTo(6.5f, 2f, 2f, 6.5f, 2f, 12f)
             curveTo(2f, 17.5f, 6.5f, 22f, 12f, 22f)
             curveTo(13.1f, 22f, 14f, 21.1f, 14f, 20f)

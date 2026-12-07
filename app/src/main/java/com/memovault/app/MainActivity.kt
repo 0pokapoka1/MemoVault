@@ -724,7 +724,8 @@ private fun fileThemePalette(
                 base.blue + (1f - base.blue) * brightness
             )
         }
-        else -> fileThemeContentBackgroundColor(theme, false, fallbackBackground)
+        else -> if (id == "Default" && darkTheme) fallbackBackground
+            else fileThemeContentBackgroundColor(theme, false, fallbackBackground)
     }
     val rawBackground = when {
         id == "Default" || id == "Photo" || id == "Custom" -> themeBaseBackground

@@ -673,8 +673,14 @@ private fun fileThemeContentBackgroundColor(theme: String, darkTheme: Boolean, f
 }
 
 private fun softenLightThemeBackground(color: Color): Color {
-    val hsl = colorToHsl(color)
-    return hslToColor(hsl.h, hsl.s * 0.14f, maxOf(hsl.l, 0.975f))
+    // Keep a faint trace of the selected theme hue while bringing the reading
+    // canvas close to the near-white mint tint shown in the reference.
+    val keep = 0.65f
+    return Color(
+        red = color.red * keep + (1f - keep),
+        green = color.green * keep + (1f - keep),
+        blue = color.blue * keep + (1f - keep)
+    )
 }
 
 private fun themeSurfaceShade(color: Color, value: Float): Color {

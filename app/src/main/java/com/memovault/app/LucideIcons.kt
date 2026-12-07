@@ -205,10 +205,18 @@ internal object LucideIcons {
             curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f)
             verticalLineTo(11.417f)
 
-            // Check occupies the open lower-right corner; no folder edge runs behind it.
-            moveTo(14.5f, 17f)
-            lineTo(16.5f, 19f)
-            lineTo(21f, 14.5f)
+            // Five-point star occupies the open lower-right corner; no folder edge runs behind it.
+            moveTo(17.5f, 13.3f)
+            lineTo(18.7f, 16.1f)
+            lineTo(21.7f, 16.3f)
+            lineTo(19.4f, 18.2f)
+            lineTo(20.1f, 21.1f)
+            lineTo(17.5f, 19.5f)
+            lineTo(14.9f, 21.1f)
+            lineTo(15.6f, 18.2f)
+            lineTo(13.3f, 16.3f)
+            lineTo(16.3f, 16.1f)
+            close()
         }
     }
 

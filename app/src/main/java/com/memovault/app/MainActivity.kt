@@ -627,7 +627,7 @@ private fun customMemoTextColor(background: Color): Color {
 }
 
 private fun blendTitleSurface(background: Color, foreground: Color, amount: Float = 0.22f): Color {
-    val t = amount.coerceIn(0.12f, 0.38f)
+    val t = amount.coerceIn(0.12f, 0.82f)
     return Color(
         red = background.red * (1f - t) + foreground.red * t,
         green = background.green * (1f - t) + foreground.green * t,
@@ -775,7 +775,7 @@ private fun fileThemePalette(
     val toolbarBackground = if (darkTheme) {
         themeSurfaceShade(background, 0.23f)
     } else {
-        blendTitleSurface(accentCandidate, Color.White, 0.86f)
+        blendTitleSurface(accentCandidate, Color.White, 0.72f)
     }
     return FileThemePalette(background, toolbarBackground, text, secondary, accent, divider, saved, unsaved)
 }

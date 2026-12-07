@@ -1391,15 +1391,18 @@ private fun MemoVaultApp(
 
     fun openFile(file: File, editImmediately: Boolean = false) {
         val path = file.absolutePath
-        val requestId = internalOpenRequestId + 1L
-        internalOpenRequestId = requestId
         val existing = tabs.firstOrNull { it.file.absolutePath == path }
         if (existing != null) {
+            internalOpenRequestId++
             autoEditPath = if (editImmediately) path else null
+            isEditing = editImmediately
             selectedDocument = existing
             return
         }
         if (!pendingInternalOpenPaths.add(path)) return
+        val requestId = internalOpenRequestId + 1L
+        internalOpenRequestId = requestId
+        val selectedAtRequest = selectedDocument
 
         scope.launch {
             try {
@@ -1417,12 +1420,12 @@ private fun MemoVaultApp(
                     encoding = decoded.second
                 ).also { tabs.add(it) }
 
-                if (requestId == internalOpenRequestId) {
+                if (requestId == internalOpenRequestId && selectedDocument == selectedAtRequest) {
                     autoEditPath = if (editImmediately) path else null
                     selectedDocument = opened
                 }
             } catch (error: Throwable) {
-                if (requestId == internalOpenRequestId) {
+                if (requestId == internalOpenRequestId && selectedDocument == selectedAtRequest) {
                     statusMessage = "Không thể đọc tệp ${file.name}: ${error.message ?: "lỗi truy cập"}"
                 }
             } finally {

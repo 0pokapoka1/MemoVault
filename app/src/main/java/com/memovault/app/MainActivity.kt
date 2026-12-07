@@ -1934,7 +1934,7 @@ private fun MemoVaultApp(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
-                                .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
@@ -2020,6 +2020,7 @@ private fun MemoVaultApp(
                                 maxLines = 1
                             )
                             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(20.dp).background(toolbarPalette.divider))
+                            Spacer(Modifier.weight(1f))
                             IconButton(enabled = activeDoc.editor?.canUndo() == true && isEditing, onClick = {
                                 activeDoc.editor?.undo()
                                 activeDoc.editor?.text?.toString()?.let {

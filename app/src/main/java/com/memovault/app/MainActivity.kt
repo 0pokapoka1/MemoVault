@@ -2046,10 +2046,9 @@ private fun MemoVaultApp(
                                                         clipboardIsCut = true
                                                         val wasExternal = activeDoc.isExternal
                                                         closeTab(activeDoc)
-                                                        if (tabs.isEmpty()) {
-                                                            showExternal = wasExternal
-                                                            if (wasExternal && activeDoc.returnExternalFolder != null) externalFolder = activeDoc.returnExternalFolder
-                                                        }
+                                                        selectedDocument = null
+                                                        showExternal = wasExternal
+                                                        if (wasExternal && activeDoc.returnExternalFolder != null) externalFolder = activeDoc.returnExternalFolder
                                                         statusMessage = "Đã chuẩn bị di chuyển. Mở thư mục đích rồi chọn Dán."
                                                     }
                                                 }
@@ -2070,6 +2069,8 @@ private fun MemoVaultApp(
                                                     } else {
                                                         val wasExternal = activeDoc.isExternal
                                                         closeTab(activeDoc)
+                                                        selectedDocument = null
+                                                        showExternal = wasExternal
                                                         if (wasExternal) {
                                                             selectedExternalFiles.clear()
                                                             selectedExternalFiles.add(activeDoc.file)

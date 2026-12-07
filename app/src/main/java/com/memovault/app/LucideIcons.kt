@@ -190,30 +190,53 @@ internal object LucideIcons {
 
     val FolderCheck = icon("folder-check") {
         strokePath {
-            moveTo(20f, 20f); horizontalLineTo(4f)
-            curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
-            verticalLineTo(5f); curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
-            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(20f)
-            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f); verticalLineTo(18f)
-            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
-            moveTo(8f, 13f); lineTo(11f, 16f); lineTo(16f, 11f)
+            // Folder outline follows Lucide's folder silhouette.
+            moveTo(20f, 20f)
+            curveTo(21.1f, 20f, 22f, 19.1f, 22f, 18f)
+            verticalLineTo(8f)
+            curveTo(22f, 6.9f, 21.1f, 6f, 20f, 6f)
+            horizontalLineTo(12.1f)
+            curveTo(11.4f, 6f, 10.8f, 5.7f, 10.4f, 5.1f)
+            lineTo(9.6f, 3.9f)
+            curveTo(9.2f, 3.3f, 8.6f, 3f, 7.9f, 3f)
+            horizontalLineTo(4f)
+            curveTo(2.9f, 3f, 2f, 3.9f, 2f, 5f)
+            verticalLineTo(18f)
+            curveTo(2f, 19.1f, 2.9f, 20f, 4f, 20f)
+            close()
+
+            // Check mark moved into the lower-right corner.
+            moveTo(14.5f, 15.5f)
+            lineTo(16.5f, 17.5f)
+            lineTo(20.5f, 13.5f)
         }
     }
 
     val FolderHeart = icon("folder-heart") {
         strokePath {
-            moveTo(20f, 20f); horizontalLineTo(4f)
+            // Lucide folder-heart outline, with the heart integrated at the lower-right.
+            moveTo(10.638f, 20f)
+            horizontalLineTo(4f)
             curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
-            verticalLineTo(5f); curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
-            horizontalLineTo(9f); lineTo(11f, 6f); horizontalLineTo(20f)
-            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f); verticalLineTo(18f)
-            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
-            moveTo(12f, 16f)
-            curveTo(8.8f, 13.7f, 9.4f, 11f, 11.3f, 11f)
-            curveTo(12.1f, 11f, 12.6f, 11.5f, 13f, 12f)
-            curveTo(13.4f, 11.5f, 13.9f, 11f, 14.7f, 11f)
-            curveTo(16.6f, 11f, 17.2f, 13.7f, 14f, 16f)
-            lineTo(13f, 16.8f); close()
+            verticalLineTo(5f)
+            curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
+            horizontalLineTo(7.9f)
+            curveTo(8.6f, 3f, 9.2f, 3.3f, 9.6f, 3.9f)
+            lineTo(10.4f, 5.1f)
+            curveTo(10.8f, 5.7f, 11.4f, 6f, 12.07f, 6f)
+            horizontalLineTo(20f)
+            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f)
+            verticalLineTo(11.417f)
+
+            // Heart accent at the lower-right corner.
+            moveTo(14.62f, 18.8f)
+            curveTo(13.3f, 17.6f, 13.3f, 16.2f, 14.1f, 15.5f)
+            curveTo(15.1f, 14.6f, 16.8f, 15.1f, 18f, 16.2f)
+            curveTo(19.2f, 15.1f, 20.9f, 14.6f, 21.9f, 15.5f)
+            curveTo(22.7f, 16.2f, 22.7f, 17.6f, 21.38f, 18.8f)
+            lineTo(18.754f, 21.656f)
+            curveTo(18.34f, 22.1f, 17.66f, 22.1f, 17.247f, 21.656f)
+            close()
         }
     }
 

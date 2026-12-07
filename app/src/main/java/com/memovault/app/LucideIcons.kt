@@ -52,8 +52,8 @@ internal object LucideIcons {
 
     val ArrowLeft = icon("arrow-left") {
         strokePath {
-            moveTo(19f, 12f); lineTo(5f, 12f)
             moveTo(12f, 19f); lineTo(5f, 12f); lineTo(12f, 5f)
+            moveTo(19f, 12f); lineTo(5f, 12f)
         }
     }
 
@@ -64,53 +64,70 @@ internal object LucideIcons {
     val Image = icon("image") {
         strokePath {
             roundedRect(3f, 3f, 18f, 18f, 2f)
-            circle(8.5f, 8.5f, 1.5f)
-            moveTo(21f, 15f); lineTo(16f, 10f); lineTo(5f, 21f)
+            circle(9f, 9f, 2f)
+            moveTo(21f, 15f); lineTo(17.914f, 11.914f)
+            curveTo(17.133f, 11.133f, 15.867f, 11.133f, 15.086f, 11.914f)
+            lineTo(6f, 21f)
         }
     }
 
     val Save = icon("save") {
         strokePath {
-            moveTo(19f, 21f); lineTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
-            lineTo(3f, 5f); curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f)
-            lineTo(16f, 3f); lineTo(21f, 8f); lineTo(21f, 19f)
-            curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f)
-            moveTo(17f, 21f); lineTo(17f, 13f); lineTo(7f, 13f); lineTo(7f, 21f)
-            moveTo(7f, 3f); lineTo(7f, 8f); lineTo(15f, 8f); lineTo(15f, 3f)
+            moveTo(15.2f, 3f)
+            curveTo(15.73f, 3f, 16.24f, 3.21f, 16.6f, 3.6f)
+            lineTo(20.4f, 7.4f)
+            curveTo(20.79f, 7.76f, 21f, 8.27f, 21f, 8.8f)
+            lineTo(21f, 19f); curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f)
+            lineTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
+            lineTo(3f, 5f); curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f); close()
+            moveTo(17f, 21f); lineTo(17f, 14f); curveTo(17f, 13.45f, 16.55f, 13f, 16f, 13f)
+            lineTo(8f, 13f); curveTo(7.45f, 13f, 7f, 13.45f, 7f, 14f)
+            lineTo(7f, 21f)
+            moveTo(7f, 3f); lineTo(7f, 7f); curveTo(7f, 7.55f, 7.45f, 8f, 8f, 8f)
+            lineTo(15f, 8f)
         }
     }
 
     val Undo2 = icon("undo-2") {
         strokePath {
             moveTo(9f, 14f); lineTo(4f, 9f); lineTo(9f, 4f)
-            moveTo(4f, 9f); horizontalLineTo(14f)
-            curveTo(18.4f, 9f, 21f, 11.6f, 21f, 16f)
+            moveTo(4f, 9f); horizontalLineTo(14.5f)
+            curveTo(17.54f, 9f, 20f, 11.46f, 20f, 14.5f)
+            curveTo(20f, 17.54f, 17.54f, 20f, 14.5f, 20f)
+            horizontalLineTo(11f)
         }
     }
 
     val Redo2 = icon("redo-2") {
         strokePath {
             moveTo(15f, 14f); lineTo(20f, 9f); lineTo(15f, 4f)
-            moveTo(20f, 9f); horizontalLineTo(10f)
-            curveTo(5.6f, 9f, 3f, 11.6f, 3f, 16f)
+            moveTo(20f, 9f); horizontalLineTo(9.5f)
+            curveTo(6.46f, 9f, 4f, 11.46f, 4f, 14.5f)
+            curveTo(4f, 17.54f, 6.46f, 20f, 9.5f, 20f)
+            horizontalLineTo(13f)
         }
     }
 
     val Pencil = icon("pencil") {
         strokePath {
-            moveTo(12f, 20f); lineTo(20f, 12f)
-            curveTo(21.1f, 10.9f, 21.1f, 9.1f, 20f, 8f)
-            lineTo(16f, 4f); curveTo(14.9f, 2.9f, 13.1f, 2.9f, 12f, 4f)
-            lineTo(4f, 12f); lineTo(3f, 21f); lineTo(12f, 20f)
-            moveTo(3f, 21f); lineTo(9f, 15f)
-            moveTo(14f, 6f); lineTo(18f, 10f)
+            moveTo(21.174f, 6.812f)
+            curveTo(22.25f, 5.736f, 22.25f, 3.987f, 21.174f, 2.911f)
+            curveTo(20.098f, 1.835f, 18.349f, 1.835f, 17.273f, 2.911f)
+            lineTo(3.842f, 16.174f)
+            curveTo(3.57f, 16.446f, 3.37f, 16.784f, 3.26f, 17.155f)
+            lineTo(2.021f, 21.356f)
+            curveTo(1.92f, 21.7f, 2.24f, 22.02f, 2.584f, 21.919f)
+            lineTo(6.937f, 20.599f)
+            curveTo(7.3f, 20.49f, 7.63f, 20.29f, 7.9f, 20.02f)
+            lineTo(21.174f, 6.812f)
+            moveTo(15f, 5f); lineTo(19f, 9f)
         }
     }
 
     val Search = icon("search") {
         strokePath {
-            circle(10.8f, 10.8f, 7.3f)
-            moveTo(16.2f, 16.2f); lineTo(21f, 21f)
+            moveTo(21f, 21f); lineTo(16.66f, 16.66f)
+            circle(11f, 11f, 8f)
         }
     }
 

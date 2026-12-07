@@ -1262,13 +1262,17 @@ private fun MemoVaultApp(
         return ok && sourcePaths.isNotEmpty()
     }
 
-    fun deleteExternalTreeSafely(source: File): Boolean {
-        if (isExternalRootFolder(source)) return false
-        val paths = externalTreePaths(source) ?: return false
-        if (paths.isEmpty()) return false
-        return paths.sortedByDescending { it.absolutePath.length }.all { item ->
-            isAllowedDevicePath(item) && !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
+    fun deleteExternalTreeSafely(source: File): List<File> {
+        if (isExternalRootFolder(source)) return emptyList()
+        val paths = externalTreePaths(source) ?: return emptyList()
+        if (paths.isEmpty()) return emptyList()
+        val deleted = mutableListOf<File>()
+        paths.sortedByDescending { it.absolutePath.length }.forEach { item ->
+            val removed = isAllowedDevicePath(item) &&
+                !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
+            if (removed) deleted.add(item)
         }
+        return deleted
     }
 
     fun performExternalDelete(targets: List<File>) {
@@ -1282,25 +1286,43 @@ private fun MemoVaultApp(
         }
         if (hasOpen) {
             statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
-        } else {
-            val failed = mutableListOf<File>()
-            targets.forEach { item ->
-                val paths = externalTreePaths(item)
-                val deleted = !isExternalRootFolder(item) && paths != null &&
-                    paths.all { isAllowedDevicePath(it) } && deleteExternalTreeSafely(item)
-                if (deleted) removeExternalMetadata(paths!!.map { it.uri }) else failed.add(item)
+            showExternalBulkDeleteConfirm = false
+            showExternalFolderDeleteConfirm = false
+            return
+        }
+        val selectedSnapshot = selectedExternalFiles.toList()
+        scope.launch {
+            val outcomes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                targets.map { item ->
+                    val paths = externalTreePaths(item)
+                    if (isExternalRootFolder(item) || paths == null || paths.isEmpty() ||
+                        paths.any { !isAllowedDevicePath(it) }) {
+                        Triple(item, emptyList<File>(), false)
+                    } else {
+                        val deletedPaths = deleteExternalTreeSafely(item)
+                        Triple(item, deletedPaths, !item.exists())
+                    }
+                }
             }
-            if (selectedExternalFiles.toList() == targets) {
+            val failed = mutableListOf<File>()
+            outcomes.forEach { (item, deletedPaths, rootDeleted) ->
+                // Reconcile metadata even after a partial deletion: retain metadata only
+                // for paths that still exist on disk.
+                val removedPaths = deletedPaths.filterNot { it.exists() }
+                if (removedPaths.isNotEmpty()) removeExternalMetadata(removedPaths.map { it.uri })
+                if (!rootDeleted) failed.add(item)
+            }
+            if (selectedSnapshot == targets && selectedExternalFiles.toList() == selectedSnapshot) {
                 selectedExternalFiles.clear()
                 selectedExternalFiles.addAll(failed)
                 showActionMenu = failed.isNotEmpty()
             }
             statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
-                else "Không thể xóa: ${failed.mapNotNull { it.name }.joinToString()}"
+                else "Không thể xóa hoàn toàn: ${failed.mapNotNull { it.name }.joinToString()}"
             refreshKey++
+            showExternalBulkDeleteConfirm = false
+            showExternalFolderDeleteConfirm = false
         }
-        showExternalBulkDeleteConfirm = false
-        showExternalFolderDeleteConfirm = false
     }
 
     fun copyExternalMetadata(source: File, target: File) {
@@ -1499,6 +1521,7 @@ private fun MemoVaultApp(
                     selectedDocument = opened
                 }
             } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 if (requestId == internalOpenRequestId && selectedDocument == selectedAtRequest) {
                     statusMessage = "Không thể đọc tệp ${file.name}: ${error.message ?: "lỗi truy cập"}"
                 }
@@ -1547,6 +1570,7 @@ private fun MemoVaultApp(
                 if (!canWrite) statusMessage = "Nguồn tệp chỉ cấp quyền đọc"
                 if (!editImmediately) isEditing = false
             } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 statusMessage = error.message ?: "Không thể đọc tệp này"
             } finally {
                 pendingExternalOpen = null
@@ -1560,7 +1584,7 @@ private fun MemoVaultApp(
 
     androidx.compose.runtime.LaunchedEffect(incomingUri) {
         val uri = incomingUri ?: return@LaunchedEffect
-        runCatching {
+        try {
             if (uri.scheme != "content") error("MemoVault chỉ nhận tệp văn bản được chia sẻ từ ứng dụng khác")
             val displayName = context.contentResolver.query(
                 uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
@@ -1579,7 +1603,11 @@ private fun MemoVaultApp(
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val canWrite = writeFlag || writePermission
             openExternalDocumentUri(uri, displayName, canWrite)
-        }.onFailure { statusMessage = it.message ?: "Không thể mở tệp được chia sẻ" }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            statusMessage = error.message ?: "Không thể mở tệp được chia sẻ"
+        }
     }
 
     suspend fun saveDocument(doc: OpenDocument, text: String) {
@@ -1723,6 +1751,11 @@ private fun MemoVaultApp(
 
     fun pasteClipboard() {
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
+        scope.launch { pasteClipboardAsync() }
+    }
+
+    suspend fun pasteClipboardAsync() {
+        if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
         var success = 0
         var moveDeleteFailed = false
         var blockedReason: String? = null
@@ -1742,7 +1775,7 @@ private fun MemoVaultApp(
                 else if (destination.findFile(src.name) != null) pasteConflictNames.add(src.name)
                 else {
                     var createdTarget: File? = null
-                    val copied = runCatching {
+                    val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
                         val targetFile = File(destinationPath, src.name)
                         check(isSafeChildName(src.name) && !java.nio.file.Files.isSymbolicLink(targetFile.toPath()) && isAllowedDevicePath(targetFile) &&
                             runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
@@ -1752,7 +1785,7 @@ private fun MemoVaultApp(
                         createdTarget = target
                         targetFile.outputStream().use { output -> src.inputStream().use { input -> input.copyTo(output) } }
                         true
-                    }.getOrElse { createdTarget?.delete(); false }
+                    }.getOrElse { createdTarget?.delete(); false } }
                     if (copied) {
                         success++
                         val targetUri = createdTarget?.uri
@@ -1770,7 +1803,7 @@ private fun MemoVaultApp(
                         }
                         completed.add(src)
                         if (clipboardIsCut) {
-                            if (src.delete()) {
+                            if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
                                 themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}").apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "internal:${src.absolutePath}"
                                 persistPinnedMemoKeys()
@@ -1816,14 +1849,14 @@ private fun MemoVaultApp(
                         if (pathsBefore == null) {
                             blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
                         } else if (clipboardIsCut) {
-                            val moved = runCatching { sourcePath.renameTo(target) }.getOrDefault(false)
+                            val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { sourcePath.renameTo(target) }.getOrDefault(false) }
                             if (moved) {
                                 migrateExternalMetadata(sourcePath, target, pathsBefore)
                                 completedExternal.add(src)
                                 success++
                             } else blockedReason = "Không thể di chuyển ${name}"
                         } else {
-                            val copied = copyExternalTreeSafely(sourcePath, target)
+                            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { copyExternalTreeSafely(sourcePath, target) }
                             if (copied) {
                                 copyExternalMetadata(sourcePath, target)
                                 completedExternal.add(src)
@@ -1843,12 +1876,12 @@ private fun MemoVaultApp(
                 else if (dst.exists()) pasteConflictNames.add(name)
                 else if (!isSafeChildName(name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else {
-                    val copied = runCatching {
+                    val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
                         try {
                             openStorageInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
                             true
                         } catch (error: Throwable) { dst.delete(); throw error }
-                    }.getOrDefault(false)
+                    }.getOrDefault(false) }
                     if (copied) {
                         success++
                         val oldUri = src.uri
@@ -1862,7 +1895,7 @@ private fun MemoVaultApp(
                         }
                         completedExternal.add(src)
                         if (clipboardIsCut) {
-                            if (src.delete()) {
+                            if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
                                 themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
                                 persistPinnedMemoKeys()
@@ -1880,7 +1913,7 @@ private fun MemoVaultApp(
                 if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
                 else if (!isSafeChildName(src.name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
-                else if ((if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root))) {
+                else if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root) }) {
                     success++; completed.add(src)
                     if (clipboardIsCut) {
                         moveThemePrefsRecursively(src, dst)

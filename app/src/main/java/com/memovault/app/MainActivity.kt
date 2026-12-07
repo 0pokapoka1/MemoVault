@@ -1019,6 +1019,8 @@ private fun MemoVaultApp(
 ) {
     var currentFolder by remember { mutableStateOf(root) }
     var selectedDocument by remember { mutableStateOf<OpenDocument?>(null) }
+    val pendingInternalOpenPaths = remember { mutableSetOf<String>() }
+    var internalOpenRequestId by remember { mutableStateOf(0L) }
     var gridMode by remember { mutableStateOf(themePrefs.getBoolean("setting_grid_mode", true)) }
     var gridColumns by remember { mutableStateOf(themePrefs.getInt("setting_grid_columns", 3).coerceIn(2, 4)) }
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
@@ -1388,24 +1390,44 @@ private fun MemoVaultApp(
     }
 
     fun openFile(file: File, editImmediately: Boolean = false) {
-        val existing = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
-        autoEditPath = if (editImmediately) file.absolutePath else null
-        isEditing = editImmediately
-        selectedDocument = existing ?: run {
-            val decoded = runCatching { decodeTextBytes(file.readBytes()) }.getOrElse {
-                statusMessage = "Không thể đọc tệp ${file.name}: ${it.message ?: "lỗi truy cập"}"
-                return
+        val path = file.absolutePath
+        val requestId = internalOpenRequestId + 1L
+        internalOpenRequestId = requestId
+        val existing = tabs.firstOrNull { it.file.absolutePath == path }
+        if (existing != null) {
+            autoEditPath = if (editImmediately) path else null
+            selectedDocument = existing
+            return
+        }
+        if (!pendingInternalOpenPaths.add(path)) return
+
+        scope.launch {
+            try {
+                val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    decodeTextBytes(file.readBytes())
+                }
+                val content = decoded.first
+                val opened = tabs.firstOrNull { it.file.absolutePath == path } ?: OpenDocument(
+                    file = file,
+                    title = displayEntryName(file.name, false),
+                    savedText = mutableStateOf(content),
+                    textState = mutableStateOf(content),
+                    savedState = mutableStateOf(true),
+                    editorTheme = mutableStateOf(themePrefs.getString(path, "Default") ?: "Default"),
+                    encoding = decoded.second
+                ).also { tabs.add(it) }
+
+                if (requestId == internalOpenRequestId) {
+                    autoEditPath = if (editImmediately) path else null
+                    selectedDocument = opened
+                }
+            } catch (error: Throwable) {
+                if (requestId == internalOpenRequestId) {
+                    statusMessage = "Không thể đọc tệp ${file.name}: ${error.message ?: "lỗi truy cập"}"
+                }
+            } finally {
+                pendingInternalOpenPaths.remove(path)
             }
-            val content = decoded.first
-            OpenDocument(
-                file = file,
-                title = displayEntryName(file.name, false),
-                savedText = mutableStateOf(content),
-                textState = mutableStateOf(content),
-                savedState = mutableStateOf(true),
-                editorTheme = mutableStateOf(themePrefs.getString(file.absolutePath, "Default") ?: "Default"),
-                encoding = decoded.second
-            ).also { tabs.add(it) }
         }
     }
 

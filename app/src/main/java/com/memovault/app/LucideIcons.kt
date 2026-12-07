@@ -190,25 +190,25 @@ internal object LucideIcons {
 
     val FolderCheck = icon("folder-check") {
         strokePath {
-            // Folder outline follows Lucide's folder silhouette.
-            moveTo(20f, 20f)
-            curveTo(21.1f, 20f, 22f, 19.1f, 22f, 18f)
-            verticalLineTo(8f)
-            curveTo(22f, 6.9f, 21.1f, 6f, 20f, 6f)
-            horizontalLineTo(12.1f)
-            curveTo(11.4f, 6f, 10.8f, 5.7f, 10.4f, 5.1f)
-            lineTo(9.6f, 3.9f)
-            curveTo(9.2f, 3.3f, 8.6f, 3f, 7.9f, 3f)
+            // Folder outline leaves the lower-right corner open for the check,
+            // matching the corner-badge construction used by Lucide folder-heart.
+            moveTo(10.638f, 20f)
             horizontalLineTo(4f)
-            curveTo(2.9f, 3f, 2f, 3.9f, 2f, 5f)
-            verticalLineTo(18f)
-            curveTo(2f, 19.1f, 2.9f, 20f, 4f, 20f)
-            close()
+            curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+            verticalLineTo(5f)
+            curveTo(2f, 3.9f, 2.9f, 3f, 4f, 3f)
+            horizontalLineTo(7.9f)
+            curveTo(8.6f, 3f, 9.2f, 3.3f, 9.6f, 3.9f)
+            lineTo(10.4f, 5.1f)
+            curveTo(10.8f, 5.7f, 11.4f, 6f, 12.07f, 6f)
+            horizontalLineTo(20f)
+            curveTo(21.1f, 6f, 22f, 6.9f, 22f, 8f)
+            verticalLineTo(11.417f)
 
-            // Check mark moved into the lower-right corner.
-            moveTo(14.5f, 15.5f)
-            lineTo(16.5f, 17.5f)
-            lineTo(20.5f, 13.5f)
+            // Check occupies the open lower-right corner; no folder edge runs behind it.
+            moveTo(14.5f, 17f)
+            lineTo(16.5f, 19f)
+            lineTo(21f, 14.5f)
         }
     }
 

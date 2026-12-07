@@ -1,0 +1,122 @@
+package com.memovault.app
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+/**
+ * Lucide-style 24dp outline vectors for MemoVault.
+ * Paths are bundled locally; tint is supplied by the caller.
+ */
+internal object LucideIcons {
+    private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
+
+    private fun ImageVector.Builder.strokePath(block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+            pathBuilder = block
+        )
+    }
+
+    val ArrowLeft = icon("arrow-left") {
+        strokePath {
+            moveTo(19f, 12f); lineTo(5f, 12f)
+            moveTo(12f, 19f); lineTo(5f, 12f); lineTo(12f, 5f)
+        }
+    }
+
+    val ChevronDown = icon("chevron-down") {
+        strokePath { moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f) }
+    }
+
+    val Image = icon("image") {
+        strokePath {
+            rect(3f, 3f, 18f, 18f, 2f)
+            circle(8.5f, 8.5f, 1.5f)
+            pathMoveTo(21f, 15f); lineTo(16f, 10f); lineTo(5f, 21f)
+        }
+    }
+
+    val Save = icon("save") {
+        strokePath {
+            pathMoveTo(19f, 21f); lineTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
+            lineTo(3f, 5f); curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f)
+            lineTo(16f, 3f); lineTo(21f, 8f); lineTo(21f, 19f)
+            curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f)
+            moveTo(17f, 21f); lineTo(17f, 13f); lineTo(7f, 13f); lineTo(7f, 21f)
+            moveTo(7f, 3f); lineTo(7f, 8f); lineTo(15f, 8f); lineTo(15f, 3f)
+        }
+    }
+
+    val Undo2 = icon("undo-2") {
+        strokePath {
+            pathMoveTo(9f, 14f); lineTo(4f, 9f); lineTo(9f, 4f)
+            moveTo(4f, 9f); horizontalLineTo(14f)
+            curveTo(18.4f, 9f, 21f, 11.6f, 21f, 16f)
+        }
+    }
+
+    val Redo2 = icon("redo-2") {
+        strokePath {
+            pathMoveTo(15f, 14f); lineTo(20f, 9f); lineTo(15f, 4f)
+            moveTo(20f, 9f); horizontalLineTo(10f)
+            curveTo(5.6f, 9f, 3f, 11.6f, 3f, 16f)
+        }
+    }
+
+    val Pencil = icon("pencil") {
+        strokePath {
+            pathMoveTo(12f, 20f); lineTo(20f, 12f)
+            curveTo(21.1f, 10.9f, 21.1f, 9.1f, 20f, 8f)
+            lineTo(16f, 4f); curveTo(14.9f, 2.9f, 13.1f, 2.9f, 12f, 4f)
+            lineTo(4f, 12f); lineTo(3f, 21f); lineTo(12f, 20f)
+            moveTo(3f, 21f); lineTo(9f, 15f)
+            moveTo(14f, 6f); lineTo(18f, 10f)
+        }
+    }
+
+    val Search = icon("search") {
+        strokePath {
+            circle(10.8f, 10.8f, 7.3f)
+            pathMoveTo(16.2f, 16.2f); lineTo(21f, 21f)
+        }
+    }
+
+    val Palette = icon("palette") {
+        strokePath {
+            pathMoveTo(12f, 2f)
+            curveTo(6.5f, 2f, 2f, 6.5f, 2f, 12f)
+            curveTo(2f, 17.5f, 6.5f, 22f, 12f, 22f)
+            curveTo(13.1f, 22f, 14f, 21.1f, 14f, 20f)
+            curveTo(14f, 19.4f, 13.7f, 18.8f, 13.3f, 18.4f)
+            curveTo(12.9f, 18f, 12.7f, 17.5f, 12.7f, 17f)
+            curveTo(12.7f, 15.9f, 13.6f, 15f, 14.7f, 15f)
+            lineTo(17f, 15f)
+            curveTo(19.8f, 15f, 22f, 12.8f, 22f, 10f)
+            curveTo(22f, 5.6f, 17.5f, 2f, 12f, 2f)
+        }
+        strokePath {
+            circle(7.5f, 11f, 0.7f)
+            circle(10f, 6.8f, 0.7f)
+            circle(15.2f, 7.5f, 0.7f)
+            circle(18f, 11f, 0.7f)
+        }
+    }
+
+    val MoreVertical = icon("ellipsis-vertical") {
+        strokePath {
+            circle(12f, 5f, 1f)
+            circle(12f, 12f, 1f)
+            circle(12f, 19f, 1f)
+        }
+    }
+}

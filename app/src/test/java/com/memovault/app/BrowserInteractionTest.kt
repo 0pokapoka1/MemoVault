@@ -177,13 +177,13 @@ class MemoIconSourceIntegrityTest {
 
 
 class DefaultIconOptionsTest {
-    @Test fun memoDefaultIconOptionsContainTwentyFourDistinctDocumentConcepts() {
+    @Test fun memoDefaultIconOptionsContainTwentyFourGeneralPurposeConcepts() {
         assertEquals(
             listOf(
                 "file_text", "file_blank", "notebook_pen", "notebook", "clipboard", "sticky_note",
-                "file_pen", "scroll", "newspaper", "receipt", "list_sheet", "message_text",
-                "text_page", "notepad", "memo_page", "book_marked", "text_card", "booklet",
-                "tabbed_page", "document_stack", "book", "books", "file_spreadsheet", "file_code"
+                "file_pen", "scroll", "list_sheet", "text_page", "notepad", "memo_page",
+                "text_card", "booklet", "tabbed_page", "document_stack", "book", "books",
+                "binder", "journal", "index_cards", "paper_stack", "paper_sheet", "file_tray"
             ),
             defaultMemoIconOptions.map { it.first }
         )
@@ -191,13 +191,13 @@ class DefaultIconOptionsTest {
         assertEquals(24, defaultMemoIconOptions.map { it.first }.toSet().size)
     }
 
-    @Test fun folderDefaultIconOptionsContainTwentyFourDistinctStorageConcepts() {
+    @Test fun folderDefaultIconOptionsContainTwentyFourGeneralPurposeConcepts() {
         assertEquals(
             listOf(
                 "folder", "folder_open", "archive_box", "package_box", "briefcase", "drawer",
-                "filing_cabinet", "bookshelf", "library", "book", "books", "database",
-                "hard_drive", "server", "layers", "warehouse", "safe", "archive_crate",
-                "folders", "crate", "vault", "cabinet", "storage_folder", "folder_box"
+                "filing_cabinet", "bookshelf", "library", "book", "books", "layers",
+                "archive_crate", "folders", "crate", "cabinet", "storage_folder", "folder_box",
+                "storage_bin", "file_tray", "shelf", "box_stack", "archive_drawer", "storage_case"
             ),
             defaultFolderIconOptions.map { it.first }
         )

@@ -8,6 +8,9 @@ import java.nio.charset.StandardCharsets
 
 data class TextEncoding(val charset: Charset, val bom: ByteArray)
 
+fun encodeTextBytes(text: String, encoding: TextEncoding): ByteArray =
+    encoding.bom + text.toByteArray(encoding.charset)
+
 fun decodeTextBytes(bytes: ByteArray): Pair<String, TextEncoding> {
     val encoding = when {
         bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte() ->
@@ -29,8 +32,7 @@ fun saveTextSafely(file: File, text: String, encoding: TextEncoding) {
     val temp = File.createTempFile("mv_", ".tmp", parent)
     try {
         FileOutputStream(temp).use { output ->
-            output.write(encoding.bom)
-            output.write(text.toByteArray(encoding.charset))
+            output.write(encodeTextBytes(text, encoding))
             output.fd.sync()
         }
         Os.rename(temp.absolutePath, file.absolutePath)

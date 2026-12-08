@@ -2108,7 +2108,7 @@ private fun MemoVaultApp(
                             Text(
                                 if (activeDoc.isExternal && !activeDoc.externalCanWrite) "CHỈ ĐỌC" else if (isEditing) "CHỈNH SỬA" else "ĐỌC",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.4.sp, fontWeight = FontWeight.SemiBold),
-                                color = toolbarPalette.accent,
+                                color = toolbarPalette.text,
                                 modifier = Modifier.clip(RoundedCornerShape(50)).background(toolbarPalette.accent.copy(alpha = 0.12f))
                                     .padding(horizontal = 9.dp, vertical = 6.dp)
                             )

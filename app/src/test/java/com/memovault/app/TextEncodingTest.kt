@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.charset.Charset
+import java.nio.charset.CharacterCodingException
 
 class TextEncodingTest {
     @Test
@@ -84,6 +85,16 @@ class TextEncodingTest {
             assertArrayEquals(encoding.bom + body.toByteArray(encoding.charset), encoded)
             assertEquals(body, decodeTextBytes(encoded).first)
         }
+    }
+    @Test(expected = CharacterCodingException::class)
+    fun rejectsMalformedBomlessUtf8InsteadOfReplacingBytes() {
+        decodeTextBytes(byteArrayOf(0xC3.toByte(), 0x28))
+    }
+
+    @Test(expected = CharacterCodingException::class)
+    fun rejectsTruncatedUtf16InsteadOfSilentlyDroppingData() {
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x41.toByte())
+        decodeTextBytes(bytes)
     }
 
 }

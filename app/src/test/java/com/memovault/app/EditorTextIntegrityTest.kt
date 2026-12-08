@@ -26,7 +26,7 @@ class EditorTextIntegrityTest {
         content.insert(1, 2, "X")
         content.insert(2, 5, " cuối")
 
-        assertEquals("đầu alpha\r\nbXeta\ngamma cuối", content.toString())
+        assertEquals("đầu alpha\r\nbeXta\ngamma cuối", content.toString())
     }
 
     @Test

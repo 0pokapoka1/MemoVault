@@ -23,11 +23,18 @@ fun decodeTextBytes(bytes: ByteArray): Pair<String, TextEncoding> {
             TextEncoding(Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte()))
         else -> TextEncoding(StandardCharsets.UTF_8, byteArrayOf())
     }
-    val text = encoding.charset.newDecoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .onUnmappableCharacter(CodingErrorAction.REPORT)
-        .decode(ByteBuffer.wrap(bytes, encoding.bom.size, bytes.size - encoding.bom.size))
-        .toString()
+    val text = try {
+        encoding.charset.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes, encoding.bom.size, bytes.size - encoding.bom.size))
+            .toString()
+    } catch (error: java.nio.charset.CharacterCodingException) {
+        throw IllegalArgumentException(
+            "Tệp chứa dữ liệu không hợp lệ với mã hóa ${encoding.charset.name()}. MemoVault từ chối mở để tránh làm sai nội dung.",
+            error
+        )
+    }
     return text to encoding
 }
 

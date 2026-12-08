@@ -152,14 +152,6 @@ internal object LucideIcons {
         }
     }
 
-    val MoreVertical = icon("ellipsis-vertical") {
-        strokePath {
-            circle(12f, 5f, 1f)
-            circle(12f, 12f, 1f)
-            circle(12f, 19f, 1f)
-        }
-    }
-
     val Folder = icon("folder") {
         strokePath {
             moveTo(20f, 20f); horizontalLineTo(4f)
@@ -500,7 +492,6 @@ internal object LucideIcons {
     val FileHeart = fileVariant("file-heart", 7)
     val FileAudio = fileVariant("file-audio", 8)
     val FileVideo = fileVariant("file-video", 9)
-    val FileTextLines = fileVariant("file-text-lines", 10)
     val FileArchive = fileVariant("file-archive", 11)
     val FileLock = fileVariant("file-lock", 12)
     val FileKey = fileVariant("file-key", 13)

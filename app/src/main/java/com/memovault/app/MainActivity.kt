@@ -1750,18 +1750,6 @@ private fun MemoVaultApp(
         return runCatching { source.renameTo(target) }.getOrDefault(false)
     }
 
-    fun pasteClipboard() {
-        if (pasteInProgress || (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty())) return
-        pasteInProgress = true
-        scope.launch {
-            try {
-                pasteClipboardAsync()
-            } finally {
-                pasteInProgress = false
-            }
-        }
-    }
-
     suspend fun pasteClipboardAsync() {
         if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
         var success = 0
@@ -1947,6 +1935,18 @@ private fun MemoVaultApp(
         }
         if (pasteConflictNames.isNotEmpty()) showPasteConflictDialog = true
         selectedFiles.clear(); refreshKey++
+    }
+
+    fun pasteClipboard() {
+        if (pasteInProgress || (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty())) return
+        pasteInProgress = true
+        scope.launch {
+            try {
+                pasteClipboardAsync()
+            } finally {
+                pasteInProgress = false
+            }
+        }
     }
 
     fun createItem() {

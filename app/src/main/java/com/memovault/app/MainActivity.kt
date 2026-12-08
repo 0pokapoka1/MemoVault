@@ -389,119 +389,6 @@ internal fun nextSortDirectionLabel(mode: SortMode, sortReversed: Boolean): Stri
 }
 
 
-@Composable
-private fun ToolbarLineIcon(
-    icon: String,
-    contentDescription: String,
-    tint: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier.semantics { this.contentDescription = contentDescription }) {
-        val unit = minOf(size.width, size.height) / 24f
-        val ox = (size.width - 24f * unit) / 2f
-        val oy = (size.height - 24f * unit) / 2f
-        fun point(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(ox + x * unit, oy + y * unit)
-        val strokeWidth = 1.9f * unit
-        val outline = androidx.compose.ui.graphics.drawscope.Stroke(
-            width = strokeWidth,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-            join = androidx.compose.ui.graphics.StrokeJoin.Round
-        )
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
-            drawLine(tint, point(x1, y1), point(x2, y2), strokeWidth)
-        }
-        fun shape(block: androidx.compose.ui.graphics.Path.() -> Unit) {
-            drawPath(androidx.compose.ui.graphics.Path().apply(block), tint, style = outline)
-        }
-        fun circle(x: Float, y: Float, radius: Float) {
-            drawCircle(tint, radius * unit, point(x, y), style = outline)
-        }
-        when (icon) {
-            "arrow-left" -> {
-                line(19f, 12f, 5f, 12f)
-                shape { moveTo(12f, 5f); lineTo(5f, 12f); lineTo(12f, 19f) }
-            }
-            "chevron-down" -> shape {
-                moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f)
-            }
-            "chevron-up" -> shape {
-                moveTo(6f, 15f); lineTo(12f, 9f); lineTo(18f, 15f)
-            }
-            "image" -> {
-                drawRoundRect(
-                    tint, topLeft = point(3f, 4f),
-                    size = androidx.compose.ui.geometry.Size(18f * unit, 16f * unit),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f * unit),
-                    style = outline
-                )
-                circle(8f, 9f, 1.4f)
-                shape {
-                    moveTo(4.5f, 18f); lineTo(10f, 12f)
-                    lineTo(13f, 15f); lineTo(16f, 11f); lineTo(20f, 16f)
-                }
-            }
-            "save" -> {
-                shape {
-                    moveTo(5f, 3f); lineTo(16f, 3f); lineTo(21f, 8f)
-                    lineTo(21f, 20f); lineTo(3f, 20f); lineTo(3f, 5f)
-                    lineTo(5f, 3f)
-                }
-                shape {
-                    moveTo(7f, 3.5f); lineTo(7f, 9f); lineTo(17f, 9f); lineTo(17f, 4f)
-                }
-                shape {
-                    moveTo(7f, 20f); lineTo(7f, 13f); lineTo(17f, 13f); lineTo(17f, 20f)
-                }
-            }
-            "undo" -> {
-                shape { moveTo(9f, 7f); lineTo(4f, 12f); lineTo(9f, 17f) }
-                shape {
-                    moveTo(4.5f, 12f); lineTo(14f, 12f)
-                    cubicTo(18f, 12f, 20f, 14f, 20f, 17f)
-                }
-            }
-            "redo" -> {
-                shape { moveTo(15f, 7f); lineTo(20f, 12f); lineTo(15f, 17f) }
-                shape {
-                    moveTo(19.5f, 12f); lineTo(10f, 12f)
-                    cubicTo(6f, 12f, 4f, 14f, 4f, 17f)
-                }
-            }
-            "edit" -> {
-                shape {
-                    moveTo(4f, 20f); lineTo(5f, 15f); lineTo(16.5f, 3.5f)
-                    lineTo(20.5f, 7.5f); lineTo(9f, 19f); lineTo(4f, 20f)
-                }
-                line(14f, 6f, 18f, 10f)
-            }
-            "search" -> {
-                circle(10.5f, 10.5f, 6.5f)
-                line(15.5f, 15.5f, 21f, 21f)
-            }
-            "close" -> {
-                line(6f, 6f, 18f, 18f)
-                line(18f, 6f, 6f, 18f)
-            }
-            "palette" -> {
-                shape {
-                    moveTo(12f, 3f)
-                    cubicTo(7f, 3f, 3f, 7f, 3f, 12f)
-                    cubicTo(3f, 17f, 7f, 21f, 12f, 21f)
-                    lineTo(14f, 21f)
-                    cubicTo(16f, 21f, 17f, 19f, 16f, 17f)
-                    cubicTo(15f, 15f, 17f, 14f, 19f, 14f)
-                    cubicTo(21f, 14f, 22f, 12f, 21f, 10f)
-                    cubicTo(20f, 6f, 16f, 3f, 12f, 3f)
-                }
-                circle(7.5f, 10f, 0.8f)
-                circle(10f, 7f, 0.8f)
-                circle(15f, 7.5f, 0.8f)
-                circle(18f, 10.5f, 0.8f)
-            }
-        }
-    }
-}
-
 private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Color {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Custom") {
@@ -766,12 +653,6 @@ private object MaterialColorFallback {
     fun onSurface(fallback: Color): Color = if (relativeLuminance(fallback) < 0.45f) Color(0xFF332F29) else Color(0xFF303941)
 }
 
-private fun fileThemeTitleBarColor(
-    theme: String,
-    darkTheme: Boolean,
-    fallbackBackground: Color,
-    fallbackText: Color
-): Color = fileThemePalette(theme, darkTheme, fallbackBackground, fallbackText).background
 private fun bestContrastingForeground(background: Color): Color {
     val dark = Color(0xFF202020)
     return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
@@ -1300,11 +1181,6 @@ private fun MemoVaultApp(
         persistPinnedMemoKeys()
     }
 
-    fun removeExternalTreeMetadata(source: File) {
-        val paths = externalTreePaths(source) ?: listOf(source)
-        removeExternalMetadata(paths.map { it.uri })
-    }
-
     fun migrateExternalMetadata(source: File, target: File, pathsBeforeRename: List<File>) {
         val editor = themePrefs.edit()
         pathsBeforeRename.forEach { old ->
@@ -1325,14 +1201,6 @@ private fun MemoVaultApp(
         return if (uri.scheme == "file") {
             uri.path?.let { path -> runCatching { File(path).inputStream() }.getOrNull() }
         } else context.contentResolver.openInputStream(uri)
-    }
-
-    fun openStorageOutputStream(uri: Uri, mode: String = "wt"): java.io.OutputStream? {
-        return if (uri.scheme == "file") {
-            uri.path?.let { path ->
-                runCatching { java.io.FileOutputStream(File(path), mode == "wa") }.getOrNull()
-            }
-        } else context.contentResolver.openOutputStream(uri, mode)
     }
 
     fun writeContentUriSafely(uri: Uri, text: String, encoding: TextEncoding) {

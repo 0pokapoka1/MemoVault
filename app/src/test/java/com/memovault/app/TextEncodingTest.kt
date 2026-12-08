@@ -85,15 +85,15 @@ class TextEncodingTest {
             assertEquals(body, decodeTextBytes(encoded).first)
         }
     }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedBomlessUtf8InsteadOfReplacingBytes() {
         decodeTextBytes(byteArrayOf(0xC3.toByte(), 0x28))
     }
 
-    @Test(expected = CharacterCodingException::class)
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsTruncatedUtf16InsteadOfSilentlyDroppingData() {
         val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x41.toByte())
         decodeTextBytes(bytes)
     }
-
 }

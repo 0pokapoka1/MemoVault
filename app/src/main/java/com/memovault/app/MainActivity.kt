@@ -502,46 +502,6 @@ private fun ToolbarLineIcon(
     }
 }
 
-private fun themeStatusBarColor(theme: String, fallback: Color): Color {
-    val parts = theme.split("|")
-    return when (parts.firstOrNull()) {
-        "Custom" -> runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
-        "Paper" -> Color(0xFFFFF8E9)
-        "Mint" -> Color(0xFFECF8F2)
-        "Lavender" -> Color(0xFFF2EEFC)
-        "Red" -> Color(0xFFFFECEB)
-        "Night" -> Color(0xFF1D2029)
-        "Ocean" -> Color(0xFFEAF4FA)
-        "Rose" -> Color(0xFFFFF0F2)
-        "Sage" -> Color(0xFFEEF4EC)
-        "Mocha" -> Color(0xFFF4EDE4)
-        "Midnight" -> Color(0xFF171F32)
-        "Emerald" -> Color(0xFFE9F4EF)
-        "Cloud" -> Color(0xFFF1F3F5)
-        "Sky" -> Color(0xFFEAF3FB)
-        "Peach" -> Color(0xFFFFF1E8)
-        "Plum" -> Color(0xFFF5EDF5)
-        "Cocoa" -> Color(0xFFF2EAE3)
-        "Aqua" -> Color(0xFFE8F5F4)
-        "Slate" -> Color(0xFFE9EEF2)
-        "Lemon" -> Color(0xFFFFF8DE)
-        "Yellow" -> Color(0xFFFFF7D6)
-        "Blue" -> Color(0xFFEAF2FC)
-        "Gray" -> Color(0xFFEFF1F3)
-        "Blossom" -> Color(0xFFFFF0F5)
-        "Lagoon" -> Color(0xFFE5F5F4)
-        "Citrine" -> Color(0xFFFFF8D9)
-        "Carbon" -> Color(0xFFE8EAED)
-        "Photo" -> {
-            val base = runCatching { Color(android.graphics.Color.parseColor(parts.getOrNull(2) ?: "")) }.getOrDefault(fallback)
-            val dim = (parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f).coerceIn(0f, 0.45f)
-            val luminance = 0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue
-            (if (luminance > 0.55f) Color.White else Color.Black).copy(alpha = dim).compositeOver(base)
-        }
-        else -> fallback
-    }
-}
-
 private fun themeAccent(theme: String, fallback: Color = Color(0xFF59636D)): Color {
     val parts = theme.split("|")
     if (parts.firstOrNull() == "Custom") {
@@ -2390,7 +2350,6 @@ private fun MemoVaultApp(
                 val themeId = doc.editorTheme.value.substringBefore("|")
                 val photoParts = doc.editorTheme.value.split("|")
                 val photoPath = if (themeId == "Photo") photoParts.getOrNull(1) else null
-                val photoHex = if (themeId == "Photo") photoParts.getOrNull(2) else null
                 val photoScale = photoParts.getOrNull(3)?.toFloatOrNull()?.coerceIn(1f, 2.5f) ?: 1f
                 val photoPanX = photoParts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
                 val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f

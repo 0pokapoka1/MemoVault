@@ -253,7 +253,11 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                                                     }
                                                 }
                                                 else -> {
-                                                    expression += key
+                                                    expression = if (result.isNotEmpty() && key in listOf("÷", "×", "−", "+")) {
+                                                        result + key
+                                                    } else {
+                                                        expression + key
+                                                    }
                                                     result = ""
                                                     error = null
                                                 }

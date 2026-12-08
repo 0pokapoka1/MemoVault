@@ -1439,11 +1439,14 @@ private fun MemoVaultApp(
         }
     }
 
-    suspend fun saveDocument(doc: OpenDocument, text: String) {
-        val revisionAtStart = doc.saveRevision.value
-        val encodingAtStart = doc.encoding
+    suspend fun saveDocument(doc: OpenDocument) {
         try {
             doc.saveMutex.withLock {
+                // Take the snapshot only after acquiring this document's save lock.
+                // Queued saves must never write an older snapshot after a newer one.
+                val text = doc.editor?.text?.toString() ?: doc.textState.value
+                val revisionAtStart = doc.saveRevision.value
+                val encodingAtStart = doc.encoding
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val uri = doc.externalUri
                     if (uri != null) {
@@ -2126,10 +2129,12 @@ private fun MemoVaultApp(
                             }
                             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(18.dp).background(toolbarPalette.divider))
                             IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
-                                val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
                                 scope.launch {
-                                    runCatching { saveDocument(activeDoc, currentText) }
-                                        .onSuccess { statusMessage = "Đã lưu" }
+                                    runCatching { saveDocument(activeDoc) }
+                                        .onSuccess {
+                                            statusMessage = if (activeDoc.savedState.value) "Đã lưu"
+                                                else "Có chỉnh sửa mới phát sinh trong lúc lưu. Bạn hãy lưu lại."
+                                        }
                                         .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                                 }
                             }, modifier = Modifier.size(32.dp)) {
@@ -2417,9 +2422,8 @@ private fun MemoVaultApp(
                                 Text(
                                     "Save",
                                     modifier = Modifier.clickable(enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)) {
-                                        val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                                         scope.launch {
-                                            runCatching { saveDocument(doc, currentText) }
+                                            runCatching { saveDocument(doc) }
                                                 .onSuccess {
                                                     statusMessage = if (doc.savedState.value) "Đã lưu"
                                                         else "Có chỉnh sửa mới phát sinh trong lúc lưu. Bạn hãy lưu lại."
@@ -4009,10 +4013,9 @@ private fun MemoVaultApp(
                 Button(onClick = {
                     val doc = closingDoc
                     if (doc != null) {
-                        val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                         scope.launch {
                             val saveResult = runCatching {
-                                saveDocument(doc, currentText)
+                                saveDocument(doc)
                                 doc.savedState.value
                             }
                             if (saveResult.getOrNull() == true) {

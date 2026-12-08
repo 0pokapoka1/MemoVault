@@ -1,5 +1,7 @@
 package com.memovault.app
 
+import kotlinx.coroutines.sync.withLock
+
 import kotlin.math.pow
 import kotlin.math.atan2
 import kotlin.math.sqrt
@@ -241,6 +243,7 @@ private data class OpenDocument(
     var cursorRightLine: Int = 0,
     var cursorRightColumn: Int = 0,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
+    val saveMutex: kotlinx.coroutines.sync.Mutex = kotlinx.coroutines.sync.Mutex(),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false,
     var pendingReplaceText: String? = null,
@@ -919,23 +922,36 @@ private fun MemoVaultApp(
         } else statusMessage = "Đã hủy chọn tệp"
     }
 
-    suspend fun saveDocument(doc: OpenDocument, text: String) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val uri = doc.externalUri
-            if (uri != null) {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: error("Không được cấp quyền ghi vào file bên ngoài")
-                output.use {
-                    it.write(doc.encoding.bom)
-                    it.write(text.toByteArray(doc.encoding.charset))
-                    it.flush()
-                }
-                saveTextSafely(doc.file, text, doc.encoding)
-            } else saveTextSafely(doc.file, text, doc.encoding)
+    suspend fun saveDocument(doc: OpenDocument) {
+        doc.saveMutex.withLock {
+            // Read the editor snapshot only after acquiring the lock. This prevents
+            // queued saves from writing an older snapshot after a newer one.
+            val text = doc.editor?.text?.toString() ?: doc.textState.value
+            val encoding = doc.encoding
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val uri = doc.externalUri
+                if (uri != null) {
+                    val output = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: error("Không được cấp quyền ghi vào file bên ngoài")
+                    output.use {
+                        it.write(encoding.bom)
+                        it.write(text.toByteArray(encoding.charset))
+                        it.flush()
+                    }
+                    saveTextSafely(doc.file, text, encoding)
+                } else saveTextSafely(doc.file, text, encoding)
+            }
+            doc.savedText.value = text
+            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
+            if (currentText == text) {
+                doc.textState.value = text
+                doc.savedState.value = true
+            } else {
+                // The snapshot was written successfully, but the user edited again
+                // while I/O was in progress. Keep the document marked as unsaved.
+                doc.savedState.value = false
+            }
         }
-        doc.textState.value = text
-        doc.savedText.value = text
-        doc.savedState.value = true
     }
 
     fun closeTab(doc: OpenDocument) {
@@ -1284,10 +1300,16 @@ private fun MemoVaultApp(
                             color = if (activeDoc.savedState.value) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                         )
                         IconButton(enabled = !activeDoc.isExternal || activeDoc.externalCanWrite, onClick = {
-                            val currentText = activeDoc.editor?.text?.toString() ?: activeDoc.textState.value
                             scope.launch {
-                                runCatching { saveDocument(activeDoc, currentText) }
-                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
+                                runCatching { saveDocument(activeDoc) }
+                                    .onSuccess {
+                                        if (activeDoc.savedState.value) {
+                                            isEditing = false
+                                            statusMessage = "Đã lưu"
+                                        } else {
+                                            statusMessage = "Nội dung đã thay đổi trong lúc lưu; cần lưu lại"
+                                        }
+                                    }
                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                             }
                         }) { Icon(Icons.Default.Save, contentDescription = "Lưu", tint = themeAccent(activeDoc.editorTheme.value, appThemeAccent)) }
@@ -1530,10 +1552,16 @@ private fun MemoVaultApp(
                                     if (isEditing) "Save" else "Edit",
                                     modifier = Modifier.offset(x = (-5).dp).clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
                                         if (isEditing) {
-                                            val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                                             scope.launch {
-                                                runCatching { saveDocument(doc, currentText) }
-                                                    .onSuccess { isEditing = false; statusMessage = "Đã lưu" }
+                                                runCatching { saveDocument(doc) }
+                                                    .onSuccess {
+                                                        if (doc.savedState.value) {
+                                                            isEditing = false
+                                                            statusMessage = "Đã lưu"
+                                                        } else {
+                                                            statusMessage = "Nội dung đã thay đổi trong lúc lưu; cần lưu lại"
+                                                        }
+                                                    }
                                                     .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
                                             }
                                         } else isEditing = true
@@ -2392,10 +2420,9 @@ private fun MemoVaultApp(
                 Button(onClick = {
                     val doc = closingDoc
                     if (doc != null) {
-                        val currentText = doc.editor?.text?.toString() ?: doc.textState.value
                         scope.launch {
-                            val saved = runCatching { saveDocument(doc, currentText) }.isSuccess
-                            if (saved) {
+                            val saved = runCatching { saveDocument(doc) }.isSuccess
+                            if (saved && doc.savedState.value) {
                                 val index = tabs.indexOf(doc)
                                 tabs.remove(doc)
                                 if (selectedDocument == doc) {
@@ -2404,7 +2431,11 @@ private fun MemoVaultApp(
                                 }
                                 showUnsavedDialog = false
                                 documentToClose = null
-                            } else statusMessage = "Không thể lưu tệp"
+                            } else statusMessage = if (saved) {
+                                "Nội dung đã thay đổi trong lúc lưu; tab vẫn được giữ lại"
+                            } else {
+                                "Không thể lưu tệp"
+                            }
                         }
                     }
                 }) { Text("Lưu và đóng") }

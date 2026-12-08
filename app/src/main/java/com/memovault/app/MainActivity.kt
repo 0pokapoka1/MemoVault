@@ -1,5 +1,7 @@
 package com.memovault.app
 
+import kotlinx.coroutines.sync.withLock
+
 import kotlin.math.pow
 import kotlin.math.atan2
 import kotlin.math.sqrt

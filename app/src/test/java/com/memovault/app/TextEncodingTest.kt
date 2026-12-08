@@ -1,5 +1,6 @@
 package com.memovault.app
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.charset.Charset
@@ -42,5 +43,57 @@ class TextEncodingTest {
         assertEquals(body, decoded.first)
         assertEquals(Charsets.UTF_8, decoded.second.charset)
         assertEquals(0, decoded.second.bom.size)
+    }
+
+    @Test
+    fun roundTripsMixedLineEndingsAndUnicodeWithoutBom() {
+        val body = "Dòng tiếng Việt: Đặng Thị Ánh\r\nEmoji: 😀\nTab:\tEnd\r\n"
+        val encoding = TextEncoding(Charsets.UTF_8, byteArrayOf())
+        val encoded = encodeTextBytes(body, encoding)
+
+        assertArrayEquals(body.toByteArray(Charsets.UTF_8), encoded)
+        val decoded = decodeTextBytes(encoded)
+        assertEquals(body, decoded.first)
+        assertEquals(Charsets.UTF_8, decoded.second.charset)
+        assertEquals(0, decoded.second.bom.size)
+    }
+
+    @Test
+    fun roundTripsUtf8BomWithoutChangingText() {
+        val body = "Tiếng Việt\r\nDòng hai\nKết thúc 😀"
+        val encoding = TextEncoding(
+            Charsets.UTF_8,
+            byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        )
+        val encoded = encodeTextBytes(body, encoding)
+
+        assertArrayEquals(encoding.bom + body.toByteArray(Charsets.UTF_8), encoded)
+        assertEquals(body, decodeTextBytes(encoded).first)
+    }
+
+    @Test
+    fun roundTripsUtf16BothByteOrdersWithoutChangingText() {
+        val body = "MemoVault – tiếng Việt\r\nDòng hai 😀"
+        val variants = listOf(
+            TextEncoding(Charset.forName("UTF-16LE"), byteArrayOf(0xFF.toByte(), 0xFE.toByte())),
+            TextEncoding(Charset.forName("UTF-16BE"), byteArrayOf(0xFE.toByte(), 0xFF.toByte()))
+        )
+
+        variants.forEach { encoding ->
+            val encoded = encodeTextBytes(body, encoding)
+            assertArrayEquals(encoding.bom + body.toByteArray(encoding.charset), encoded)
+            assertEquals(body, decodeTextBytes(encoded).first)
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedBomlessUtf8InsteadOfReplacingBytes() {
+        decodeTextBytes(byteArrayOf(0xC3.toByte(), 0x28))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsTruncatedUtf16InsteadOfSilentlyDroppingData() {
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x41.toByte())
+        decodeTextBytes(bytes)
     }
 }

@@ -443,3 +443,22 @@ class InternalTreeSafetyTest {
         }
     }
 }
+
+
+class FileTreeRelationshipTest {
+    @Test
+    fun directoryContainsDescendantsButFilesDoNotContainSiblingPaths() {
+        val root = createTempDir(prefix = "memo-root-")
+        try {
+            val folder = File(root, "folder").apply { mkdir() }
+            val nested = File(folder, "nested").apply { mkdir() }
+            val child = File(nested, "memo.txt").apply { writeText("text") }
+            assertTrue(isSameOrDescendantPath(folder, child))
+            assertTrue(isSameOrDescendantPath(child, child))
+            assertFalse(isSameOrDescendantPath(child, folder))
+            assertFalse(isSameOrDescendantPath(folder, File(root, "folder2/memo.txt")))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

@@ -222,6 +222,13 @@ internal fun isSafeInternalTreeForMutation(
     return visit(source)
 }
 
+internal fun isSameOrDescendantPath(parent: File, candidate: File): Boolean = runCatching {
+    val parentCanonical = parent.canonicalFile
+    val candidateCanonical = candidate.canonicalFile
+    candidateCanonical == parentCanonical ||
+        (parent.isDirectory && candidateCanonical.path.startsWith(parentCanonical.path.trimEnd(File.separatorChar) + File.separator))
+}.getOrDefault(false)
+
 internal fun topLevelFileSelection(entries: List<File>): List<File> {
     val unique = entries.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
     val canonicalPaths = unique.associateWith { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }

@@ -1,7 +1,6 @@
 package com.memovault.app
 
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 import android.os.Bundle
 import android.os.Build
@@ -13,7 +12,6 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,8 +34,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -156,7 +152,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.IntOffset
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -2244,7 +2239,6 @@ private fun MemoVaultApp(
                 val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
                 val editorPalette = fileThemePalette(doc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background, appThemeAccent)
                 val editorColors = editorPalette.background to editorPalette.text
-                var floatingTextToolsOffset by remember(doc) { mutableStateOf<IntOffset?>(null) }
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -2468,35 +2462,13 @@ private fun MemoVaultApp(
                                 isEditing = isEditing,
                                 isWritable = (!doc.isExternal || doc.externalCanWrite) && toolEditor?.isEditable == true
                             )
-                            val barWidthPx = with(LocalDensity.current) { 268.dp.roundToPx() }
-                            val barHeightPx = with(LocalDensity.current) { 48.dp.roundToPx() }
-                            val bottomBarPx = with(LocalDensity.current) { 36.dp.roundToPx() }
-                            val marginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
-                            val maxX = (constraints.maxWidth - barWidthPx).coerceAtLeast(0)
-                            val maxY = (constraints.maxHeight - bottomBarPx - barHeightPx).coerceAtLeast(0)
-                            val defaultPosition = IntOffset(
-                                ((constraints.maxWidth - barWidthPx) / 2).coerceIn(0, maxX),
-                                (maxY - marginPx).coerceAtLeast(0)
-                            )
-                            val currentPosition = floatingTextToolsOffset ?: defaultPosition
-                            CompositionLocalProvider(
-                                LocalViewConfiguration provides object : ViewConfiguration by LocalViewConfiguration.current {
-                                    override val longPressTimeoutMillis: Long = 1100L
-                                }
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .offset(y = (-44).dp)
+                                    .width(268.dp)
+                                    .height(48.dp)
                             ) {
-                                Box(
-                                    Modifier
-                                        .align(Alignment.TopStart)
-                                        .offset {
-                                            IntOffset(
-                                                currentPosition.x.coerceIn(0, maxX),
-                                                currentPosition.y.coerceIn(0, maxY)
-                                            )
-                                        }
-                                        
-                                        .width(268.dp)
-                                        .height(48.dp)
-                                ) {
                                     Surface(
                                         modifier = Modifier.fillMaxSize(),
                                         shape = RoundedCornerShape(12.dp),
@@ -2509,39 +2481,6 @@ private fun MemoVaultApp(
                                             horizontalArrangement = Arrangement.Center,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(48.dp)
-                                                    .fillMaxHeight()
-                                                    .pointerInput(doc, maxX, maxY) {
-                                                        detectDragGesturesAfterLongPress { change, dragAmount ->
-                                                            change.consume()
-                                                            val current = floatingTextToolsOffset ?: defaultPosition
-                                                            floatingTextToolsOffset = IntOffset(
-                                                                (current.x + dragAmount.x.roundToInt()).coerceIn(0, maxX),
-                                                                (current.y + dragAmount.y.roundToInt()).coerceIn(0, maxY)
-                                                            )
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Canvas(Modifier.size(18.dp)) {
-                                                    val radius = 1.5.dp.toPx()
-                                                    val spacing = 5.dp.toPx()
-                                                    for (column in 0..1) {
-                                                        for (line in 0..2) {
-                                                            drawCircle(
-                                                                color = editorPalette.secondaryText,
-                                                                radius = radius,
-                                                                center = androidx.compose.ui.geometry.Offset(
-                                                                    size.width / 2f + (column - 0.5f) * spacing,
-                                                                    size.height / 2f + (line - 1f) * spacing
-                                                                )
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
                                                     val beforeText = editor.text.toString()
@@ -2563,10 +2502,7 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    finalizeEditorComposition(editor)
-                                                    editor.requestFocus()
-                                                    if (textSelectionMode) editor.extendSelection(SelectionMovement.LEFT)
-                                                    else editor.moveSelection(SelectionMovement.LEFT)
+                                                    moveEditorCursor(editor, SelectionMovement.LEFT, textSelectionMode)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
                                                 modifier = Modifier.size(44.dp)
@@ -2575,10 +2511,7 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    finalizeEditorComposition(editor)
-                                                    editor.requestFocus()
-                                                    val anchor = editor.cursor.right()
-                                                    editor.setSelection(anchor.line, anchor.column)
+                                                    collapseEditorSelectionAtRight(editor)
                                                     textSelectionMode = !textSelectionMode
                                                 } },
                                                 enabled = toolAvailability.canSelect,
@@ -2588,10 +2521,7 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    finalizeEditorComposition(editor)
-                                                    editor.requestFocus()
-                                                    if (textSelectionMode) editor.extendSelection(SelectionMovement.RIGHT)
-                                                    else editor.moveSelection(SelectionMovement.RIGHT)
+                                                    moveEditorCursor(editor, SelectionMovement.RIGHT, textSelectionMode)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
                                                 modifier = Modifier.size(44.dp)
@@ -2621,7 +2551,6 @@ private fun MemoVaultApp(
                                         }
                                     }
                                 }
-                            }
                         }
                 }
                 }

@@ -1544,6 +1544,10 @@ private fun MemoVaultApp(
     }
 
     suspend fun saveDocument(doc: OpenDocument) {
+        if (deleteInProgress || pasteInProgress) {
+            statusMessage = "Đang thao tác tệp; hãy đợi hoàn tất trước khi lưu"
+            return
+        }
         if (doc.externalUri?.scheme == "content") {
             statusMessage = "Tệp được chia sẻ qua URI chỉ mở đọc. Hãy dùng Lưu thành để tạo bản có thể chỉnh sửa."
             return

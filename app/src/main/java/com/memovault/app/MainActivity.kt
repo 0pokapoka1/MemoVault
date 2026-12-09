@@ -229,12 +229,24 @@ private data class OpenDocument(
     var returnExternalFolder: File? = null,
     var editor: CodeEditor? = null,
     var scrollY: Int = 0,
+    var requestInputOnNextEdit: Boolean = false,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     val saveRevision: androidx.compose.runtime.MutableState<Long> = mutableStateOf(0L),
     val saveMutex: kotlinx.coroutines.sync.Mutex = kotlinx.coroutines.sync.Mutex(),
     val searchResultCount: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
     var pendingSearchJump: Boolean = false
 )
+
+private fun restoreEditorViewport(editor: CodeEditor, scrollY: Int) {
+    editor.post {
+        if (!editor.isAttachedToWindow) return@post
+        val targetY = scrollY.coerceIn(0, editor.getScrollMaxY())
+        val editorScroller = editor.scroller
+        editorScroller.forceFinished(true)
+        editorScroller.startScroll(0, targetY, 0, 0, 0)
+        editorScroller.abortAnimation()
+    }
+}
 
 private fun memoVaultEditorColorScheme(foreground: Color, accent: Color): EditorColorScheme {
     return EditorColorScheme().apply {
@@ -1342,6 +1354,7 @@ private fun MemoVaultApp(
         val existing = tabs.firstOrNull { it.file.absolutePath == path }
         if (existing != null) {
             internalOpenRequestId++
+            existing.requestInputOnNextEdit = editImmediately
             autoEditPath = if (editImmediately) path else null
             isEditing = editImmediately
             selectedDocument = existing
@@ -1365,7 +1378,8 @@ private fun MemoVaultApp(
                     textState = mutableStateOf(content),
                     savedState = mutableStateOf(true),
                     editorTheme = mutableStateOf(themePrefs.getString(path, "Default") ?: "Default"),
-                    encoding = decoded.second
+                    encoding = decoded.second,
+                    requestInputOnNextEdit = editImmediately
                 ).also { tabs.add(it) }
 
                 if (requestId == internalOpenRequestId && selectedDocument == selectedAtRequest) {
@@ -1390,8 +1404,11 @@ private fun MemoVaultApp(
         if (pendingExternalOpen == uriKey) return
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == uri }
         if (alreadyOpen != null) {
+            val canEdit = editImmediately && alreadyOpen.externalCanWrite
+            alreadyOpen.requestInputOnNextEdit = canEdit
+            autoEditPath = if (canEdit) alreadyOpen.file.absolutePath else null
             selectedDocument = alreadyOpen
-            isEditing = false
+            isEditing = canEdit
             return
         }
         pendingExternalOpen = uriKey
@@ -1416,7 +1433,8 @@ private fun MemoVaultApp(
                     isExternal = true,
                     externalUri = uri,
                     externalCanWrite = canWrite,
-                    returnExternalFolder = externalFolder
+                    returnExternalFolder = externalFolder,
+                    requestInputOnNextEdit = editImmediately && canWrite
                 ).also { tabs.add(it) }
                 if (editImmediately && canWrite) { autoEditPath = loaded.first.absolutePath; isEditing = true }
                 if (!canWrite) statusMessage = "Nguồn tệp chỉ cấp quyền đọc"
@@ -2348,17 +2366,7 @@ private fun MemoVaultApp(
                                         if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        val savedScrollY = doc.scrollY
-                                        if (savedScrollY > 0) {
-                                            // Restore through Sora Editor's internal scroller, not Android View.scrollY.
-                                            post {
-                                                val targetY = savedScrollY.coerceIn(0, getScrollMaxY())
-                                                val editorScroller = scroller
-                                                editorScroller.forceFinished(true)
-                                                editorScroller.startScroll(0, targetY, 0, 0, 0)
-                                                editorScroller.abortAnimation()
-                                            }
-                                        }
+                                        if (doc.scrollY > 0) restoreEditorViewport(this, doc.scrollY)
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
@@ -2390,7 +2398,10 @@ private fun MemoVaultApp(
                                             doc.scrollY = offsetY.toInt().coerceAtLeast(0)
                                         }
                                         doc.editorRevision.value++
-                                        if (editableNow) activateEditorInput(this)
+                                        if (editableNow && doc.requestInputOnNextEdit) {
+                                            doc.requestInputOnNextEdit = false
+                                            activateEditorInput(this)
+                                        }
                                     }
                                 },
                                 update = { editor ->
@@ -2398,8 +2409,17 @@ private fun MemoVaultApp(
                                     val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                     val previous = editor.tag as? EditorUiConfig
                                     if (previous?.editable != editableNow) {
+                                        // Changing READ/EDIT mode must not steal focus or reveal
+                                        // the IME: either action makes Sora scroll to its caret.
+                                        // Preserve the visible viewport independently of selection.
+                                        val visibleScrollY = editor.offsetY.toInt().coerceAtLeast(0)
+                                        doc.scrollY = visibleScrollY
                                         editor.setEditable(editableNow)
-                                        if (editableNow) activateEditorInput(editor)
+                                        restoreEditorViewport(editor, visibleScrollY)
+                                        if (editableNow && doc.requestInputOnNextEdit) {
+                                            doc.requestInputOnNextEdit = false
+                                            activateEditorInput(editor)
+                                        }
                                     }
                                     if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
                                     if (previous?.fontFamily != fontFamily) {

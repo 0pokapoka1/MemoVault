@@ -43,6 +43,7 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ED-16 | Paste plain text and multi-line Vietnamese/emoji text with the keyboard visible and hidden; replace a selection; verify exact inserted content, cursor position, saved state, and Undo. | Paste action retained — device pending |
 | ED-17 | Save, close, and reopen a memo after typing, pasting, and moving the caret. Verify no text loss, duplication, or unexpected selection. | Device — pending |
 | ED-18 | Verify Sora's implicit composing underline is hidden while IME composition and normal text input continue to work. | Transparent composing underline fix retained — device pending |
+| ED-19 | Scroll to a distinctive paragraph, switch READ → EDIT with both a valid caret and no explicit caret placement, then switch EDIT → READ. Verify the same text lines remain at the same viewport position, no automatic caret jump occurs, and the keyboard stays hidden until the editor is deliberately tapped. Explicit create/open-in-edit flows must still request the keyboard. | Viewport-preserving mode transition — device pending |
 
 ## B. Memo creation, identity, icons, and layout
 

@@ -2570,7 +2570,10 @@ private fun MemoVaultApp(
                                                                 val beforeText = editor.text.toString()
                                                                 val beforeCursor = editor.cursor.right().index
                                                                 val hadSelection = editor.cursor.isSelected
-                                                                editor.pasteText(value)
+                                                                // Sora's pasteText(CharSequence) is IME-backed and is a no-op
+                                                                // when no InputConnection exists (for example, with the keyboard hidden).
+                                                                // insertText writes through Sora's Content model and preserves its undo/cursor handling.
+                                                                editor.insertText(value, value.length)
                                                                 editor.text.toString() != beforeText ||
                                                                     (hadSelection && !editor.cursor.isSelected) ||
                                                                     editor.cursor.right().index != beforeCursor

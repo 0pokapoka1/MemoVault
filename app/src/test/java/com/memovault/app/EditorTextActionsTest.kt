@@ -49,6 +49,19 @@ class EditorTextActionsTest {
     }
 
     @Test
+    fun readOnlyEditorAllowsCursorMovementWithoutSelection() {
+        val availability = resolveEditorTextToolAvailability(
+            hasEditor = true,
+            isEditing = false,
+            isWritable = false,
+            hasSelection = false
+        )
+        assertEquals(true, availability.canMoveCursor)
+        assertEquals(false, availability.canPaste)
+        assertEquals(false, availability.canDelete)
+    }
+
+    @Test
     fun editableWritableEditorAllowsAllActionsWhenSelectionExists() {
         assertEquals(
             EditorTextToolAvailability(canCopy = true, canPaste = true, canCut = true, canDelete = true, canMoveCursor = true),

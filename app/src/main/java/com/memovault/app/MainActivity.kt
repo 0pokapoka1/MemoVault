@@ -11,9 +11,12 @@ import android.content.Intent
 import android.app.Activity
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,8 +39,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -144,7 +145,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -2501,16 +2501,36 @@ private fun MemoVaultApp(
                                             )
                                         }
                                         .pointerInput(doc, maxX, maxY) {
-                                            detectDragGesturesAfterLongPress(
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    val current = floatingTextToolsOffset ?: defaultPosition
-                                                    floatingTextToolsOffset = IntOffset(
-                                                        (current.x + dragAmount.x.roundToInt()).coerceIn(0, maxX),
-                                                        (current.y + dragAmount.y.roundToInt()).coerceIn(0, maxY)
-                                                    )
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(
+                                                    requireUnconsumed = false,
+                                                    pass = PointerEventPass.Initial
+                                                )
+                                                val longPress = awaitLongPressOrCancellation(
+                                                    pointerId = down.id,
+                                                    pass = PointerEventPass.Initial
+                                                )
+                                                if (longPress != null) {
+                                                    var previousPosition = longPress.position
+                                                    while (true) {
+                                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                        val position = change.position
+                                                        val deltaX = position.x - previousPosition.x
+                                                        val deltaY = position.y - previousPosition.y
+                                                        if (deltaX != 0f || deltaY != 0f) {
+                                                            change.consume()
+                                                            val current = floatingTextToolsOffset ?: defaultPosition
+                                                            floatingTextToolsOffset = IntOffset(
+                                                                (current.x + deltaX.roundToInt()).coerceIn(0, maxX),
+                                                                (current.y + deltaY.roundToInt()).coerceIn(0, maxY)
+                                                            )
+                                                        }
+                                                        previousPosition = position
+                                                        if (!change.pressed) break
+                                                    }
                                                 }
-                                            )
+                                            }
                                         }
                                         .width(240.dp)
                                         .height(48.dp)

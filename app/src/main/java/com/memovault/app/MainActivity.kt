@@ -921,7 +921,6 @@ private fun MemoVaultApp(
     var showEncodingMenu by remember { mutableStateOf(false) }
     var showTextTools by remember { mutableStateOf(false) }
     var textSelectionMode by remember { mutableStateOf(false) }
-    var textSelectionRevision by remember { mutableStateOf(0) }
     var showCalculator by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
@@ -940,7 +939,6 @@ private fun MemoVaultApp(
         isEditing = selectedDocument?.let { it.file.absolutePath == autoEditPath } == true
         if (isEditing) autoEditPath = null
         textSelectionMode = false
-        textSelectionRevision++
         searchActive = false
         searchResultIndex = 0
     }
@@ -2341,7 +2339,6 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
-                                            textSelectionRevision++
                                             if (searchActive) {
                                                 searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
                                             }
@@ -2466,14 +2463,10 @@ private fun MemoVaultApp(
                         }
                         if (showTextTools) {
                             val toolEditor = doc.editor
-                            val hasSelection = remember(toolEditor, textSelectionRevision) {
-                                toolEditor?.cursor?.isSelected == true
-                            }
                             val toolAvailability = resolveEditorTextToolAvailability(
                                 hasEditor = toolEditor != null,
                                 isEditing = isEditing,
-                                isWritable = (!doc.isExternal || doc.externalCanWrite) && toolEditor?.isEditable == true,
-                                hasSelection = hasSelection
+                                isWritable = (!doc.isExternal || doc.externalCanWrite) && toolEditor?.isEditable == true
                             )
                             val barWidthPx = with(LocalDensity.current) { 268.dp.roundToPx() }
                             val barHeightPx = with(LocalDensity.current) { 48.dp.roundToPx() }

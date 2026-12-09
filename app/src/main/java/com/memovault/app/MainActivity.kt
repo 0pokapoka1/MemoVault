@@ -2395,7 +2395,7 @@ private fun MemoVaultApp(
                                     val toolAvailability = resolveEditorTextToolAvailability(
                                         hasEditor = toolEditor != null,
                                         isEditing = isEditing,
-                                        isWritable = !doc.isExternal || doc.externalCanWrite,
+                                        isWritable = (!doc.isExternal || doc.externalCanWrite) && toolEditor?.isEditable == true,
                                         hasSelection = hasSelection
                                     )
                                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -2449,9 +2449,15 @@ private fun MemoVaultApp(
                                                                 val pasted = runCatching {
                                                                     editor.requestFocus()
                                                                     finalizeEditorComposition(editor)
+                                                                    val beforeText = editor.text.toString()
+                                                                    val beforeCursor = editor.cursor.right().index
+                                                                    val hadSelection = editor.cursor.isSelected
                                                                     // Use Sora's paste pipeline so the current selection/caret and IME stay synchronized.
                                                                     editor.pasteText(value)
-                                                                }.isSuccess
+                                                                    editor.text.toString() != beforeText ||
+                                                                        (hadSelection && !editor.cursor.isSelected) ||
+                                                                        editor.cursor.right().index != beforeCursor
+                                                                }.getOrDefault(false)
                                                                 if (pasted) {
                                                                     textSelectionMode = false
                                                                     statusMessage = "Đã dán văn bản"

@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.SelectionMovement
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -2410,20 +2411,24 @@ private fun MemoVaultApp(
                                     Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = editorPalette.text)
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Text(
-                                    "Paste",
-                                    modifier = Modifier.clickable(
-                                        enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)
-                                    ) {
+                                IconButton(
+                                    onClick = {
                                         doc.editor?.let { editor ->
                                             editor.requestFocus()
-                                            editor.pasteText()
+                                            editor.getComponent(EditorTextActionWindow::class.java).displayWindow()
                                         }
-                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent
-                                        else editorPalette.secondaryText.copy(alpha = 0.45f)
-                                )
+                                    },
+                                    enabled = isEditing && (!doc.isExternal || doc.externalCanWrite),
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.SelectAll,
+                                        contentDescription = "Mở thao tác chọn văn bản",
+                                        modifier = Modifier.size(17.dp),
+                                        tint = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent
+                                            else editorPalette.secondaryText.copy(alpha = 0.45f)
+                                    )
+                                }
                                 Spacer(Modifier.width(6.dp))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Text(

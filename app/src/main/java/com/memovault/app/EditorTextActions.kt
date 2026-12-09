@@ -20,10 +20,10 @@ internal fun finalizeEditorComposition(editor: CodeEditor) {
 }
 
 internal data class EditorTextToolAvailability(
-    val canSelectAll: Boolean,
     val canCopy: Boolean,
     val canPaste: Boolean,
     val canCut: Boolean,
+    val canDelete: Boolean,
     val canMoveCursor: Boolean
 )
 
@@ -35,10 +35,10 @@ internal fun resolveEditorTextToolAvailability(
 ): EditorTextToolAvailability {
     val canModifyText = hasEditor && isEditing && isWritable
     return EditorTextToolAvailability(
-        canSelectAll = hasEditor,
         canCopy = hasEditor && hasSelection,
         canPaste = canModifyText,
         canCut = canModifyText && hasSelection,
+        canDelete = canModifyText,
         canMoveCursor = hasEditor
     )
 }

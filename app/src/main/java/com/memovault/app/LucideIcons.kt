@@ -52,6 +52,19 @@ internal object LucideIcons {
 
 
     val ListChecks = icon("list-checks") { strokePath { moveTo(9f,6f); horizontalLineTo(21f); moveTo(9f,12f); horizontalLineTo(21f); moveTo(9f,18f); horizontalLineTo(21f); moveTo(3f,6f); lineTo(4f,7f); lineTo(6f,4f); moveTo(3f,12f); lineTo(4f,13f); lineTo(6f,10f); moveTo(3f,18f); lineTo(4f,19f); lineTo(6f,16f) } }
+    val MousePointer = icon("mouse-pointer") {
+        strokePath {
+            moveTo(5f, 3f)
+            lineTo(19f, 12f)
+            lineTo(13f, 13f)
+            lineTo(16f, 20f)
+            lineTo(13f, 21f)
+            lineTo(10f, 14f)
+            lineTo(6f, 18f)
+            close()
+        }
+    }
+
     val TextCursor = icon("text-cursor") { strokePath { moveTo(12f,3f); verticalLineTo(21f); moveTo(8f,3f); horizontalLineTo(16f); moveTo(8f,21f); horizontalLineTo(16f); moveTo(5f,12f); horizontalLineTo(19f) } }
     val Copy = icon("copy") { strokePath { roundedRect(8f,8f,13f,13f,2f); moveTo(16f,8f); verticalLineTo(5f); curveTo(16f,3.9f,15.1f,3f,14f,3f); horizontalLineTo(5f); curveTo(3.9f,3f,3f,3.9f,3f,5f); verticalLineTo(14f); curveTo(3f,15.1f,3.9f,16f,5f,16f); horizontalLineTo(8f) } }
     val ClipboardPaste = icon("clipboard-paste") { strokePath { roundedRect(4f,5f,16f,16f,2f); roundedRect(9f,2f,6f,5f,1f); moveTo(8f,12f); horizontalLineTo(16f); moveTo(8f,16f); horizontalLineTo(14f) } }

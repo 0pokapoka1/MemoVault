@@ -127,7 +127,7 @@ internal fun collectInternalBrowserEntries(
  * through directory-link cycles, or copying a directory into itself.
  */
 internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): Boolean {
-    if (target.exists() || !isWithinDirectory(allowedRoot, source) ||
+    if (target.exists() || !isSafeInternalTreeForMutation(source, allowedRoot) ||
         !isWithinDirectory(allowedRoot, target) ||
         (source.isDirectory && isWithinDirectory(source, target))
     ) return false
@@ -135,10 +135,12 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
     val visitedDirectories = mutableSetOf<String>()
 
     fun copy(currentSource: File, currentTarget: File): Boolean {
-        if (!isWithinDirectory(allowedRoot, currentSource) || currentTarget.exists()) return false
+        if (!isWithinDirectory(allowedRoot, currentSource) || currentTarget.exists() ||
+            runCatching { java.nio.file.Files.isSymbolicLink(currentSource.toPath()) }.getOrDefault(true) ||
+            isInsideRecycleDirectory(currentSource)
+        ) return false
 
         return if (currentSource.isDirectory) {
-            if (java.nio.file.Files.isSymbolicLink(currentSource.toPath())) return false
             val canonicalPath = runCatching { currentSource.canonicalPath }.getOrNull() ?: return false
             if (!visitedDirectories.add(canonicalPath)) return false
             val children = runCatching { currentSource.listFiles() }.getOrNull() ?: return false
@@ -173,23 +175,61 @@ internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean
 internal fun isReservedRecycleFolderName(name: String): Boolean =
     name.equals(".recycle", ignoreCase = true)
 /** Detects a hidden recycle folder before a containing internal directory is deleted. */
-internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean): Boolean {
+internal fun containsRecycleDirectory(
+    root: File,
+    isAllowed: (File) -> Boolean,
+    listChildren: (File) -> Array<File>? = { it.listFiles() }
+): Boolean {
     if (isInsideRecycleDirectory(root)) return true
     if (!root.isDirectory || !isAllowed(root)) return false
     val visitedDirectories = mutableSetOf<String>()
 
     fun visit(directory: File): Boolean {
-        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return false
+        val canonicalPath = runCatching { directory.canonicalPath }.getOrNull() ?: return true
         if (!visitedDirectories.add(canonicalPath)) return false
-        return runCatching {
-            directory.listFiles().orEmpty().any { child ->
-                child.name.equals(".recycle", ignoreCase = true) || isInsideRecycleDirectory(child) ||
-                    (child.isDirectory && isAllowed(child) && visit(child))
-            }
-        }.getOrDefault(false)
+        val children = runCatching { listChildren(directory) }.getOrNull() ?: return true
+        return children.any { child ->
+            child.name.equals(".recycle", ignoreCase = true) || isInsideRecycleDirectory(child) ||
+                (child.isDirectory && isAllowed(child) && visit(child))
+        }
     }
 
     return visit(root)
+}
+
+internal fun isSafeInternalTreeForMutation(
+    source: File,
+    allowedRoot: File,
+    listChildren: (File) -> Array<File>? = { it.listFiles() }
+): Boolean {
+    if (!source.exists() || !isWithinDirectory(allowedRoot, source)) return false
+    val visitedDirectories = mutableSetOf<String>()
+
+    fun visit(item: File): Boolean {
+        if (!item.exists() || !isWithinDirectory(allowedRoot, item) || isInsideRecycleDirectory(item)) return false
+        if (runCatching { java.nio.file.Files.isSymbolicLink(item.toPath()) }.getOrDefault(true)) return false
+        if (item.name.equals(".recycle", ignoreCase = true)) return false
+        if (!item.isDirectory) return item.isFile
+        val canonicalPath = runCatching { item.canonicalPath }.getOrNull() ?: return false
+        if (!visitedDirectories.add(canonicalPath)) return false
+        val children = runCatching { listChildren(item) }.getOrNull() ?: return false
+        return children.all(::visit)
+    }
+
+    return visit(source)
+}
+
+internal fun topLevelFileSelection(entries: List<File>): List<File> {
+    val unique = entries.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+    val canonicalPaths = unique.associateWith { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+    return unique.filterNot { candidate ->
+        val candidatePath = canonicalPaths.getValue(candidate)
+        unique.any { parent ->
+            if (parent === candidate || !parent.isDirectory) return@any false
+            val parentPath = canonicalPaths.getValue(parent)
+            candidatePath != parentPath && candidatePath.startsWith(parentPath + File.separator)
+        }
+    }
 }
 /** Detects a path whose resolved location is inside the hidden recycle area. */
 internal fun isInsideRecycleDirectory(path: File): Boolean = runCatching {

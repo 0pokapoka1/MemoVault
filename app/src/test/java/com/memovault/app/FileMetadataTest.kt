@@ -376,3 +376,70 @@ class FileMetadataTest {
         }
     }
 }
+
+
+class InternalTreeSafetyTest {
+    @Test
+    fun recycleFolderAnywhereInTreeBlocksMutationAndCopy() {
+        val root = createTempDir(prefix = "memo-root-")
+        try {
+            val source = File(root, "source").apply { mkdir() }
+            val nested = File(source, "nested").apply { mkdir() }
+            File(nested, ".recycle").mkdir()
+            val target = File(root, "copy")
+            assertFalse(isSafeInternalTreeForMutation(source, root))
+            assertFalse(copyFileTreeSafely(source, target, root))
+            assertFalse(target.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unreadableSubtreeFailsClosedDuringSafetyChecks() {
+        val root = createTempDir(prefix = "memo-root-")
+        try {
+            val nested = File(root, "nested").apply { mkdir() }
+            val listChildren: (File) -> Array<File>? = { directory ->
+                if (directory == nested) null else directory.listFiles()
+            }
+            assertTrue(containsRecycleDirectory(root, { true }, listChildren))
+            assertFalse(isSafeInternalTreeForMutation(root, root, listChildren))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun overlappingSelectionsKeepOnlyHighestSelectedFolders() {
+        val root = createTempDir(prefix = "memo-root-")
+        try {
+            val parent = File(root, "parent").apply { mkdir() }
+            val nested = File(parent, "nested").apply { mkdir() }
+            val child = File(nested, "memo.txt").apply { writeText("text") }
+            val sibling = File(root, "sibling.txt").apply { writeText("sibling") }
+            assertEquals(listOf(parent, sibling), topLevelFileSelection(listOf(parent, nested, child, sibling, child)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun symlinkFileIsRejectedAsMutationSource() {
+        val root = createTempDir(prefix = "memo-root-")
+        try {
+            val outside = createTempDir(prefix = "memo-outside-")
+            try {
+                val target = File(outside, "secret.txt").apply { writeText("secret") }
+                val link = File(root, "linked.txt")
+                Files.createSymbolicLink(link.toPath(), target.toPath())
+                assertFalse(isSafeInternalTreeForMutation(link, root))
+                assertFalse(copyFileTreeSafely(link, File(root, "copy.txt"), root))
+            } finally {
+                outside.deleteRecursively()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

@@ -1416,7 +1416,7 @@ private fun MemoVaultApp(
         when (uri.scheme) {
             "file" -> {
                 val source = uri.path?.let(::File)
-                if (source == null || !source.isFile || !isTxtMemo(source) || !isAllowedDevicePath(source)) {
+                if (source == null || !source.isFile || !source.extension.equals("txt", ignoreCase = true) || !isAllowedDevicePath(source)) {
                     statusMessage = "Chỉ hỗ trợ mở tệp TXT trong Documents hoặc Download"
                     return
                 }

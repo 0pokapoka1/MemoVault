@@ -1354,7 +1354,8 @@ private fun MemoVaultApp(
         val existing = tabs.firstOrNull { it.file.absolutePath == path }
         if (existing != null) {
             internalOpenRequestId++
-            existing.requestInputOnNextEdit = editImmediately
+            existing.requestInputOnNextEdit = editImmediately &&
+                (selectedDocument !== existing || !isEditing)
             autoEditPath = if (editImmediately) path else null
             isEditing = editImmediately
             selectedDocument = existing
@@ -1405,7 +1406,8 @@ private fun MemoVaultApp(
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == uri }
         if (alreadyOpen != null) {
             val canEdit = editImmediately && alreadyOpen.externalCanWrite
-            alreadyOpen.requestInputOnNextEdit = canEdit
+            alreadyOpen.requestInputOnNextEdit = canEdit &&
+                (selectedDocument !== alreadyOpen || !isEditing)
             autoEditPath = if (canEdit) alreadyOpen.file.absolutePath else null
             selectedDocument = alreadyOpen
             isEditing = canEdit
@@ -2341,6 +2343,12 @@ private fun MemoVaultApp(
                                 }
                             }
                         }
+                        fun activateEditorInputIfRequested(editor: CodeEditor) {
+                            if (doc.requestInputOnNextEdit && editor.isEditable) {
+                                doc.requestInputOnNextEdit = false
+                                activateEditorInput(editor)
+                            }
+                        }
                         key(doc) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 40.dp),
@@ -2398,10 +2406,7 @@ private fun MemoVaultApp(
                                             doc.scrollY = offsetY.toInt().coerceAtLeast(0)
                                         }
                                         doc.editorRevision.value++
-                                        if (editableNow && doc.requestInputOnNextEdit) {
-                                            doc.requestInputOnNextEdit = false
-                                            activateEditorInput(this)
-                                        }
+                                        if (editableNow) activateEditorInputIfRequested(this)
                                     }
                                 },
                                 update = { editor ->
@@ -2416,10 +2421,7 @@ private fun MemoVaultApp(
                                         doc.scrollY = visibleScrollY
                                         editor.setEditable(editableNow)
                                         restoreEditorViewport(editor, visibleScrollY)
-                                        if (editableNow && doc.requestInputOnNextEdit) {
-                                            doc.requestInputOnNextEdit = false
-                                            activateEditorInput(editor)
-                                        }
+                                        if (editableNow) activateEditorInputIfRequested(editor)
                                     }
                                     if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
                                     if (previous?.fontFamily != fontFamily) {

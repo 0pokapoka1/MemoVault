@@ -1744,6 +1744,7 @@ private fun MemoVaultApp(
             clipboardExternalFiles.removeAll(completedExternal.toSet())
         } else if (!showExternal && clipboardExternalFiles.isNotEmpty()) {
             clipboardExternalFiles.toList().forEach { src ->
+                val sourceFile = src.uri.takeIf { it.scheme == "file" }?.path?.let(::File)
                 val name = src.name ?: "Memo.txt"
                 val dst = File(currentFolder, name)
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
@@ -1768,14 +1769,14 @@ private fun MemoVaultApp(
                             pinnedMemoKeys = pinnedMemoKeys + "internal:${dst.absolutePath}"
                             persistPinnedMemoKeys()
                         }
-                        val sourceCreatedAt = if (clipboardIsCut) sourcePath?.let(::stableFileCreationTime) else null
+                        val sourceCreatedAt = if (clipboardIsCut) sourceFile?.let(::stableFileCreationTime) else null
                         completedExternal.add(src)
                         if (clipboardIsCut) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
                                 val metadataEditor = themePrefs.edit()
                                     .remove("external_theme:$oldUri")
                                     .remove("memo_icon:external:$oldUri")
-                                    .remove(fileCreationTimeKey(sourcePath!!.absolutePath))
+                                sourceFile?.let { metadataEditor.remove(fileCreationTimeKey(it.absolutePath)) }
                                 if (sourceCreatedAt != null) {
                                     metadataEditor.putLong(fileCreationTimeKey(dst.absolutePath), sourceCreatedAt)
                                 }

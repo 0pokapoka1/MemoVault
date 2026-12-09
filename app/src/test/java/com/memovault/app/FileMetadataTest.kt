@@ -383,7 +383,7 @@ class FileMetadataTest {
 class InternalTreeSafetyTest {
     @Test
     fun recycleFolderAnywhereInTreeBlocksMutationAndCopy() {
-        val root = createTempDir(prefix = "memo-root-")
+        val root = Files.createTempDirectory("memo-root-").toFile()
         try {
             val source = File(root, "source").apply { mkdir() }
             val nested = File(source, "nested").apply { mkdir() }
@@ -399,7 +399,7 @@ class InternalTreeSafetyTest {
 
     @Test
     fun unreadableSubtreeFailsClosedDuringSafetyChecks() {
-        val root = createTempDir(prefix = "memo-root-")
+        val root = Files.createTempDirectory("memo-root-").toFile()
         try {
             val nested = File(root, "nested").apply { mkdir() }
             val listChildren: (File) -> Array<File>? = { directory ->
@@ -414,7 +414,7 @@ class InternalTreeSafetyTest {
 
     @Test
     fun overlappingSelectionsKeepOnlyHighestSelectedFolders() {
-        val root = createTempDir(prefix = "memo-root-")
+        val root = Files.createTempDirectory("memo-root-").toFile()
         try {
             val parent = File(root, "parent").apply { mkdir() }
             val nested = File(parent, "nested").apply { mkdir() }
@@ -428,9 +428,9 @@ class InternalTreeSafetyTest {
 
     @Test
     fun symlinkFileIsRejectedAsMutationSource() {
-        val root = createTempDir(prefix = "memo-root-")
+        val root = Files.createTempDirectory("memo-root-").toFile()
         try {
-            val outside = createTempDir(prefix = "memo-outside-")
+            val outside = Files.createTempDirectory("memo-outside-").toFile()
             try {
                 val target = File(outside, "secret.txt").apply { writeText("secret") }
                 val link = File(root, "linked.txt")
@@ -450,7 +450,7 @@ class InternalTreeSafetyTest {
 class FileTreeRelationshipTest {
     @Test
     fun directoryContainsDescendantsButFilesDoNotContainSiblingPaths() {
-        val root = createTempDir(prefix = "memo-root-")
+        val root = Files.createTempDirectory("memo-root-").toFile()
         try {
             val folder = File(root, "folder").apply { mkdir() }
             val nested = File(folder, "nested").apply { mkdir() }

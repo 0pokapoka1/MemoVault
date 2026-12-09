@@ -2,6 +2,7 @@ package com.memovault.app
 
 import android.net.Uri
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +16,7 @@ import org.robolectric.annotation.Config
 class ExternalDocumentFilesTest {
     @Test
     fun fileUriUsesTheOriginalDeviceFileWithoutCreatingACopy() {
-        val root = createTempDir(prefix = "memo-uri-")
+        val root = Files.createTempDirectory("memo-uri-").toFile()
         try {
             val original = File(root, "memo.txt").apply { writeText("original") }
             val result = externalDocumentBackingFile(Uri.fromFile(original), File(root, "cache"), "ignored".toByteArray())
@@ -28,7 +29,7 @@ class ExternalDocumentFilesTest {
 
     @Test
     fun contentUriGetsAnIsolatedTemporaryBackingFile() {
-        val root = createTempDir(prefix = "memo-uri-")
+        val root = Files.createTempDirectory("memo-uri-").toFile()
         try {
             val cache = File(root, "cache")
             val uri = Uri.parse("content://provider/document/123")

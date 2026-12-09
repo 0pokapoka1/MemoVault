@@ -195,7 +195,7 @@ class TextEncodingEqualityTest {
 class SafeTextWriterTest {
     @Test
     fun savePreservesCrLfAndBomExactly() {
-        val root = createTempDir(prefix = "memo-writer-")
+        val root = Files.createTempDirectory("memo-writer-").toFile()
         try {
             val file = File(root, "memo.txt")
             val text = "first\r\nsecond\r\n"
@@ -210,7 +210,7 @@ class SafeTextWriterTest {
 
     @Test
     fun malformedSurrogateDoesNotReplaceOriginalFile() {
-        val root = createTempDir(prefix = "memo-writer-")
+        val root = Files.createTempDirectory("memo-writer-").toFile()
         try {
             val file = File(root, "memo.txt").apply { writeText("original") }
             val original = file.readBytes()
@@ -228,8 +228,8 @@ class SafeTextWriterTest {
 
     @Test
     fun saveRefusesToReplaceSymbolicLink() {
-        val root = createTempDir(prefix = "memo-writer-")
-        val outside = createTempDir(prefix = "memo-outside-")
+        val root = Files.createTempDirectory("memo-writer-").toFile()
+        val outside = Files.createTempDirectory("memo-outside-").toFile()
         try {
             val target = File(outside, "target.txt").apply { writeText("original") }
             val link = File(root, "link.txt")

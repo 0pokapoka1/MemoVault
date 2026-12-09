@@ -99,8 +99,8 @@ class SoraEditorLifecycleTest {
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
         )
         first.layout(0, 0, width, height)
-        first.text.insert(0, 7, " three")
-        first.setSelectionRegion(0, 4, 0, 7, false)
+        first.text.insert(0, 6, "!")
+        first.setSelectionRegion(0, 4, 0, 6, false)
         val retainedContent = first.text
         first.restoreSelectionAnchor(0, 4)
 
@@ -129,7 +129,7 @@ class SoraEditorLifecycleTest {
         assertEquals("one two", second.text.toString())
         assertTrue(second.canRedo())
         second.redo()
-        assertEquals("one two three", second.text.toString())
+        assertEquals("one tw!o", second.text.toString())
 
         second.prepareForDetach()
         second.release()

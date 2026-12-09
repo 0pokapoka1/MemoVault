@@ -2475,7 +2475,7 @@ private fun MemoVaultApp(
                                 isWritable = (!doc.isExternal || doc.externalCanWrite) && toolEditor?.isEditable == true,
                                 hasSelection = hasSelection
                             )
-                            val barWidthPx = with(LocalDensity.current) { 256.dp.roundToPx() }
+                            val barWidthPx = with(LocalDensity.current) { 268.dp.roundToPx() }
                             val barHeightPx = with(LocalDensity.current) { 48.dp.roundToPx() }
                             val bottomBarPx = with(LocalDensity.current) { 36.dp.roundToPx() }
                             val marginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
@@ -2501,7 +2501,7 @@ private fun MemoVaultApp(
                                             )
                                         }
                                         
-                                        .width(256.dp)
+                                        .width(268.dp)
                                         .height(48.dp)
                                 ) {
                                     Surface(
@@ -2518,7 +2518,7 @@ private fun MemoVaultApp(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .width(36.dp)
+                                                    .width(48.dp)
                                                     .fillMaxHeight()
                                                     .pointerInput(doc, maxX, maxY) {
                                                         detectDragGesturesAfterLongPress { change, dragAmount ->
@@ -2565,8 +2565,8 @@ private fun MemoVaultApp(
                                                         value.isNullOrEmpty() -> statusMessage = "Bộ nhớ tạm không có văn bản"
                                                         else -> {
                                                             val pasted = runCatching {
-                                                                editor.requestFocus()
                                                                 finalizeEditorComposition(editor)
+                                                                editor.requestFocus()
                                                                 val beforeText = editor.text.toString()
                                                                 val beforeCursor = editor.cursor.right().index
                                                                 val hadSelection = editor.cursor.isSelected
@@ -2591,10 +2591,7 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    finalizeEditorComposition(editor)
-                                                    editor.requestFocusFromTouch()
-                                                    if (textSelectionMode) editor.extendSelection(SelectionMovement.LEFT)
-                                                    else editor.moveSelection(SelectionMovement.LEFT)
+                                                    moveEditorCursor(editor, SelectionMovement.LEFT, textSelectionMode)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
                                                 modifier = Modifier.size(44.dp)
@@ -2603,10 +2600,7 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    finalizeEditorComposition(editor)
-                                                    editor.requestFocusFromTouch()
-                                                    val anchor = editor.cursor.right()
-                                                    editor.setSelection(anchor.line, anchor.column)
+                                                    collapseEditorSelectionAtRight(editor)
                                                     textSelectionMode = !textSelectionMode
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
@@ -2616,10 +2610,7 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    finalizeEditorComposition(editor)
-                                                    editor.requestFocusFromTouch()
-                                                    if (textSelectionMode) editor.extendSelection(SelectionMovement.RIGHT)
-                                                    else editor.moveSelection(SelectionMovement.RIGHT)
+                                                    moveEditorCursor(editor, SelectionMovement.RIGHT, textSelectionMode)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
                                                 modifier = Modifier.size(44.dp)

@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.SelectionMovement
-import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -910,6 +909,8 @@ private fun MemoVaultApp(
     var showSaveAsInternalFolderPicker by remember { mutableStateOf(false) }
     var saveAsNewFolderName by remember { mutableStateOf("") }
     var showEncodingMenu by remember { mutableStateOf(false) }
+    var showTextTools by remember { mutableStateOf(false) }
+    var textSelectionMode by remember { mutableStateOf(false) }
     var showCalculator by remember { mutableStateOf(false) }
     var showLineNumbers by remember { mutableStateOf(themePrefs.getBoolean("setting_line_numbers", false)) }
     var findQuery by remember { mutableStateOf("") }
@@ -2374,88 +2375,37 @@ private fun MemoVaultApp(
                             )
                         }
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                            if (showTextTools) {
+                                Row(
+                                    Modifier.fillMaxWidth().height(34.dp).background(editorPalette.toolbarBackground),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val toolEditor = doc.editor
+                                    val toolsEnabled = isEditing && (!doc.isExternal || doc.externalCanWrite)
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); it.selectAll(); textSelectionMode = false } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ListChecks, "Chọn tất cả", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); val c = it.cursor.right(); it.setSelection(c.line, c.column); textSelectionMode = false } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.TextCursor, "Bỏ chọn tất cả", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { if (it.cursor.isSelected) { it.requestFocus(); it.copyText(false) } } }, enabled = toolsEnabled && toolEditor?.cursor?.isSelected == true, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.Copy, "Sao chép", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { editor -> editor.requestFocus(); val cm = editor.clipboardManager; val clip = if (cm.hasPrimaryClip()) cm.primaryClip else null; val value = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(editor.context); if (!value.isNullOrEmpty()) editor.pasteText(value) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ClipboardPaste, "Dán", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { if (it.cursor.isSelected) { it.requestFocus(); it.cutText() } } }, enabled = toolsEnabled && toolEditor?.cursor?.isSelected == true, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.Scissors, "Cắt", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.requestFocus(); textSelectionMode = !textSelectionMode }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(if (textSelectionMode) LucideIcons.TextSelect else LucideIcons.TextCursorInput, "Chọn", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.LEFT) else it.moveSelection(SelectionMovement.LEFT) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.RIGHT) else it.moveSelection(SelectionMovement.RIGHT) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.UP) else it.moveSelection(SelectionMovement.UP) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowUp, "Lên", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.DOWN) else it.moveSelection(SelectionMovement.DOWN) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowDown, "Xuống", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                }
+                            }
                             HorizontalDivider(color = editorPalette.divider)
                             Row(Modifier.fillMaxWidth().background(editorPalette.toolbarBackground).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)
-                                Spacer(Modifier.width(6.dp))
-                                IconButton(
-                                    onClick = {
-                                        doc.editor?.let { editor ->
-                                            editor.requestFocus()
-                                            if (editor.cursor.isSelected) {
-                                                editor.extendSelection(SelectionMovement.LEFT)
-                                            } else {
-                                                editor.moveSelection(SelectionMovement.LEFT)
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Text("<", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = editorPalette.text)
-                                }
-                                IconButton(
-                                    onClick = {
-                                        doc.editor?.let { editor ->
-                                            editor.requestFocus()
-                                            if (editor.cursor.isSelected) {
-                                                editor.extendSelection(SelectionMovement.RIGHT)
-                                            } else {
-                                                editor.moveSelection(SelectionMovement.RIGHT)
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.size(30.dp)
-                                ) {
-                                    Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = editorPalette.text)
-                                }
                                 Spacer(Modifier.weight(1f))
-                                IconButton(
-                                    onClick = {
-                                        doc.editor?.let { editor ->
-                                            editor.requestFocus()
-                                            editor.getComponent(EditorTextActionWindow::class.java).displayWindow()
-                                        }
-                                    },
-                                    enabled = isEditing && (!doc.isExternal || doc.externalCanWrite),
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(
-                                        LucideIcons.TextSelect,
-                                        contentDescription = "Mở thao tác chọn văn bản",
-                                        modifier = Modifier.size(17.dp),
-                                        tint = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent
-                                            else editorPalette.secondaryText.copy(alpha = 0.45f)
-                                    )
+                                IconButton(onClick = { showTextTools = !showTextTools }, enabled = isEditing && (!doc.isExternal || doc.externalCanWrite), modifier = Modifier.size(24.dp)) {
+                                    Icon(LucideIcons.TextSelect, "Mở thao tác văn bản", Modifier.size(17.dp), tint = editorPalette.accent)
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
-                                Text(
-                                    "Edit",
-                                    modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
-                                        isEditing = !isEditing
-                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = editorPalette.accent
-                                )
-                                Text(
-                                    "Save",
-                                    modifier = Modifier.clickable(enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)) {
-                                        scope.launch {
-                                            runCatching { saveDocument(doc) }
-                                                .onSuccess {
-                                                    statusMessage = if (doc.savedState.value) "Đã lưu"
-                                                        else "Có chỉnh sửa mới phát sinh trong lúc lưu. Bạn hãy lưu lại."
-                                                }
-                                                .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
-                                        }
-                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent else editorPalette.secondaryText.copy(alpha = 0.55f)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Box(Modifier.width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Box {
                                     IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorPalette.text) }
                                 DropdownMenu(

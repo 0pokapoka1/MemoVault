@@ -2509,7 +2509,15 @@ private fun MemoVaultApp(
                                         // Preserve the visible viewport independently of selection.
                                         val visibleScrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                         doc.scrollY = visibleScrollY
-                                        editor.setEditable(editableNow)
+                                        if (editableNow) {
+                                            editor.setEditable(true)
+                                        } else if (editor is MemoVaultCodeEditor) {
+                                            // Finish any IME composition and invalidate its old connection
+                                            // before this same editor is kept in READ mode.
+                                            editor.prepareForDetach()
+                                        } else {
+                                            editor.setEditable(false)
+                                        }
                                         restoreEditorViewport(editor, visibleScrollY)
                                         if (editableNow) activateEditorInputIfRequested(editor)
                                     }

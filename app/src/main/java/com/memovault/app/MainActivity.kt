@@ -105,7 +105,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.SliderDefaults
@@ -2423,7 +2422,7 @@ private fun MemoVaultApp(
                                     modifier = Modifier.size(24.dp)
                                 ) {
                                     Icon(
-                                        Icons.Default.SelectAll,
+                                        LucideIcons.TextSelect,
                                         contentDescription = "Mở thao tác chọn văn bản",
                                         modifier = Modifier.size(17.dp),
                                         tint = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent

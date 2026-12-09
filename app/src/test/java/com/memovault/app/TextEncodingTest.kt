@@ -1,8 +1,16 @@
 package com.memovault.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import android.app.Activity
+import io.github.rosemoe.sora.widget.CodeEditor
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.nio.charset.Charset
 
 class TextEncodingTest {
@@ -64,5 +72,42 @@ class TextEncodingTest {
         } catch (error: IllegalArgumentException) {
             assertTrue(error.message.orEmpty().contains("dữ liệu không hợp lệ"))
         }
+    }
+}
+
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SoraEditorLifecycleTest {
+    @Test
+    fun undoRedoAndSelectionSurviveEditorRecreationWhenContentIsReused() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val first = CodeEditor(activity)
+        first.setText("one two")
+        first.text.insert(0, 7, " three")
+        first.setSelectionRegion(0, 4, 0, 7)
+
+        val retainedContent = first.text
+        val expectedLeft = first.cursor.left
+        val expectedRight = first.cursor.right
+        assertTrue(first.canUndo())
+        first.release()
+
+        val second = CodeEditor(activity)
+        second.setText(retainedContent, true, null)
+        assertSame(retainedContent, second.text)
+        assertTrue(second.canUndo())
+        assertEquals(expectedLeft, second.cursor.left)
+        assertEquals(expectedRight, second.cursor.right)
+
+        second.undo()
+        assertEquals("one two", second.text.toString())
+        assertTrue(second.canRedo())
+        second.redo()
+        assertEquals("one two three", second.text.toString())
+
+        second.release()
+        retainedContent.release()
+        activity.finish()
     }
 }

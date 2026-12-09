@@ -10,6 +10,9 @@ import java.nio.charset.StandardCharsets
 
 data class TextEncoding(val charset: Charset, val bom: ByteArray)
 
+internal fun isSameTextEncoding(first: TextEncoding, second: TextEncoding): Boolean =
+    first.charset.name().equals(second.charset.name(), ignoreCase = true) && first.bom.contentEquals(second.bom)
+
 fun decodeTextBytes(bytes: ByteArray): Pair<String, TextEncoding> {
     val encoding = when {
         bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte() ->

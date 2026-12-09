@@ -15,7 +15,10 @@ import io.github.rosemoe.sora.text.Content
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.io.IOException
 import java.nio.charset.Charset
+import java.nio.file.Files
 
 class TextEncodingTest {
     @Test
@@ -187,6 +190,8 @@ class TextEncodingEqualityTest {
 }
 
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SafeTextWriterTest {
     @Test
     fun savePreservesCrLfAndBomExactly() {

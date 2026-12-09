@@ -50,6 +50,26 @@ internal object LucideIcons {
         )
     }
 
+    val TextSelect = icon("text-select") {
+        strokePath {
+            moveTo(5f, 3f); curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
+            moveTo(19f, 3f); curveTo(20.1f, 3f, 21f, 3.9f, 21f, 5f)
+            moveTo(21f, 19f); curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f)
+            moveTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
+            moveTo(9f, 3f); horizontalLineTo(10f)
+            moveTo(9f, 21f); horizontalLineTo(10f)
+            moveTo(14f, 3f); horizontalLineTo(15f)
+            moveTo(14f, 21f); horizontalLineTo(15f)
+            moveTo(3f, 9f); verticalLineTo(10f)
+            moveTo(21f, 9f); verticalLineTo(10f)
+            moveTo(3f, 14f); verticalLineTo(15f)
+            moveTo(21f, 14f); verticalLineTo(15f)
+            moveTo(7f, 8f); horizontalLineTo(15f)
+            moveTo(7f, 12f); horizontalLineTo(17f)
+            moveTo(7f, 16f); horizontalLineTo(13f)
+        }
+    }
+
     val ArrowLeft = icon("arrow-left") {
         strokePath {
             moveTo(12f, 19f); lineTo(5f, 12f); lineTo(12f, 5f)

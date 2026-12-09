@@ -3251,7 +3251,7 @@ private fun MemoVaultApp(
                         val removedPaths = mutableListOf<String>()
                         var recycleProtected = false
                         snapshot.forEach { file ->
-                            if (file.isDirectory && containsRecycleDirectory(file) { isWithinDirectory(root, it) }) {
+                            if (file.isDirectory && containsRecycleDirectory(file, { isWithinDirectory(root, it) })) {
                                 recycleProtected = true
                                 failed.add(file)
                             } else {

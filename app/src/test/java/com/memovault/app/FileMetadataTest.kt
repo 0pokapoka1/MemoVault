@@ -370,7 +370,7 @@ class FileMetadataTest {
 
             assertEquals(true, isInsideRecycleDirectory(alias))
             assertEquals(false, collectInternalBrowserEntries(root, root, "").contains(alias))
-            assertEquals(true, containsRecycleDirectory(root) { isWithinDirectory(root, it) })
+            assertEquals(true, containsRecycleDirectory(root, { isWithinDirectory(root, it) }))
         } finally {
             root.deleteRecursively()
         }

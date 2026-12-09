@@ -1,6 +1,5 @@
 package com.memovault.app
 
-import android.system.Os
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -68,7 +67,11 @@ fun saveTextSafely(file: File, text: String, encoding: TextEncoding) {
             output.write(bytes)
             output.fd.sync()
         }
-        Os.rename(temp.absolutePath, file.absolutePath)
+        java.nio.file.Files.move(
+            temp.toPath(), file.toPath(),
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
     } catch (error: Throwable) {
         temp.delete()
         throw error

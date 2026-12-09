@@ -251,6 +251,8 @@ private fun memoVaultEditorColorScheme(foreground: Color, accent: Color): Editor
         setColor(EditorColorScheme.MATCHED_TEXT_BACKGROUND, android.graphics.Color.argb(58, 235, 35, 55))
         setColor(EditorColorScheme.MATCHED_TEXT_BORDER, android.graphics.Color.rgb(220, 30, 50))
         setColor(EditorColorScheme.SELECTED_TEXT_BACKGROUND, accent.copy(alpha = 0.28f).toArgb())
+        // Hide Sora's IME-composing underline without disabling Vietnamese IME composition.
+        setColor(EditorColorScheme.UNDERLINE, android.graphics.Color.TRANSPARENT)
     }
 }
 

@@ -1538,7 +1538,8 @@ private fun MemoVaultApp(
 
     suspend fun saveDocument(doc: OpenDocument) {
         if (doc.externalUri?.scheme == "content") {
-            throw java.io.IOException("Tệp được chia sẻ qua URI chỉ mở đọc. Hãy dùng Lưu thành để tạo bản có thể chỉnh sửa.")
+            statusMessage = "Tệp được chia sẻ qua URI chỉ mở đọc. Hãy dùng Lưu thành để tạo bản có thể chỉnh sửa."
+            return
         }
         try {
             doc.saveMutex.withLock {

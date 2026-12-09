@@ -2310,10 +2310,10 @@ private fun MemoVaultApp(
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
                                         subscribeEvent(LongPressEvent::class.java) { event, _ ->
-                                            event.intercept(InterceptTarget.TARGET_EDITOR)
+                                            event.intercept()
                                         }
                                         subscribeEvent(DoubleClickEvent::class.java) { event, _ ->
-                                            event.intercept(InterceptTarget.TARGET_EDITOR)
+                                            event.intercept()
                                         }
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
                                             if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
@@ -2410,7 +2410,7 @@ private fun MemoVaultApp(
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)
                                 Spacer(Modifier.width(6.dp))
                                 IconButton(onClick = { showTextTools = !showTextTools }, enabled = true, modifier = Modifier.size(24.dp)) {
-                                    Icon(LucideIcons.TextSelect, "Mở thao tác văn bản", Modifier.size(17.dp), tint = editorPalette.accent)
+                                    Icon(LucideIcons.ChevronUp, "Mở thao tác văn bản", Modifier.size(17.dp), tint = editorPalette.accent)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))

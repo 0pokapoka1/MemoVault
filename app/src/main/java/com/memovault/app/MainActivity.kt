@@ -2411,6 +2411,23 @@ private fun MemoVaultApp(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
+                                IconButton(
+                                    onClick = {
+                                        doc.editor?.let { editor ->
+                                            editor.requestFocus()
+                                            editor.pasteText()
+                                        }
+                                    },
+                                    enabled = isEditing && (!doc.isExternal || doc.externalCanWrite),
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.ContentPaste,
+                                        contentDescription = "Dán",
+                                        tint = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent
+                                            else editorPalette.secondaryText.copy(alpha = 0.45f)
+                                    )
+                                }
                                 Text(
                                     "Edit",
                                     modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {

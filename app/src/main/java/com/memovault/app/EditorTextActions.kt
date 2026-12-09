@@ -1,6 +1,7 @@
 package com.memovault.app
 
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.SelectionMovement
 
 /**
  * Commit any active IME composing span before toolbar actions move or replace the cursor.
@@ -8,6 +9,36 @@ import io.github.rosemoe.sora.widget.CodeEditor
  */
 internal fun finalizeEditorComposition(editor: CodeEditor) {
     if (editor.hasComposingText()) editor.restartInput()
+}
+
+/**
+ * Move the Sora cursor or extend its selection from the current anchor.
+ *
+ * This deliberately does not depend on editability: read mode still uses the
+ * same Sora document/cursor model, while only text-mutating actions are gated.
+ */
+internal fun moveEditorCursor(
+    editor: CodeEditor,
+    movement: SelectionMovement,
+    extendSelection: Boolean
+) {
+    finalizeEditorComposition(editor)
+    editor.requestFocus()
+    if (extendSelection) {
+        editor.extendSelection(movement)
+    } else {
+        editor.moveSelection(movement)
+    }
+    editor.invalidate()
+}
+
+/** Collapse any selection at its right edge before toggling selection mode. */
+internal fun collapseEditorSelectionAtRight(editor: CodeEditor) {
+    finalizeEditorComposition(editor)
+    val anchor = editor.cursor.right()
+    editor.setSelection(anchor.line, anchor.column)
+    editor.requestFocus()
+    editor.invalidate()
 }
 
 /**

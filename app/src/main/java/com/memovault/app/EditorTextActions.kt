@@ -21,36 +21,6 @@ internal fun finalizeEditorComposition(editor: CodeEditor) {
 }
 
 /**
- * Move the Sora cursor or extend its selection from the current anchor.
- *
- * This deliberately does not depend on editability: read mode still uses the
- * same Sora document/cursor model, while only text-mutating actions are gated.
- */
-internal fun moveEditorCursor(
-    editor: CodeEditor,
-    movement: SelectionMovement,
-    extendSelection: Boolean
-) {
-    finalizeEditorComposition(editor)
-    editor.requestFocus()
-    if (extendSelection) {
-        editor.extendSelection(movement)
-    } else {
-        editor.moveSelection(movement)
-    }
-    editor.invalidate()
-}
-
-/** Collapse any selection at its right edge before toggling selection mode. */
-internal fun collapseEditorSelectionAtRight(editor: CodeEditor) {
-    finalizeEditorComposition(editor)
-    val anchor = editor.cursor.right()
-    editor.setSelection(anchor.line, anchor.column)
-    editor.requestFocus()
-    editor.invalidate()
-}
-
-/**
  * Delete the selected range or one preceding grapheme, without Sora's optional
  * fast deletion of an entire blank/indented line.
  */

@@ -2400,12 +2400,38 @@ private fun MemoVaultApp(
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)
-                                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.width(6.dp))
                                 IconButton(onClick = { showTextTools = !showTextTools }, enabled = isEditing && (!doc.isExternal || doc.externalCanWrite), modifier = Modifier.size(24.dp)) {
                                     Icon(LucideIcons.TextSelect, "Mở thao tác văn bản", Modifier.size(17.dp), tint = editorPalette.accent)
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
+                                Text(
+                                    "Edit",
+                                    modifier = Modifier.clickable(enabled = !doc.isExternal || doc.externalCanWrite) {
+                                        isEditing = !isEditing
+                                        if (!isEditing) { showTextTools = false; textSelectionMode = false }
+                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = editorPalette.accent
+                                )
+                                Text(
+                                    "Save",
+                                    modifier = Modifier.clickable(enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)) {
+                                        scope.launch {
+                                            runCatching { saveDocument(doc) }
+                                                .onSuccess {
+                                                    statusMessage = if (doc.savedState.value) "Đã lưu"
+                                                        else "Có chỉnh sửa mới phát sinh trong lúc lưu. Bạn hãy lưu lại."
+                                                }
+                                                .onFailure { statusMessage = "Lưu tệp thất bại: ${it.message ?: "không rõ nguyên nhân"}" }
+                                        }
+                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent else editorPalette.secondaryText.copy(alpha = 0.55f)
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Box(Modifier.width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Box {
                                     IconButton(onClick = { showEncodingMenu = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, "Tùy chọn tệp", tint = editorPalette.text) }
                                 DropdownMenu(

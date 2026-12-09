@@ -51,23 +51,8 @@ internal object LucideIcons {
     }
 
 
-    val MousePointer = icon("mouse-pointer") {
-        strokePath {
-            moveTo(5f, 3f)
-            lineTo(19f, 12f)
-            lineTo(13f, 13f)
-            lineTo(16f, 20f)
-            lineTo(13f, 21f)
-            lineTo(10f, 14f)
-            lineTo(6f, 18f)
-            close()
-        }
-    }
-
     val TextCursor = icon("text-cursor") { strokePath { moveTo(12f,3f); verticalLineTo(21f); moveTo(8f,3f); horizontalLineTo(16f); moveTo(8f,21f); horizontalLineTo(16f); moveTo(5f,12f); horizontalLineTo(19f) } }
-    val Copy = icon("copy") { strokePath { roundedRect(8f,8f,13f,13f,2f); moveTo(16f,8f); verticalLineTo(5f); curveTo(16f,3.9f,15.1f,3f,14f,3f); horizontalLineTo(5f); curveTo(3.9f,3f,3f,3.9f,3f,5f); verticalLineTo(14f); curveTo(3f,15.1f,3.9f,16f,5f,16f); horizontalLineTo(8f) } }
     val ClipboardPaste = icon("clipboard-paste") { strokePath { roundedRect(4f,5f,16f,16f,2f); roundedRect(9f,2f,6f,5f,1f); moveTo(8f,12f); horizontalLineTo(16f); moveTo(8f,16f); horizontalLineTo(14f) } }
-    val Scissors = icon("scissors") { strokePath { circle(6f,6f,3f); circle(6f,18f,3f); moveTo(8.12f,8.12f); lineTo(20f,20f); moveTo(8.12f,15.88f); lineTo(20f,4f); moveTo(12f,12f); lineTo(14.5f,14.5f) } }
     val TextCursorInput = icon("text-cursor-input") { strokePath { moveTo(12f,3f); verticalLineTo(21f); moveTo(8f,3f); horizontalLineTo(16f); moveTo(8f,21f); horizontalLineTo(16f); moveTo(3f,8f); horizontalLineTo(7f); moveTo(3f,8f); lineTo(5f,6f); moveTo(3f,8f); lineTo(5f,10f) } }
     val ArrowRight = icon("arrow-right") { strokePath { moveTo(5f,12f); horizontalLineTo(19f); moveTo(12f,5f); lineTo(19f,12f); lineTo(12f,19f) } }
 
@@ -75,6 +60,29 @@ internal object LucideIcons {
         strokePath {
             moveTo(12f, 19f); lineTo(5f, 12f); lineTo(12f, 5f)
             moveTo(19f, 12f); lineTo(5f, 12f)
+        }
+    }
+
+    val SparkleFourPoint = icon("sparkle-four-point") {
+        strokePath {
+            moveTo(12f, 2f)
+            curveTo(12.8f, 9.2f, 14.8f, 11.2f, 22f, 12f)
+            curveTo(14.8f, 12.8f, 12.8f, 14.8f, 12f, 22f)
+            curveTo(11.2f, 14.8f, 9.2f, 12.8f, 2f, 12f)
+            curveTo(9.2f, 11.2f, 11.2f, 9.2f, 12f, 2f)
+            close()
+        }
+    }
+
+    val DeleteBackward = icon("delete-backward") {
+        strokePath {
+            moveTo(9f, 5f); horizontalLineTo(20f)
+            curveTo(21.1f, 5f, 22f, 5.9f, 22f, 7f)
+            verticalLineTo(17f)
+            curveTo(22f, 18.1f, 21.1f, 19f, 20f, 19f)
+            horizontalLineTo(9f); lineTo(2f, 12f); close()
+            moveTo(12f, 9f); lineTo(18f, 15f)
+            moveTo(18f, 9f); lineTo(12f, 15f)
         }
     }
 

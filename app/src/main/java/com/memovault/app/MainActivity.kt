@@ -11,12 +11,9 @@ import android.content.Intent
 import android.app.Activity
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +36,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -145,6 +144,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -2475,7 +2475,7 @@ private fun MemoVaultApp(
                                 isWritable = (!doc.isExternal || doc.externalCanWrite) && toolEditor?.isEditable == true,
                                 hasSelection = hasSelection
                             )
-                            val barWidthPx = with(LocalDensity.current) { 240.dp.roundToPx() }
+                            val barWidthPx = with(LocalDensity.current) { 256.dp.roundToPx() }
                             val barHeightPx = with(LocalDensity.current) { 48.dp.roundToPx() }
                             val bottomBarPx = with(LocalDensity.current) { 36.dp.roundToPx() }
                             val marginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
@@ -2500,39 +2500,8 @@ private fun MemoVaultApp(
                                                 currentPosition.y.coerceIn(0, maxY)
                                             )
                                         }
-                                        .pointerInput(doc, maxX, maxY) {
-                                            awaitEachGesture {
-                                                val down = awaitFirstDown(
-                                                    requireUnconsumed = false,
-                                                    pass = PointerEventPass.Initial
-                                                )
-                                                val longPress = awaitLongPressOrCancellation(
-                                                    pointerId = down.id,
-                                                    pass = PointerEventPass.Initial
-                                                )
-                                                if (longPress != null) {
-                                                    var previousPosition = longPress.position
-                                                    while (true) {
-                                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                                        val position = change.position
-                                                        val deltaX = position.x - previousPosition.x
-                                                        val deltaY = position.y - previousPosition.y
-                                                        if (deltaX != 0f || deltaY != 0f) {
-                                                            change.consume()
-                                                            val current = floatingTextToolsOffset ?: defaultPosition
-                                                            floatingTextToolsOffset = IntOffset(
-                                                                (current.x + deltaX.roundToInt()).coerceIn(0, maxX),
-                                                                (current.y + deltaY.roundToInt()).coerceIn(0, maxY)
-                                                            )
-                                                        }
-                                                        previousPosition = position
-                                                        if (!change.pressed) break
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        .width(240.dp)
+                                        
+                                        .width(256.dp)
                                         .height(48.dp)
                                 ) {
                                     Surface(
@@ -2547,6 +2516,39 @@ private fun MemoVaultApp(
                                             horizontalArrangement = Arrangement.Center,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(36.dp)
+                                                    .fillMaxHeight()
+                                                    .pointerInput(doc, maxX, maxY) {
+                                                        detectDragGesturesAfterLongPress { change, dragAmount ->
+                                                            change.consume()
+                                                            val current = floatingTextToolsOffset ?: defaultPosition
+                                                            floatingTextToolsOffset = IntOffset(
+                                                                (current.x + dragAmount.x.roundToInt()).coerceIn(0, maxX),
+                                                                (current.y + dragAmount.y.roundToInt()).coerceIn(0, maxY)
+                                                            )
+                                                        }
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Canvas(Modifier.size(18.dp)) {
+                                                    val radius = 1.5.dp.toPx()
+                                                    val spacing = 5.dp.toPx()
+                                                    for (column in 0..1) {
+                                                        for (line in 0..2) {
+                                                            drawCircle(
+                                                                color = editorPalette.secondaryText,
+                                                                radius = radius,
+                                                                center = androidx.compose.ui.geometry.Offset(
+                                                                    size.width / 2f + (column - 0.5f) * spacing,
+                                                                    size.height / 2f + (line - 1f) * spacing
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
                                                     val clipboardResult = runCatching {
@@ -2583,32 +2585,32 @@ private fun MemoVaultApp(
                                                     }
                                                 } },
                                                 enabled = toolAvailability.canPaste,
-                                                modifier = Modifier.size(48.dp)
+                                                modifier = Modifier.size(44.dp)
                                             ) {
                                                 Icon(LucideIcons.ClipboardPaste, "Dán", Modifier.size(22.dp), tint = editorPalette.accent)
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
                                                     finalizeEditorComposition(editor)
-                                                    editor.requestFocus()
+                                                    editor.requestFocusFromTouch()
                                                     if (textSelectionMode) editor.extendSelection(SelectionMovement.LEFT)
                                                     else editor.moveSelection(SelectionMovement.LEFT)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
-                                                modifier = Modifier.size(48.dp)
+                                                modifier = Modifier.size(44.dp)
                                             ) {
                                                 Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(22.dp), tint = editorPalette.accent)
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
                                                     finalizeEditorComposition(editor)
-                                                    editor.requestFocus()
+                                                    editor.requestFocusFromTouch()
                                                     val anchor = editor.cursor.right()
                                                     editor.setSelection(anchor.line, anchor.column)
                                                     textSelectionMode = !textSelectionMode
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
-                                                modifier = Modifier.size(48.dp)
+                                                modifier = Modifier.size(44.dp)
                                             ) {
                                                 Icon(LucideIcons.SparkleFourPoint, "Chế độ chọn văn bản", Modifier.size(22.dp), tint = editorPalette.accent)
                                             }
@@ -2620,7 +2622,7 @@ private fun MemoVaultApp(
                                                     else editor.moveSelection(SelectionMovement.RIGHT)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
-                                                modifier = Modifier.size(48.dp)
+                                                modifier = Modifier.size(44.dp)
                                             ) {
                                                 Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(22.dp), tint = editorPalette.accent)
                                             }
@@ -2640,7 +2642,7 @@ private fun MemoVaultApp(
                                                     }
                                                 } },
                                                 enabled = toolAvailability.canDelete,
-                                                modifier = Modifier.size(48.dp)
+                                                modifier = Modifier.size(44.dp)
                                             ) {
                                                 Icon(LucideIcons.DeleteBackward, "Xóa ký tự hoặc văn bản được chọn", Modifier.size(22.dp), tint = editorPalette.accent)
                                             }

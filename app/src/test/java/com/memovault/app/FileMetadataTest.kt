@@ -464,3 +464,25 @@ class FileTreeRelationshipTest {
         }
     }
 }
+
+
+class SymlinkAncestorSafetyTest {
+    @Test
+    fun internalMutationRejectsSymlinkedParentEvenWhenTargetResolvesInsideRoot() {
+        val root = Files.createTempDirectory("memo-root-").toFile()
+        try {
+            val real = File(root, "real").apply { mkdir() }
+            val memo = File(real, "memo.txt").apply { writeText("safe") }
+            val alias = File(root, "alias")
+            Files.createSymbolicLink(alias.toPath(), real.toPath())
+            val throughAlias = File(alias, "memo.txt")
+            assertTrue(isWithinDirectory(root, throughAlias))
+            assertTrue(hasSymbolicLinkInPath(throughAlias, root))
+            assertFalse(isSafeInternalTreeForMutation(throughAlias, root))
+            assertFalse(isSafeChildPath(root, alias, File(alias, "new.txt")))
+            assertEquals("safe", memo.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

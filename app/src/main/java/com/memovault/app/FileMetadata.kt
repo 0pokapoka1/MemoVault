@@ -73,6 +73,19 @@ internal fun isWithinDirectory(root: File, candidate: File): Boolean = runCatchi
     val candidatePath = candidate.canonicalPath
     candidatePath == rootPath || candidatePath.startsWith(rootPath.trimEnd(File.separatorChar) + File.separator)
 }.getOrDefault(false)
+
+/** Rejects symlinks in every path component from a candidate up to its trusted root. */
+internal fun hasSymbolicLinkInPath(candidate: File, allowedRoot: File): Boolean = runCatching {
+    val candidatePath = candidate.toPath().toAbsolutePath().normalize()
+    val rootPath = allowedRoot.toPath().toAbsolutePath().normalize()
+    if (!candidatePath.startsWith(rootPath)) return@runCatching true
+    var current = candidatePath
+    while (true) {
+        if (java.nio.file.Files.isSymbolicLink(current)) return@runCatching true
+        if (current == rootPath) return@runCatching false
+        current = current.parent ?: return@runCatching true
+    }
+}.getOrDefault(true)
 /** Keeps legacy saved file-theme values readable in the theme manager. */
 internal fun resolveSavedFileTheme(entry: String): String {
     val name = entry.substringBefore("|")
@@ -90,7 +103,7 @@ internal fun collectInternalBrowserEntries(
     currentFolder: File,
     query: String
 ): List<File> {
-    if (!isWithinDirectory(root, currentFolder)) return emptyList()
+    if (!isWithinDirectory(root, currentFolder) || hasSymbolicLinkInPath(currentFolder, root)) return emptyList()
 
     if (query.isBlank()) {
         return currentFolder.listFiles().orEmpty().filter { child ->
@@ -131,7 +144,7 @@ internal fun collectInternalBrowserEntries(
  */
 internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): Boolean {
     if (target.exists() || !isSafeInternalTreeForMutation(source, allowedRoot) ||
-        !isWithinDirectory(allowedRoot, target) || isInsideRecycleDirectory(target) ||
+        !isWithinDirectory(allowedRoot, target) || hasSymbolicLinkInPath(target, allowedRoot) || isInsideRecycleDirectory(target) ||
         (source.isDirectory && isWithinDirectory(source, target))
     ) return false
 
@@ -170,7 +183,7 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
 internal fun isSafeChildPath(root: File, parent: File, candidate: File): Boolean = runCatching {
     val canonicalParent = parent.canonicalFile
     val canonicalCandidate = candidate.canonicalFile
-    !java.nio.file.Files.isSymbolicLink(candidate.toPath()) &&
+    !hasSymbolicLinkInPath(candidate, root) && !hasSymbolicLinkInPath(parent, root) &&
         isWithinDirectory(root, canonicalParent) &&
         isWithinDirectory(root, canonicalCandidate) &&
         canonicalCandidate.parentFile == canonicalParent
@@ -205,11 +218,11 @@ internal fun isSafeInternalTreeForMutation(
     allowedRoot: File,
     listChildren: (File) -> Array<File>? = { it.listFiles() }
 ): Boolean {
-    if (!source.exists() || !isWithinDirectory(allowedRoot, source)) return false
+    if (!source.exists() || !isWithinDirectory(allowedRoot, source) || hasSymbolicLinkInPath(source, allowedRoot)) return false
     val visitedDirectories = mutableSetOf<String>()
 
     fun visit(item: File): Boolean {
-        if (!item.exists() || !isWithinDirectory(allowedRoot, item) || isInsideRecycleDirectory(item)) return false
+        if (!item.exists() || !isWithinDirectory(allowedRoot, item) || hasSymbolicLinkInPath(item, allowedRoot) || isInsideRecycleDirectory(item)) return false
         if (runCatching { java.nio.file.Files.isSymbolicLink(item.toPath()) }.getOrDefault(true)) return false
         if (item.name.equals(".recycle", ignoreCase = true)) return false
         if (!item.isDirectory) return item.isFile

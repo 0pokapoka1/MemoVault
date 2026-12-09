@@ -1085,15 +1085,15 @@ private fun MemoVaultApp(
     var filterExternalTxt by remember { mutableStateOf(externalAccessPrefs.getBoolean("filter_txt_only", false)) }
 
     fun isAllowedDevicePath(candidate: File, allowStorageRoot: Boolean = false): Boolean {
-        if (runCatching { java.nio.file.Files.isSymbolicLink(candidate.toPath()) }.getOrDefault(true)) return false
         val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return false
         val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
         if (isInsideRecycleDirectory(canonical)) return false
-        if (allowStorageRoot && canonical == storage) return true
+        if (allowStorageRoot && canonical == storage) return !hasSymbolicLinkInPath(candidate, storage)
         return listOf(File(storage, "Documents"), File(storage, "Download")).any { allowed ->
             val root = runCatching { allowed.canonicalFile }.getOrNull() ?: return@any false
             if (root == storage || !isWithinDirectory(storage, root)) return@any false
-            canonical == root || canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+            val inside = canonical == root || canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+            inside && !hasSymbolicLinkInPath(candidate, storage)
         }
     }
 

@@ -215,3 +215,12 @@ These cases are added for the current maintenance batch. They are **not marked p
 - The modified timestamp continues to reflect the last successful content save.
 - Existing files whose filesystem creation timestamp was already reset by an earlier atomic replacement cannot have their original creation time reconstructed; the first timestamp captured by this update becomes the retained baseline.
 - Content-provider `content://` items do not expose a reliable creation timestamp through the generic provider contract. MemoVault must continue to show that value as unavailable rather than substituting the modification time.
+
+
+## ED-20 — Tab editor session and IME isolation
+
+- [ ] Edit two documents independently; switch between tabs and confirm each retains its own READ/EDIT mode, cursor, selection direction, scroll position, and Undo/Redo history.
+- [ ] Select text from left-to-right and right-to-left, switch tabs, then extend/collapse the selection with the footer arrows; confirm the anchor direction is unchanged.
+- [ ] Start Vietnamese IME composition, leave the document, then type in another tab. Confirm the old input connection cannot modify the previous document after detachment.
+- [ ] Return to the previous tab and verify composed text remains exactly once, with no duplicate, missing, or displaced characters.
+- [ ] Close a tab while an IME composition is active; verify the old editor is made read-only and its retained content is released only after the view is released.

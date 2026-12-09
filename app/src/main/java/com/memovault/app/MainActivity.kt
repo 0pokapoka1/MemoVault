@@ -7,6 +7,10 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.content.Intent
+import android.content.Context
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.app.Activity
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
@@ -241,6 +245,46 @@ private data class OpenDocument(
     var isClosed: Boolean = false
     val editingState = mutableStateOf(false)
     var savedEncoding: TextEncoding = encoding
+    var selectionAnchorLine: Int? = null
+    var selectionAnchorColumn: Int? = null
+}
+
+internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
+    private val activeInputConnections = mutableSetOf<InputConnection>()
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
+    }
+
+    fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }
+
+    fun restoreSelectionAnchor(line: Int, column: Int) {
+        val currentText = text
+        val safeLine = line.coerceIn(0, currentText.lineCount - 1)
+        val safeColumn = column.coerceIn(0, currentText.getColumnCount(safeLine))
+        selectionAnchor = currentText.getIndexer().getCharPosition(safeLine, safeColumn)
+    }
+
+    fun prepareForDetach() {
+        val wasFocused = hasFocus()
+        val wasComposing = hasComposingText()
+        if (wasComposing) {
+            activeInputConnections.lastOrNull()?.let { connection ->
+                runCatching { connection.finishComposingText() }
+            }
+        }
+        // Old IME connections must not be able to mutate this document after it is detached.
+        setEditable(false)
+        activeInputConnections.toList().forEach { connection ->
+            runCatching { connection.closeConnection() }
+        }
+        activeInputConnections.clear()
+        clearFocus()
+        if (wasFocused || wasComposing) {
+            val inputMethodManager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            windowToken?.let { token -> inputMethodManager?.hideSoftInputFromWindow(token, 0) }
+        }
+    }
 }
 
 private fun restoreEditorViewport(editor: CodeEditor, scrollY: Int) {
@@ -2368,10 +2412,13 @@ private fun MemoVaultApp(
                             AndroidView(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 40.dp),
                                 factory = { viewContext ->
-                                    CodeEditor(viewContext).apply {
+                                    MemoVaultCodeEditor(viewContext).apply {
                                         val retainedContent = doc.content ?: Content(doc.textState.value)
                                         setText(retainedContent, true, null)
                                         doc.content = retainedContent
+                                        if (doc.selectionAnchorLine != null && doc.selectionAnchorColumn != null) {
+                                            restoreSelectionAnchor(doc.selectionAnchorLine!!, doc.selectionAnchorColumn!!)
+                                        }
                                         doc.editor = this
                                         val editableNow = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                         setEditable(editableNow)
@@ -2459,8 +2506,17 @@ private fun MemoVaultApp(
                                 onRelease = { editor ->
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
-                                    doc.content = content
                                     doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
+                                    if (editor is MemoVaultCodeEditor) {
+                                        editor.prepareForDetach()
+                                        editor.captureSelectionAnchor()?.let { anchor ->
+                                            doc.selectionAnchorLine = anchor.first
+                                            doc.selectionAnchorColumn = anchor.second
+                                        }
+                                    } else {
+                                        editor.setEditable(false)
+                                    }
+                                    doc.content = content
                                     doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++

@@ -2,13 +2,14 @@ package com.memovault.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import android.app.Activity
+import android.view.inputmethod.EditorInfo
 import io.github.rosemoe.sora.text.Content
-import io.github.rosemoe.sora.widget.CodeEditor
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -85,7 +86,7 @@ class SoraEditorLifecycleTest {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val retainedContent = Content("one two")
         retainedContent.insert(0, 7, " three")
-        val first = CodeEditor(activity)
+        val first = MemoVaultCodeEditor(activity)
         first.setText(retainedContent, true, null)
         val width = 800
         val height = 1200
@@ -95,18 +96,23 @@ class SoraEditorLifecycleTest {
         )
         first.layout(0, 0, width, height)
         first.setSelectionRegion(0, 4, 0, 7, false)
+        first.restoreSelectionAnchor(0, 4)
 
         val expectedLeft = first.cursor.left
         val expectedRight = first.cursor.right
+        val expectedAnchor = first.captureSelectionAnchor()
         assertTrue(first.canUndo())
+        first.prepareForDetach()
         first.release()
 
-        val second = CodeEditor(activity)
+        val second = MemoVaultCodeEditor(activity)
         second.setText(retainedContent, true, null)
+        expectedAnchor?.let { second.restoreSelectionAnchor(it.first, it.second) }
         assertSame(retainedContent, second.text)
         assertTrue(second.canUndo())
         assertEquals(expectedLeft, second.cursor.left)
         assertEquals(expectedRight, second.cursor.right)
+        assertEquals(expectedAnchor, second.captureSelectionAnchor())
 
         second.undo()
         assertEquals("one two", second.text.toString())
@@ -114,6 +120,36 @@ class SoraEditorLifecycleTest {
         second.redo()
         assertEquals("one two three", second.text.toString())
 
+        second.prepareForDetach()
+        second.release()
+        retainedContent.release()
+        activity.finish()
+    }
+
+    @Test
+    fun oldInputConnectionCannotMutateDocumentAfterDetach() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val retainedContent = Content("start")
+        val first = MemoVaultCodeEditor(activity)
+        first.setText(retainedContent, true, null)
+        first.setEditable(true)
+        val inputConnection = first.onCreateInputConnection(EditorInfo())
+        assertNotNull(inputConnection)
+        assertTrue(inputConnection!!.setComposingText("Tiếng", 1))
+        assertTrue(first.hasComposingText())
+        val textAtDetach = retainedContent.toString()
+
+        first.prepareForDetach()
+        assertFalse(first.isEditable)
+        assertFalse(first.hasComposingText())
+        assertEquals(textAtDetach, retainedContent.toString())
+        assertFalse(inputConnection.commitText("late IME input", 1))
+        first.release()
+
+        val second = MemoVaultCodeEditor(activity)
+        second.setText(retainedContent, true, null)
+        assertEquals(textAtDetach, second.text.toString())
+        second.prepareForDetach()
         second.release()
         retainedContent.release()
         activity.finish()

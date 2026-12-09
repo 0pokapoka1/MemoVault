@@ -1,6 +1,8 @@
 package com.memovault.app
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
@@ -181,5 +183,63 @@ class TextEncodingEqualityTest {
         assertTrue(isSameTextEncoding(TextEncoding(Charsets.UTF_8, byteArrayOf()), TextEncoding(Charsets.UTF_8, byteArrayOf())))
         assertFalse(isSameTextEncoding(TextEncoding(Charsets.UTF_8, byteArrayOf()), TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))))
         assertFalse(isSameTextEncoding(TextEncoding(Charsets.UTF_8, byteArrayOf()), TextEncoding(Charset.forName("UTF-16LE"), byteArrayOf())))
+    }
+}
+
+
+class SafeTextWriterTest {
+    @Test
+    fun savePreservesCrLfAndBomExactly() {
+        val root = createTempDir(prefix = "memo-writer-")
+        try {
+            val file = File(root, "memo.txt")
+            val text = "first\r\nsecond\r\n"
+            val encoding = TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+            saveTextSafely(file, text, encoding)
+            assertArrayEquals(encoding.bom + text.toByteArray(Charsets.UTF_8), file.readBytes())
+            assertEquals(text, decodeTextBytes(file.readBytes()).first)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun malformedSurrogateDoesNotReplaceOriginalFile() {
+        val root = createTempDir(prefix = "memo-writer-")
+        try {
+            val file = File(root, "memo.txt").apply { writeText("original") }
+            val original = file.readBytes()
+            try {
+                saveTextSafely(file, "broken\uD800", TextEncoding(Charsets.UTF_8, byteArrayOf()))
+                fail("Expected strict encoding to reject an unpaired surrogate")
+            } catch (_: IllegalArgumentException) {
+                // Expected: the original file must remain byte-for-byte intact.
+            }
+            assertArrayEquals(original, file.readBytes())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun saveRefusesToReplaceSymbolicLink() {
+        val root = createTempDir(prefix = "memo-writer-")
+        val outside = createTempDir(prefix = "memo-outside-")
+        try {
+            val target = File(outside, "target.txt").apply { writeText("original") }
+            val link = File(root, "link.txt")
+            Files.createSymbolicLink(link.toPath(), target.toPath())
+            try {
+                saveTextSafely(link, "replacement", TextEncoding(Charsets.UTF_8, byteArrayOf()))
+                fail("Expected symbolic-link write to be rejected")
+            } catch (_: IOException) {
+                // Expected: neither the link nor its target may be changed.
+            }
+            assertEquals("original", target.readText())
+            assertTrue(Files.isSymbolicLink(link.toPath()))
+        } finally {
+            root.deleteRecursively()
+            outside.deleteRecursively()
+        }
     }
 }

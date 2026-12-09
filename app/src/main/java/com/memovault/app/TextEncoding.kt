@@ -3,8 +3,11 @@ package com.memovault.app
 import android.system.Os
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.CharBuffer
 import java.nio.charset.Charset
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 
@@ -35,14 +38,34 @@ fun decodeTextBytes(bytes: ByteArray): Pair<String, TextEncoding> {
 }
 
 /** Writes to a sibling temporary file, syncs it, then atomically replaces the original. */
+private fun encodeTextStrictly(text: String, encoding: TextEncoding): ByteArray {
+    val encoded = try {
+        encoding.charset.newEncoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .encode(CharBuffer.wrap(text))
+    } catch (error: CharacterCodingException) {
+        throw IllegalArgumentException("Nội dung chứa ký tự không thể mã hóa bằng ${encoding.charset.name()}; tệp gốc được giữ nguyên.", error)
+    }
+    val contentBytes = ByteArray(encoded.remaining())
+    encoded.get(contentBytes)
+    return encoding.bom + contentBytes
+}
+
 fun saveTextSafely(file: File, text: String, encoding: TextEncoding) {
+    if (runCatching { java.nio.file.Files.isSymbolicLink(file.toPath()) }.getOrDefault(true)) {
+        throw IOException("Refusing to replace a symbolic link")
+    }
     val parent = file.parentFile ?: error("Missing parent directory")
+    if (runCatching { java.nio.file.Files.isSymbolicLink(parent.toPath()) }.getOrDefault(true)) {
+        throw IOException("Refusing to write through a symbolic-link parent")
+    }
     if (!parent.exists() && !parent.mkdirs()) error("Cannot create parent directory")
+    val bytes = encodeTextStrictly(text, encoding)
     val temp = File.createTempFile("mv_", ".tmp", parent)
     try {
         FileOutputStream(temp).use { output ->
-            output.write(encoding.bom)
-            output.write(text.toByteArray(encoding.charset))
+            output.write(bytes)
             output.fd.sync()
         }
         Os.rename(temp.absolutePath, file.absolutePath)

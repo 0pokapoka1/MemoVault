@@ -929,6 +929,7 @@ private fun MemoVaultApp(
     var createMode by remember { mutableStateOf<CreateMode?>(null) }
     var infoFile by remember { mutableStateOf<File?>(null) }
     var infoExternal by remember { mutableStateOf<File?>(null) }
+    var infoProviderDocument by remember { mutableStateOf<OpenDocument?>(null) }
     var renameExternalFile by remember { mutableStateOf<File?>(null) }
     var renameExternalInput by remember { mutableStateOf("") }
     var showThemeManager by remember { mutableStateOf(false) }
@@ -1032,7 +1033,8 @@ private fun MemoVaultApp(
     val pasteConflictNames = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var pendingExternalOpen by remember { mutableStateOf<String?>(null) }
+    val pendingExternalOpenUris = remember { mutableSetOf<String>() }
+    var externalOpenRequestId by remember { mutableStateOf(0L) }
     val appThemeAccent = if (appTheme.startsWith("Custom:")) runCatching { Color(android.graphics.Color.parseColor(appTheme.substringAfter("Custom:"))) }.getOrDefault(Color(0xFF59636D)) else appThemePalette.firstOrNull { it.first == appTheme }?.second ?: Color(0xFF59636D)
     val appBarColor = appThemeAccent
     val appSurfaceColor = if (darkTheme) Color(0xFF15191D) else Color(0xFFF7F8FA)
@@ -1291,47 +1293,6 @@ private fun MemoVaultApp(
         } else context.contentResolver.openInputStream(uri)
     }
 
-    fun writeContentUriSafely(uri: Uri, text: String, encoding: TextEncoding) {
-        if (uri.scheme != "content") {
-            throw java.io.IOException("Địa chỉ tệp bên ngoài không hợp lệ")
-        }
-        val writePermission = context.checkUriPermission(
-            uri,
-            android.os.Process.myPid(),
-            android.os.Process.myUid(),
-            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!writePermission) {
-            throw SecurityException("Quyền ghi vào tệp từ ứng dụng nguồn không còn hiệu lực. Hãy mở lại tệp và cấp quyền ghi.")
-        }
-
-        val output = try {
-            context.contentResolver.openOutputStream(uri, "wt")
-        } catch (error: SecurityException) {
-            throw SecurityException("Ứng dụng nguồn từ chối quyền ghi vào tệp.", error)
-        } catch (error: Exception) {
-            throw java.io.IOException(
-                "Không thể mở tệp bên ngoài để ghi: ${error.message ?: error.javaClass.simpleName}",
-                error
-            )
-        } ?: throw java.io.IOException("Ứng dụng nguồn không cung cấp luồng ghi cho tệp này.")
-
-        try {
-            output.use {
-                it.write(encoding.bom)
-                it.write(text.toByteArray(encoding.charset))
-                it.flush()
-            }
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            throw java.io.IOException(
-                "Ghi tệp bên ngoài thất bại. Nội dung vẫn được giữ trong MemoVault để bạn thử lưu lại. Chi tiết: ${error.message ?: error.javaClass.simpleName}",
-                error
-            )
-        }
-    }
-
     fun resetBrowserInteractionState() {
         selectedFiles.clear()
         selectedExternalFiles.clear()
@@ -1452,7 +1413,27 @@ private fun MemoVaultApp(
 
     fun openExternalDocumentUri(uri: Uri, displayName: String, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
         val uriKey = uri.toString()
-        if (pendingExternalOpen == uriKey) return
+        when (uri.scheme) {
+            "file" -> {
+                val source = uri.path?.let(::File)
+                if (source == null || !source.isFile || !isTxtMemo(source) || !isAllowedDevicePath(source)) {
+                    statusMessage = "Chỉ hỗ trợ mở tệp TXT trong Documents hoặc Download"
+                    return
+                }
+            }
+            "content" -> if (!isSupportedSharedText(displayName, "text/plain")) {
+                statusMessage = "MemoVault chỉ hỗ trợ mở tệp văn bản TXT"
+                return
+            }
+            else -> {
+                statusMessage = "Địa chỉ tệp được chia sẻ không được hỗ trợ"
+                return
+            }
+        }
+        if (!pendingExternalOpenUris.add(uriKey)) return
+        val requestId = externalOpenRequestId + 1L
+        externalOpenRequestId = requestId
+        val selectedAtRequest = selectedDocument
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == uri }
         if (alreadyOpen != null) {
             val canEdit = editImmediately && alreadyOpen.externalCanWrite
@@ -1460,20 +1441,28 @@ private fun MemoVaultApp(
                 (selectedDocument !== alreadyOpen || !alreadyOpen.editingState.value)
             alreadyOpen.editingState.value = canEdit
             selectedDocument = alreadyOpen
+            pendingExternalOpenUris.remove(uriKey)
+            if (!alreadyOpen.externalCanWrite) {
+                statusMessage = if (uri.scheme == "content") {
+                    "Tệp được chia sẻ chỉ mở đọc. Dùng Lưu thành để tạo bản có thể chỉnh sửa."
+                } else "Nguồn tệp chỉ cấp quyền đọc"
+            }
             return
         }
-        pendingExternalOpen = uriKey
         scope.launch {
+            var temporaryBackingFile: File? = null
             try {
                 val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val bytes = openStorageInputStream(uri)?.use { it.readBytes() }
                         ?: error("Không đọc được nội dung tệp")
-                    val temp = File(context.cacheDir, "external_read_${uri.hashCode()}.txt")
-                    temp.writeBytes(bytes)
-                    Triple(temp, decodeTextBytes(bytes), displayName)
+                    val decoded = decodeTextBytes(bytes)
+                    val backingFile = externalDocumentBackingFile(uri, context.cacheDir, bytes)
+                    Triple(backingFile, decoded, displayName)
                 }
-                val canWrite = grantedWrite ?: (uri.scheme == "file" && File(uri.path ?: "").canWrite())
-                selectedDocument = OpenDocument(
+                if (uri.scheme == "content") temporaryBackingFile = loaded.first
+                val canWrite = uri.scheme == "file" &&
+                    (grantedWrite ?: loaded.first.canWrite()) && loaded.first.canWrite()
+                val opened = tabs.firstOrNull { it.isExternal && it.externalUri == uri } ?: OpenDocument(
                     file = loaded.first,
                     title = displayEntryName(displayName, false),
                     savedText = mutableStateOf(loaded.second.first),
@@ -1484,18 +1473,33 @@ private fun MemoVaultApp(
                     isExternal = true,
                     externalUri = uri,
                     externalCanWrite = canWrite,
-                    returnExternalFolder = externalFolder,
-                    requestInputOnNextEdit = editImmediately && canWrite
-                ).also {
-                    it.editingState.value = editImmediately && canWrite
-                    tabs.add(it)
+                    returnExternalFolder = externalFolder
+                ).also { tabs.add(it) }
+
+                if (requestId == externalOpenRequestId && selectedDocument == selectedAtRequest) {
+                    opened.editingState.value = editImmediately && canWrite
+                    opened.requestInputOnNextEdit = editImmediately && canWrite
+                    selectedDocument = opened
+                } else {
+                    opened.editingState.value = false
+                    opened.requestInputOnNextEdit = false
                 }
-                if (!canWrite) statusMessage = "Nguồn tệp chỉ cấp quyền đọc"
+                if (!canWrite) {
+                    statusMessage = if (uri.scheme == "content") {
+                        "Tệp được chia sẻ chỉ mở đọc. Dùng Lưu thành để tạo bản có thể chỉnh sửa."
+                    } else "Nguồn tệp chỉ cấp quyền đọc"
+                }
+                temporaryBackingFile = null
             } catch (error: Throwable) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                statusMessage = error.message ?: "Không thể đọc tệp này"
+                if (requestId == externalOpenRequestId && selectedDocument == selectedAtRequest) {
+                    statusMessage = error.message ?: "Không thể đọc tệp này"
+                }
             } finally {
-                pendingExternalOpen = null
+                pendingExternalOpenUris.remove(uriKey)
+                if (uri.scheme == "content" && temporaryBackingFile != null &&
+                    tabs.none { it.file == temporaryBackingFile }
+                ) temporaryBackingFile?.delete()
             }
         }
     }
@@ -1533,6 +1537,9 @@ private fun MemoVaultApp(
     }
 
     suspend fun saveDocument(doc: OpenDocument) {
+        if (doc.externalUri?.scheme == "content") {
+            throw java.io.IOException("Tệp được chia sẻ qua URI chỉ mở đọc. Hãy dùng Lưu thành để tạo bản có thể chỉnh sửa.")
+        }
         try {
             doc.saveMutex.withLock {
                 // Take the snapshot only after acquiring this document's save lock.
@@ -1543,15 +1550,13 @@ private fun MemoVaultApp(
                 val uriAtStart = doc.externalUri
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val uri = uriAtStart
-                    if (uri != null) {
-                        if (uri.scheme == "file") {
-                            val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
-                            stableFileCreationTime(externalFile)
-                            saveTextSafely(externalFile, text, encodingAtStart)
-                        } else {
-                            writeContentUriSafely(uri, text, encodingAtStart)
+                    if (uri != null && uri.scheme == "file") {
+                        val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
+                        if (externalFile.canonicalFile != fileAtStart.canonicalFile) {
+                            throw java.io.IOException("Đường dẫn tệp đã thay đổi. Hãy mở lại ghi chú trước khi lưu.")
                         }
-                        saveTextSafely(fileAtStart, text, encodingAtStart)
+                        stableFileCreationTime(externalFile)
+                        saveTextSafely(externalFile, text, encodingAtStart)
                     } else {
                         stableFileCreationTime(fileAtStart)
                         saveTextSafely(fileAtStart, text, encodingAtStart)
@@ -1584,12 +1589,15 @@ private fun MemoVaultApp(
         return currentText == doc.savedText.value && isSameTextEncoding(doc.encoding, doc.savedEncoding)
     }
 
+    fun releaseDocumentResources(doc: OpenDocument) {
+        doc.content?.release()
+        doc.content = null
+        if (doc.externalUri?.scheme == "content") doc.file.delete()
+    }
+
     fun disposeDocument(doc: OpenDocument) {
         doc.isClosed = true
-        if (doc.editor == null) {
-            doc.content?.release()
-            doc.content = null
-        }
+        if (doc.editor == null) releaseDocumentResources(doc)
     }
 
     fun closeTab(doc: OpenDocument) {
@@ -2168,7 +2176,9 @@ private fun MemoVaultApp(
                                                 text = { Text("Đổi tên") },
                                                 onClick = {
                                                     showDocumentActionsMenu = false
-                                                    if (activeDoc.isExternal) {
+                                                    if (activeDoc.externalUri?.scheme == "content") {
+                                                        statusMessage = "Tệp được chia sẻ chỉ mở đọc; không hỗ trợ đổi tên trực tiếp."
+                                                        } else if (activeDoc.isExternal) {
                                                         renameExternalFile = activeDoc.file
                                                         renameExternalInput = activeDoc.title.removeSuffix(".txt").removeSuffix(".TXT")
                                                     } else {
@@ -2182,7 +2192,9 @@ private fun MemoVaultApp(
                                                 text = { Text("Di chuyển") },
                                                 onClick = {
                                                     showDocumentActionsMenu = false
-                                                    if (!activeDoc.savedState.value) {
+                                                    if (activeDoc.externalUri?.scheme == "content") {
+                                                        statusMessage = "Tệp được chia sẻ chỉ mở đọc; hãy dùng Lưu thành để tạo bản có thể di chuyển."
+                                                        } else if (!activeDoc.savedState.value) {
                                                         statusMessage = "Hãy lưu tệp trước khi di chuyển"
                                                     } else {
                                                         clipboardFiles.clear()
@@ -2203,14 +2215,17 @@ private fun MemoVaultApp(
                                                 text = { Text("Thông tin") },
                                                 onClick = {
                                                     showDocumentActionsMenu = false
-                                                    if (activeDoc.isExternal) infoExternal = activeDoc.file else infoFile = activeDoc.file
+                                                    if (activeDoc.externalUri?.scheme == "content") infoProviderDocument = activeDoc
+                                                    else if (activeDoc.isExternal) infoExternal = activeDoc.file else infoFile = activeDoc.file
                                                 }
                                             )
                                             DropdownMenuItem(
                                                 text = { Text("Xóa") },
                                                 onClick = {
                                                     showDocumentActionsMenu = false
-                                                    if (!activeDoc.savedState.value) {
+                                                    if (activeDoc.externalUri?.scheme == "content") {
+                                                        statusMessage = "Tệp được chia sẻ chỉ mở đọc; không hỗ trợ xóa trực tiếp."
+                                                        } else if (!activeDoc.savedState.value) {
                                                         statusMessage = "Hãy lưu hoặc đóng tệp chưa lưu trước khi xóa"
                                                     } else {
                                                         val wasExternal = activeDoc.isExternal
@@ -2532,10 +2547,7 @@ private fun MemoVaultApp(
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++
                                     editor.release()
-                                    if (doc.isClosed) {
-                                        if (doc.content === content) doc.content = null
-                                        content.release()
-                                    }
+                                    if (doc.isClosed) releaseDocumentResources(doc)
                                 }
                             )
                         }
@@ -3403,6 +3415,27 @@ private fun MemoVaultApp(
             },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = { infoFile = null }) { Text("Đóng") } }
+        )
+    }
+    if (infoProviderDocument != null) {
+        val doc = infoProviderDocument!!
+        val uri = doc.externalUri
+        AlertDialog(
+            onDismissRequest = { infoProviderDocument = null },
+            title = { Text("Thông tin tệp được chia sẻ") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Tên: ${doc.title}")
+                    Text("Ngày tạo: Nhà cung cấp không cung cấp")
+                    Text("Chỉnh sửa: Nhà cung cấp không cung cấp")
+                    Text("Dung lượng: ${formatFileSize(doc.file.length())}")
+                    Text("Định dạng: TXT")
+                    Text("Vị trí: Ứng dụng chia sẻ")
+                    Text("Nguồn: ${uri ?: "Không xác định"}", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+            confirmButton = { Button(onClick = { infoProviderDocument = null }) { Text("Đóng") } }
         )
     }
     if (infoExternal != null) {

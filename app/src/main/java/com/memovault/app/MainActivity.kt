@@ -2398,7 +2398,6 @@ private fun MemoVaultApp(
                                             if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                                                 doc.savedState.value = false
                                                 doc.editorRevision.value++
-                                                
                                             }
                                         }
                                         subscribeEvent(PublishSearchResultEvent::class.java) { _, _ ->
@@ -2477,7 +2476,8 @@ private fun MemoVaultApp(
                             HorizontalDivider(color = editorPalette.divider)
                             Row(Modifier.fillMaxWidth().background(editorPalette.toolbarBackground).padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val encodingLabel = if (doc.encoding.charset.name().equals("UTF-8", true) && doc.encoding.bom.isNotEmpty()) "UTF-8 BOM" else doc.encoding.charset.name()
-                                val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
+                                val currentDocumentText = doc.editor?.text?.toString() ?: doc.content?.toString() ?: doc.textState.value
+                                val lineEnding = if (currentDocumentText.contains("\r\n")) "CRLF" else if (currentDocumentText.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)
                                 Spacer(Modifier.width(6.dp))
                                 IconButton(

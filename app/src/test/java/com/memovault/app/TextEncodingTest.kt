@@ -1,12 +1,13 @@
 package com.memovault.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import android.app.Activity
+import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.widget.CodeEditor
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -82,12 +83,19 @@ class SoraEditorLifecycleTest {
     @Test
     fun undoRedoAndSelectionSurviveEditorRecreationWhenContentIsReused() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val retainedContent = Content("one two")
+        retainedContent.insert(0, 7, " three")
         val first = CodeEditor(activity)
-        first.setText("one two")
-        first.text.insert(0, 7, " three")
-        first.setSelectionRegion(0, 4, 0, 7)
+        first.setText(retainedContent, true, null)
+        val width = 800
+        val height = 1200
+        first.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
+        )
+        first.layout(0, 0, width, height)
+        first.setSelectionRegion(0, 4, 0, 7, false)
 
-        val retainedContent = first.text
         val expectedLeft = first.cursor.left
         val expectedRight = first.cursor.right
         assertTrue(first.canUndo())
@@ -109,5 +117,15 @@ class SoraEditorLifecycleTest {
         second.release()
         retainedContent.release()
         activity.finish()
+    }
+}
+
+
+class TextEncodingEqualityTest {
+    @Test
+    fun encodingComparisonIncludesBomBytes() {
+        assertTrue(isSameTextEncoding(TextEncoding(Charsets.UTF_8, byteArrayOf()), TextEncoding(Charsets.UTF_8, byteArrayOf())))
+        assertFalse(isSameTextEncoding(TextEncoding(Charsets.UTF_8, byteArrayOf()), TextEncoding(Charsets.UTF_8, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))))
+        assertFalse(isSameTextEncoding(TextEncoding(Charsets.UTF_8, byteArrayOf()), TextEncoding(Charset.forName("UTF-16LE"), byteArrayOf())))
     }
 }

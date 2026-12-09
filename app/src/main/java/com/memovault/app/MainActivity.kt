@@ -1667,17 +1667,19 @@ private fun MemoVaultApp(
                                 pinnedMemoKeys = pinnedMemoKeys + "external:$targetUri"
                                 persistPinnedMemoKeys()
                             }
-                            if (clipboardIsCut) {
-                                stableFileCreationTime(src)?.let { createdAt ->
-                                    themePrefs.edit().putLong(fileCreationTimeKey(createdTarget!!.absolutePath), createdAt).apply()
-                                }
-                            }
                         }
+                        val sourceCreatedAt = if (clipboardIsCut) stableFileCreationTime(src) else null
                         completed.add(src)
                         if (clipboardIsCut) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
-                                themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}")
-                                    .remove(fileCreationTimeKey(src.absolutePath)).apply()
+                                val metadataEditor = themePrefs.edit()
+                                    .remove(src.absolutePath)
+                                    .remove("memo_icon:internal:${src.absolutePath}")
+                                    .remove(fileCreationTimeKey(src.absolutePath))
+                                if (sourceCreatedAt != null && createdTarget != null) {
+                                    metadataEditor.putLong(fileCreationTimeKey(createdTarget!!.absolutePath), sourceCreatedAt)
+                                }
+                                metadataEditor.apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "internal:${src.absolutePath}"
                                 persistPinnedMemoKeys()
                             } else moveDeleteFailed = true
@@ -1767,14 +1769,17 @@ private fun MemoVaultApp(
                             persistPinnedMemoKeys()
                         }
                         val sourceCreatedAt = if (clipboardIsCut) sourcePath?.let(::stableFileCreationTime) else null
-                        if (sourceCreatedAt != null) {
-                            themePrefs.edit().putLong(fileCreationTimeKey(dst.absolutePath), sourceCreatedAt).apply()
-                        }
                         completedExternal.add(src)
                         if (clipboardIsCut) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
-                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri")
-                                    .remove(fileCreationTimeKey(sourcePath!!.absolutePath)).apply()
+                                val metadataEditor = themePrefs.edit()
+                                    .remove("external_theme:$oldUri")
+                                    .remove("memo_icon:external:$oldUri")
+                                    .remove(fileCreationTimeKey(sourcePath!!.absolutePath))
+                                if (sourceCreatedAt != null) {
+                                    metadataEditor.putLong(fileCreationTimeKey(dst.absolutePath), sourceCreatedAt)
+                                }
+                                metadataEditor.apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
                                 persistPinnedMemoKeys()
                             } else moveDeleteFailed = true

@@ -73,7 +73,8 @@ internal data class EditorTextToolAvailability(
     val canPaste: Boolean,
     val canCut: Boolean,
     val canDelete: Boolean,
-    val canMoveCursor: Boolean
+    val canMoveCursor: Boolean,
+    val canSelect: Boolean
 )
 
 internal fun resolveEditorTextToolAvailability(
@@ -88,6 +89,7 @@ internal fun resolveEditorTextToolAvailability(
         canPaste = canModifyText,
         canCut = canModifyText && hasSelection,
         canDelete = canModifyText,
-        canMoveCursor = hasEditor
+        canMoveCursor = hasEditor,
+        canSelect = canModifyText
     )
 }

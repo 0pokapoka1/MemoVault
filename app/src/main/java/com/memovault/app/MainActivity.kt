@@ -2617,7 +2617,7 @@ private fun MemoVaultApp(
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
                                                     finalizeEditorComposition(editor)
-                                                    editor.requestFocus()
+                                                    editor.requestFocusFromTouch()
                                                     if (textSelectionMode) editor.extendSelection(SelectionMovement.RIGHT)
                                                     else editor.moveSelection(SelectionMovement.RIGHT)
                                                 } },

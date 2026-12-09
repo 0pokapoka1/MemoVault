@@ -2410,24 +2410,20 @@ private fun MemoVaultApp(
                                     Text(">", fontSize = 18.sp, fontWeight = FontWeight.Normal, color = editorPalette.text)
                                 }
                                 Spacer(Modifier.weight(1f))
-                                IconButton(
-                                    onClick = {
+                                Text(
+                                    "Paste",
+                                    modifier = Modifier.clickable(
+                                        enabled = isEditing && (!doc.isExternal || doc.externalCanWrite)
+                                    ) {
                                         doc.editor?.let { editor ->
                                             editor.requestFocus()
                                             editor.pasteText()
                                         }
-                                    },
-                                    enabled = isEditing && (!doc.isExternal || doc.externalCanWrite),
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.ContentPaste,
-                                        contentDescription = "Dán",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent
-                                            else editorPalette.secondaryText.copy(alpha = 0.45f)
-                                    )
-                                }
+                                    }.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isEditing && (!doc.isExternal || doc.externalCanWrite)) editorPalette.accent
+                                        else editorPalette.secondaryText.copy(alpha = 0.45f)
+                                )
                                 Spacer(Modifier.width(6.dp))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Text(

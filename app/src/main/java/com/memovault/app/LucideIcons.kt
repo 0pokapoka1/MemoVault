@@ -51,7 +51,6 @@ internal object LucideIcons {
     }
 
 
-    val ListChecks = icon("list-checks") { strokePath { moveTo(9f,6f); horizontalLineTo(21f); moveTo(9f,12f); horizontalLineTo(21f); moveTo(9f,18f); horizontalLineTo(21f); moveTo(3f,6f); lineTo(4f,7f); lineTo(6f,4f); moveTo(3f,12f); lineTo(4f,13f); lineTo(6f,10f); moveTo(3f,18f); lineTo(4f,19f); lineTo(6f,16f) } }
     val MousePointer = icon("mouse-pointer") {
         strokePath {
             moveTo(5f, 3f)
@@ -71,28 +70,6 @@ internal object LucideIcons {
     val Scissors = icon("scissors") { strokePath { circle(6f,6f,3f); circle(6f,18f,3f); moveTo(8.12f,8.12f); lineTo(20f,20f); moveTo(8.12f,15.88f); lineTo(20f,4f); moveTo(12f,12f); lineTo(14.5f,14.5f) } }
     val TextCursorInput = icon("text-cursor-input") { strokePath { moveTo(12f,3f); verticalLineTo(21f); moveTo(8f,3f); horizontalLineTo(16f); moveTo(8f,21f); horizontalLineTo(16f); moveTo(3f,8f); horizontalLineTo(7f); moveTo(3f,8f); lineTo(5f,6f); moveTo(3f,8f); lineTo(5f,10f) } }
     val ArrowRight = icon("arrow-right") { strokePath { moveTo(5f,12f); horizontalLineTo(19f); moveTo(12f,5f); lineTo(19f,12f); lineTo(12f,19f) } }
-    val ArrowUp = icon("arrow-up") { strokePath { moveTo(12f,19f); verticalLineTo(5f); moveTo(5f,12f); lineTo(12f,5f); lineTo(19f,12f) } }
-    val ArrowDown = icon("arrow-down") { strokePath { moveTo(12f,5f); verticalLineTo(19f); moveTo(5f,12f); lineTo(12f,19f); lineTo(19f,12f) } }
-
-    val TextSelect = icon("text-select") {
-        strokePath {
-            moveTo(5f, 3f); curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
-            moveTo(19f, 3f); curveTo(20.1f, 3f, 21f, 3.9f, 21f, 5f)
-            moveTo(21f, 19f); curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f)
-            moveTo(5f, 21f); curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f)
-            moveTo(9f, 3f); horizontalLineTo(10f)
-            moveTo(9f, 21f); horizontalLineTo(10f)
-            moveTo(14f, 3f); horizontalLineTo(15f)
-            moveTo(14f, 21f); horizontalLineTo(15f)
-            moveTo(3f, 9f); verticalLineTo(10f)
-            moveTo(21f, 9f); verticalLineTo(10f)
-            moveTo(3f, 14f); verticalLineTo(15f)
-            moveTo(21f, 14f); verticalLineTo(15f)
-            moveTo(7f, 8f); horizontalLineTo(15f)
-            moveTo(7f, 12f); horizontalLineTo(17f)
-            moveTo(7f, 16f); horizontalLineTo(13f)
-        }
-    }
 
     val ArrowLeft = icon("arrow-left") {
         strokePath {

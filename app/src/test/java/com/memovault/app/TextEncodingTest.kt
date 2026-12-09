@@ -148,6 +148,7 @@ class SoraEditorLifecycleTest {
             android.view.View.MeasureSpec.makeMeasureSpec(1200, android.view.View.MeasureSpec.EXACTLY)
         )
         first.layout(0, 0, 800, 1200)
+        first.setLayoutBusy(false)
         assertTrue(first.isEditable)
         assertTrue(first.isEnabled)
         val inputConnection = first.onCreateInputConnection(EditorInfo())

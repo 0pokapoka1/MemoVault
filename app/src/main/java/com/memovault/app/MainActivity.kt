@@ -2551,40 +2551,16 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    val clipboardResult = runCatching {
-                                                        val clip = editor.clipboardManager.primaryClip
-                                                        clip?.takeIf {
-                                                            it.itemCount > 0 &&
-                                                                (it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-                                                                    it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML))
-                                                        }?.getItemAt(0)?.coerceToText(editor.context)?.toString()
-                                                    }
-                                                    val value = clipboardResult.getOrNull()
-                                                    when {
-                                                        clipboardResult.isFailure -> statusMessage = "Không thể đọc bộ nhớ tạm"
-                                                        value.isNullOrEmpty() -> statusMessage = "Bộ nhớ tạm không có văn bản"
-                                                        else -> {
-                                                            val pasted = runCatching {
-                                                                finalizeEditorComposition(editor)
-                                                                editor.requestFocus()
-                                                                val beforeText = editor.text.toString()
-                                                                val beforeCursor = editor.cursor.right().index
-                                                                val hadSelection = editor.cursor.isSelected
-                                                                // Sora's pasteText(CharSequence) is IME-backed and is a no-op
-                                                                // when no InputConnection exists (for example, with the keyboard hidden).
-                                                                // insertText writes through Sora's Content model and preserves its undo/cursor handling.
-                                                                editor.insertText(value, value.length)
-                                                                editor.text.toString() != beforeText ||
-                                                                    (hadSelection && !editor.cursor.isSelected) ||
-                                                                    editor.cursor.right().index != beforeCursor
-                                                            }.getOrDefault(false)
-                                                            if (pasted) {
-                                                                textSelectionMode = false
-                                                                statusMessage = "Đã dán văn bản"
-                                                            } else {
-                                                                statusMessage = "Không thể dán văn bản"
-                                                            }
-                                                        }
+                                                    val beforeText = editor.text.toString()
+                                                    finalizeEditorComposition(editor)
+                                                    editor.requestFocus()
+                                                    editor.pasteText()
+                                                    val pasted = editor.text.toString() != beforeText
+                                                    if (pasted) {
+                                                        textSelectionMode = false
+                                                        statusMessage = "Đã dán văn bản"
+                                                    } else {
+                                                        statusMessage = "Không có văn bản để dán"
                                                     }
                                                 } },
                                                 enabled = toolAvailability.canPaste,
@@ -2606,7 +2582,7 @@ private fun MemoVaultApp(
                                                     collapseEditorSelectionAtRight(editor)
                                                     textSelectionMode = !textSelectionMode
                                                 } },
-                                                enabled = toolAvailability.canMoveCursor,
+                                                enabled = toolAvailability.canSelect,
                                                 modifier = Modifier.size(44.dp)
                                             ) {
                                                 Icon(LucideIcons.SparkleFourPoint, "Chế độ chọn văn bản", Modifier.size(22.dp), tint = editorPalette.accent)

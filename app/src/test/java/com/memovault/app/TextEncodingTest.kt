@@ -84,10 +84,9 @@ class SoraEditorLifecycleTest {
     @Test
     fun undoRedoAndSelectionSurviveEditorRecreationWhenContentIsReused() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val retainedContent = Content("one two")
-        retainedContent.insert(0, 7, " three")
         val first = MemoVaultCodeEditor(activity)
-        first.setText(retainedContent, true, null)
+        first.setText("one two")
+        first.setEditable(true)
         val width = 800
         val height = 1200
         first.measure(
@@ -95,7 +94,9 @@ class SoraEditorLifecycleTest {
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
         )
         first.layout(0, 0, width, height)
+        first.text.insert(0, 7, " three")
         first.setSelectionRegion(0, 4, 0, 7, false)
+        val retainedContent = first.text
         first.restoreSelectionAnchor(0, 4)
 
         val expectedLeft = first.cursor.left
@@ -107,6 +108,11 @@ class SoraEditorLifecycleTest {
 
         val second = MemoVaultCodeEditor(activity)
         second.setText(retainedContent, true, null)
+        second.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
+        )
+        second.layout(0, 0, width, height)
         expectedAnchor?.let { second.restoreSelectionAnchor(it.first, it.second) }
         assertSame(retainedContent, second.text)
         assertTrue(second.canUndo())
@@ -133,6 +139,17 @@ class SoraEditorLifecycleTest {
         val first = MemoVaultCodeEditor(activity)
         first.setText(retainedContent, true, null)
         first.setEditable(true)
+        first.isEnabled = true
+        first.isFocusable = true
+        first.isFocusableInTouchMode = true
+        activity.setContentView(first)
+        first.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(800, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1200, android.view.View.MeasureSpec.EXACTLY)
+        )
+        first.layout(0, 0, 800, 1200)
+        assertTrue(first.isEditable)
+        assertTrue(first.isEnabled)
         val inputConnection = first.onCreateInputConnection(EditorInfo())
         assertNotNull(inputConnection)
         assertTrue(inputConnection!!.setComposingText("Tiếng", 1))

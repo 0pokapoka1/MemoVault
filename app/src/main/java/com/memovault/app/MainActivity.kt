@@ -46,11 +46,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import io.github.rosemoe.sora.widget.CodeEditor
-import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.SelectionMovement
 import io.github.rosemoe.sora.event.ContentChangeEvent
-import io.github.rosemoe.sora.event.DoubleClickEvent
-import io.github.rosemoe.sora.event.LongPressEvent
 
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -2303,9 +2300,6 @@ private fun MemoVaultApp(
                                         if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        props.reselectOnLongPress = false
-                                        props.dragSelectAfterLongPress = false
-                                        getComponent(EditorTextActionWindow::class.java).setEnabled(false)
                                         val savedScrollY = doc.scrollY
                                         if (savedScrollY > 0) {
                                             // Restore through Sora Editor's internal scroller, not Android View.scrollY.
@@ -2319,12 +2313,6 @@ private fun MemoVaultApp(
                                         }
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
-                                        subscribeEvent(LongPressEvent::class.java) { event, _ ->
-                                            event.intercept()
-                                        }
-                                        subscribeEvent(DoubleClickEvent::class.java) { event, _ ->
-                                            event.intercept()
-                                        }
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
                                             if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                                                 doc.savedState.value = false
@@ -2396,84 +2384,203 @@ private fun MemoVaultApp(
                         }
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                             if (showTextTools) {
-                                Row(
-                                    Modifier.fillMaxWidth().height(44.dp).background(editorPalette.toolbarBackground),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                    verticalAlignment = Alignment.CenterVertically
+                                BoxWithConstraints(
+                                    Modifier.fillMaxWidth().height(44.dp).background(editorPalette.toolbarBackground)
                                 ) {
+                                    val buttonSize = minOf(40.dp, maxWidth / 9 - 2.dp)
                                     val toolEditor = doc.editor
-                                    val hasSelection = remember(toolEditor, textSelectionRevision) { toolEditor?.cursor?.isSelected == true }
+                                    val hasSelection = remember(toolEditor, textSelectionRevision) {
+                                        toolEditor?.cursor?.isSelected == true
+                                    }
                                     val toolAvailability = resolveEditorTextToolAvailability(
                                         hasEditor = toolEditor != null,
                                         isEditing = isEditing,
                                         isWritable = !doc.isExternal || doc.externalCanWrite,
                                         hasSelection = hasSelection
                                     )
-                                    IconButton(onClick = { toolEditor?.let { editor -> finalizeEditorComposition(editor); editor.selectAll() }; textSelectionMode = false }, enabled = toolAvailability.canSelectAll, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ListChecks, "Chọn tất cả", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { editor ->
-                                        val cursor = editor.cursor
-                                        val selectedText = if (cursor.isSelected) extractSelectedEditorText(editor.text, cursor.left().index, cursor.right().index) else null
-                                        if (selectedText == null) {
-                                            statusMessage = "Chưa có văn bản được chọn"
-                                        } else if (selectedText.length > editor.props.clipboardTextLengthLimit) {
-                                            statusMessage = "Văn bản quá dài để sao chép"
-                                        } else {
-                                            val copied = runCatching { editor.clipboardManager.setPrimaryClip(android.content.ClipData.newPlainText("MemoVault", selectedText)) }.isSuccess
-                                            statusMessage = if (copied) "Đã sao chép văn bản" else "Không thể ghi vào bộ nhớ tạm"
-                                        }
-                                    } }, enabled = toolAvailability.canCopy, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.Copy, "Sao chép", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { editor ->
-                                        val clipboardResult = runCatching {
-                                            val clip = editor.clipboardManager.primaryClip
-                                            clip?.takeIf {
-                                                it.itemCount > 0 &&
-                                                    (it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-                                                        it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML))
-                                            }?.getItemAt(0)?.coerceToText(editor.context)?.toString()
-                                        }
-                                        val value = clipboardResult.getOrNull()
-                                        when {
-                                            clipboardResult.isFailure -> statusMessage = "Không thể đọc bộ nhớ tạm"
-                                            value.isNullOrEmpty() -> statusMessage = "Bộ nhớ tạm không có văn bản"
-                                            else -> {
-                                                editor.requestFocus()
-                                                finalizeEditorComposition(editor)
-                                                editor.insertText(value, value.length)
-                                                textSelectionMode = false
-                                                statusMessage = "Đã dán văn bản"
-                                            }
-                                        }
-                                    } }, enabled = toolAvailability.canPaste, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ClipboardPaste, "Dán", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { editor ->
-                                        finalizeEditorComposition(editor)
-                                        val cursor = editor.cursor
-                                        val selectedText = if (cursor.isSelected) extractSelectedEditorText(editor.text, cursor.left().index, cursor.right().index) else null
-                                        when {
-                                            selectedText == null -> statusMessage = "Chưa có văn bản được chọn"
-                                            selectedText.length > editor.props.clipboardTextLengthLimit -> statusMessage = "Văn bản quá dài để cắt"
-                                            else -> {
-                                                val copied = runCatching { editor.clipboardManager.setPrimaryClip(android.content.ClipData.newPlainText("MemoVault", selectedText)) }.isSuccess
-                                                if (copied && editor.cursor.isSelected) {
-                                                    editor.deleteText()
-                                                    textSelectionMode = false
-                                                    statusMessage = "Đã cắt văn bản"
-                                                } else {
-                                                    statusMessage = if (copied) "Vùng chọn đã thay đổi, chưa xóa văn bản" else "Không thể ghi vào bộ nhớ tạm; văn bản chưa bị xóa"
+                                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            Modifier.weight(1f).fillMaxHeight(),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                IconButton(
+                                                    onClick = { toolEditor?.let { editor ->
+                                                        val cursor = editor.cursor
+                                                        val selectedText = if (cursor.isSelected) {
+                                                            extractSelectedEditorText(editor.text, cursor.left().index, cursor.right().index)
+                                                        } else null
+                                                        when {
+                                                            selectedText == null -> statusMessage = "Chưa có văn bản được chọn"
+                                                            selectedText.length > editor.props.clipboardTextLengthLimit -> statusMessage = "Văn bản quá dài để sao chép"
+                                                            else -> {
+                                                                val copied = runCatching {
+                                                                    editor.clipboardManager.setPrimaryClip(
+                                                                        android.content.ClipData.newPlainText("MemoVault", selectedText)
+                                                                    )
+                                                                }.isSuccess
+                                                                statusMessage = if (copied) "Đã sao chép văn bản" else "Không thể ghi vào bộ nhớ tạm"
+                                                            }
+                                                        }
+                                                    } },
+                                                    enabled = toolAvailability.canCopy,
+                                                    modifier = Modifier.size(buttonSize)
+                                                ) {
+                                                    Icon(LucideIcons.Copy, "Sao chép", Modifier.size(22.dp), tint = editorPalette.accent)
+                                                }
+                                                IconButton(
+                                                    onClick = { toolEditor?.let { editor ->
+                                                        val clipboardResult = runCatching {
+                                                            val clip = editor.clipboardManager.primaryClip
+                                                            clip?.takeIf {
+                                                                it.itemCount > 0 &&
+                                                                    (it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                                                                        it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML))
+                                                            }?.getItemAt(0)?.coerceToText(editor.context)?.toString()
+                                                        }
+                                                        val value = clipboardResult.getOrNull()
+                                                        when {
+                                                            clipboardResult.isFailure -> statusMessage = "Không thể đọc bộ nhớ tạm"
+                                                            value.isNullOrEmpty() -> statusMessage = "Bộ nhớ tạm không có văn bản"
+                                                            else -> {
+                                                                val pasted = runCatching {
+                                                                    editor.requestFocus()
+                                                                    finalizeEditorComposition(editor)
+                                                                    // Use Sora's paste pipeline so the current selection/caret and IME stay synchronized.
+                                                                    editor.pasteText(value)
+                                                                }.isSuccess
+                                                                if (pasted) {
+                                                                    textSelectionMode = false
+                                                                    statusMessage = "Đã dán văn bản"
+                                                                } else {
+                                                                    statusMessage = "Không thể dán văn bản"
+                                                                }
+                                                            }
+                                                        }
+                                                    } },
+                                                    enabled = toolAvailability.canPaste,
+                                                    modifier = Modifier.size(buttonSize)
+                                                ) {
+                                                    Icon(LucideIcons.ClipboardPaste, "Dán", Modifier.size(22.dp), tint = editorPalette.accent)
+                                                }
+                                                IconButton(
+                                                    onClick = { toolEditor?.let { editor ->
+                                                        finalizeEditorComposition(editor)
+                                                        val cursor = editor.cursor
+                                                        val selectedText = if (cursor.isSelected) {
+                                                            extractSelectedEditorText(editor.text, cursor.left().index, cursor.right().index)
+                                                        } else null
+                                                        when {
+                                                            selectedText == null -> statusMessage = "Chưa có văn bản được chọn"
+                                                            selectedText.length > editor.props.clipboardTextLengthLimit -> statusMessage = "Văn bản quá dài để cắt"
+                                                            else -> {
+                                                                val copied = runCatching {
+                                                                    editor.clipboardManager.setPrimaryClip(
+                                                                        android.content.ClipData.newPlainText("MemoVault", selectedText)
+                                                                    )
+                                                                }.isSuccess
+                                                                if (copied && editor.cursor.isSelected) {
+                                                                    editor.deleteText()
+                                                                    textSelectionMode = false
+                                                                    statusMessage = "Đã cắt văn bản"
+                                                                } else {
+                                                                    statusMessage = if (copied) {
+                                                                        "Vùng chọn đã thay đổi, chưa xóa văn bản"
+                                                                    } else {
+                                                                        "Không thể ghi vào bộ nhớ tạm; văn bản chưa bị xóa"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    } },
+                                                    enabled = toolAvailability.canCut,
+                                                    modifier = Modifier.size(buttonSize)
+                                                ) {
+                                                    Icon(LucideIcons.Scissors, "Cắt", Modifier.size(22.dp), tint = editorPalette.accent)
                                                 }
                                             }
                                         }
-                                    } }, enabled = toolAvailability.canCut, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.Scissors, "Cắt", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { editor ->
-                                        finalizeEditorComposition(editor)
-                                        editor.requestFocus()
-                                        val anchor = editor.cursor.right()
-                                        editor.setSelection(anchor.line, anchor.column)
-                                        textSelectionMode = !textSelectionMode
-                                    } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.TextSelect, "Bật hoặc tắt chế độ chọn văn bản", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { finalizeEditorComposition(it); it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.LEFT) else it.moveSelection(SelectionMovement.LEFT) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { finalizeEditorComposition(it); it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.RIGHT) else it.moveSelection(SelectionMovement.RIGHT) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { finalizeEditorComposition(it); it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.UP) else it.moveSelection(SelectionMovement.UP) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowUp, "Lên", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { finalizeEditorComposition(it); it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.DOWN) else it.moveSelection(SelectionMovement.DOWN) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowDown, "Xuống", Modifier.size(22.dp), tint = editorPalette.accent) }
+                                        Box(
+                                            Modifier.weight(1f).fillMaxHeight(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                IconButton(
+                                                    onClick = { toolEditor?.let { editor ->
+                                                        finalizeEditorComposition(editor)
+                                                        editor.requestFocus()
+                                                        if (textSelectionMode) {
+                                                            editor.extendSelection(SelectionMovement.LEFT)
+                                                        } else {
+                                                            editor.moveSelection(SelectionMovement.LEFT)
+                                                        }
+                                                    } },
+                                                    enabled = toolAvailability.canMoveCursor,
+                                                    modifier = Modifier.size(buttonSize)
+                                                ) {
+                                                    Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(22.dp), tint = editorPalette.accent)
+                                                }
+                                                IconButton(
+                                                    onClick = { toolEditor?.let { editor ->
+                                                        finalizeEditorComposition(editor)
+                                                        editor.requestFocus()
+                                                        val anchor = editor.cursor.right()
+                                                        editor.setSelection(anchor.line, anchor.column)
+                                                        textSelectionMode = !textSelectionMode
+                                                    } },
+                                                    enabled = toolAvailability.canMoveCursor,
+                                                    modifier = Modifier.size(buttonSize)
+                                                ) {
+                                                    Icon(LucideIcons.MousePointer, "Chế độ chọn văn bản", Modifier.size(22.dp), tint = editorPalette.accent)
+                                                }
+                                                IconButton(
+                                                    onClick = { toolEditor?.let { editor ->
+                                                        finalizeEditorComposition(editor)
+                                                        editor.requestFocus()
+                                                        if (textSelectionMode) {
+                                                            editor.extendSelection(SelectionMovement.RIGHT)
+                                                        } else {
+                                                            editor.moveSelection(SelectionMovement.RIGHT)
+                                                        }
+                                                    } },
+                                                    enabled = toolAvailability.canMoveCursor,
+                                                    modifier = Modifier.size(buttonSize)
+                                                ) {
+                                                    Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(22.dp), tint = editorPalette.accent)
+                                                }
+                                            }
+                                        }
+                                        Box(
+                                            Modifier.weight(1f).fillMaxHeight(),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            IconButton(
+                                                onClick = { toolEditor?.let { editor ->
+                                                    val before = editor.text.toString()
+                                                    finalizeEditorComposition(editor)
+                                                    editor.requestFocus()
+                                                    editor.deleteText()
+                                                    val after = editor.text.toString()
+                                                    if (after != before) {
+                                                        textSelectionMode = false
+                                                        statusMessage = if (hasSelection) "Đã xóa văn bản được chọn" else "Đã xóa ký tự"
+                                                    } else {
+                                                        statusMessage = "Không có ký tự phía trước con trỏ"
+                                                    }
+                                                } },
+                                                enabled = toolAvailability.canDelete,
+                                                modifier = Modifier.size(buttonSize)
+                                            ) {
+                                                Icon(LucideIcons.FileX, "Xóa ký tự hoặc văn bản được chọn", Modifier.size(22.dp), tint = editorPalette.accent)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             HorizontalDivider(color = editorPalette.divider)

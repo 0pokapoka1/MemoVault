@@ -19,6 +19,24 @@ internal fun finalizeEditorComposition(editor: CodeEditor) {
     if (editor.hasComposingText()) editor.restartInput()
 }
 
+/**
+ * Delete the selected range or one preceding grapheme, without Sora's optional
+ * fast deletion of an entire blank/indented line.
+ */
+internal fun deletePreviousEditorCharacter(editor: CodeEditor) {
+    val props = editor.props
+    val previousDeleteEmptyLineFast = props.deleteEmptyLineFast
+    val previousDeleteMultiSpaces = props.deleteMultiSpaces
+    try {
+        props.deleteEmptyLineFast = false
+        props.deleteMultiSpaces = 1
+        editor.deleteText()
+    } finally {
+        props.deleteEmptyLineFast = previousDeleteEmptyLineFast
+        props.deleteMultiSpaces = previousDeleteMultiSpaces
+    }
+}
+
 internal data class EditorTextToolAvailability(
     val canCopy: Boolean,
     val canPaste: Boolean,

@@ -78,12 +78,25 @@ internal fun isWithinDirectory(root: File, candidate: File): Boolean = runCatchi
 internal fun hasSymbolicLinkInPath(candidate: File, allowedRoot: File): Boolean = runCatching {
     val candidatePath = candidate.toPath().toAbsolutePath().normalize()
     val rootPath = allowedRoot.toPath().toAbsolutePath().normalize()
-    if (!candidatePath.startsWith(rootPath)) return@runCatching true
-    var current = candidatePath
-    while (true) {
-        if (java.nio.file.Files.isSymbolicLink(current)) return@runCatching true
-        if (current == rootPath) return@runCatching false
-        current = current.parent ?: return@runCatching true
+    if (!candidatePath.startsWith(rootPath)) {
+        true
+    } else {
+        var current = candidatePath
+        var found = false
+        while (true) {
+            if (java.nio.file.Files.isSymbolicLink(current)) {
+                found = true
+                break
+            }
+            if (current == rootPath) break
+            val parent = current.parent
+            if (parent == null) {
+                found = true
+                break
+            }
+            current = parent
+        }
+        found
     }
 }.getOrDefault(true)
 /** Keeps legacy saved file-theme values readable in the theme manager. */

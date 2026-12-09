@@ -2565,11 +2565,12 @@ private fun MemoVaultApp(
                                                     val before = editor.text.toString()
                                                     finalizeEditorComposition(editor)
                                                     editor.requestFocus()
-                                                    editor.deleteText()
+                                                    val hadSelection = editor.cursor.isSelected
+                                                    deletePreviousEditorCharacter(editor)
                                                     val after = editor.text.toString()
                                                     if (after != before) {
                                                         textSelectionMode = false
-                                                        statusMessage = if (hasSelection) "Đã xóa văn bản được chọn" else "Đã xóa ký tự"
+                                                        statusMessage = if (hadSelection) "Đã xóa văn bản được chọn" else "Đã xóa ký tự"
                                                     } else {
                                                         statusMessage = "Không có ký tự phía trước con trỏ"
                                                     }

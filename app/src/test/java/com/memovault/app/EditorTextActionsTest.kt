@@ -30,14 +30,15 @@ class EditorTextActionsTest {
     }
 
     @Test
-    fun readOnlyEditorAllowsSelectionAndCopyButNotPasteOrCut() {
+    fun readOnlyEditorAllowsCursorMovementButDisablesSelectionAndEditingActions() {
         assertEquals(
             EditorTextToolAvailability(
                 canCopy = true,
                 canPaste = false,
                 canCut = false,
                 canDelete = false,
-                canMoveCursor = true
+                canMoveCursor = true,
+                canSelect = false
             ),
             resolveEditorTextToolAvailability(
                 hasEditor = true,
@@ -59,12 +60,13 @@ class EditorTextActionsTest {
         assertEquals(true, availability.canMoveCursor)
         assertEquals(false, availability.canPaste)
         assertEquals(false, availability.canDelete)
+        assertEquals(false, availability.canSelect)
     }
 
     @Test
     fun editableWritableEditorAllowsAllActionsWhenSelectionExists() {
         assertEquals(
-            EditorTextToolAvailability(canCopy = true, canPaste = true, canCut = true, canDelete = true, canMoveCursor = true),
+            EditorTextToolAvailability(canCopy = true, canPaste = true, canCut = true, canDelete = true, canMoveCursor = true, canSelect = true),
             resolveEditorTextToolAvailability(
                 hasEditor = true,
                 isEditing = true,
@@ -82,7 +84,8 @@ class EditorTextActionsTest {
                 canPaste = true,
                 canCut = false,
                 canDelete = true,
-                canMoveCursor = true
+                canMoveCursor = true,
+                canSelect = true
             ),
             resolveEditorTextToolAvailability(
                 hasEditor = true,
@@ -96,7 +99,7 @@ class EditorTextActionsTest {
     @Test
     fun editableEditorWithoutWritePermissionCannotModifyText() {
         assertEquals(
-            EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = true),
+            EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = true, canSelect = false),
             resolveEditorTextToolAvailability(
                 hasEditor = true,
                 isEditing = true,
@@ -109,7 +112,7 @@ class EditorTextActionsTest {
     @Test
     fun missingEditorDisablesEveryAction() {
         assertEquals(
-            EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = false),
+            EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = false, canSelect = false),
             resolveEditorTextToolAvailability(
                 hasEditor = false,
                 isEditing = true,

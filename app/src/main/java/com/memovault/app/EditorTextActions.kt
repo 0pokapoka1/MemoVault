@@ -39,9 +39,7 @@ internal fun deletePreviousEditorCharacter(editor: CodeEditor) {
 }
 
 internal data class EditorTextToolAvailability(
-    val canCopy: Boolean,
     val canPaste: Boolean,
-    val canCut: Boolean,
     val canDelete: Boolean,
     val canMoveCursor: Boolean,
     val canSelect: Boolean
@@ -50,14 +48,11 @@ internal data class EditorTextToolAvailability(
 internal fun resolveEditorTextToolAvailability(
     hasEditor: Boolean,
     isEditing: Boolean,
-    isWritable: Boolean,
-    hasSelection: Boolean
+    isWritable: Boolean
 ): EditorTextToolAvailability {
     val canModifyText = hasEditor && isEditing && isWritable
     return EditorTextToolAvailability(
-        canCopy = hasEditor && hasSelection,
         canPaste = canModifyText,
-        canCut = canModifyText && hasSelection,
         canDelete = canModifyText,
         canMoveCursor = hasEditor,
         canSelect = canModifyText

@@ -2570,7 +2570,10 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    moveEditorCursor(editor, SelectionMovement.LEFT, textSelectionMode)
+                                                    finalizeEditorComposition(editor)
+                                                    editor.requestFocus()
+                                                    if (textSelectionMode) editor.extendSelection(SelectionMovement.LEFT)
+                                                    else editor.moveSelection(SelectionMovement.LEFT)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
                                                 modifier = Modifier.size(44.dp)
@@ -2579,7 +2582,10 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    collapseEditorSelectionAtRight(editor)
+                                                    finalizeEditorComposition(editor)
+                                                    editor.requestFocus()
+                                                    val anchor = editor.cursor.right()
+                                                    editor.setSelection(anchor.line, anchor.column)
                                                     textSelectionMode = !textSelectionMode
                                                 } },
                                                 enabled = toolAvailability.canSelect,
@@ -2589,7 +2595,10 @@ private fun MemoVaultApp(
                                             }
                                             IconButton(
                                                 onClick = { toolEditor?.let { editor ->
-                                                    moveEditorCursor(editor, SelectionMovement.RIGHT, textSelectionMode)
+                                                    finalizeEditorComposition(editor)
+                                                    editor.requestFocus()
+                                                    if (textSelectionMode) editor.extendSelection(SelectionMovement.RIGHT)
+                                                    else editor.moveSelection(SelectionMovement.RIGHT)
                                                 } },
                                                 enabled = toolAvailability.canMoveCursor,
                                                 modifier = Modifier.size(44.dp)

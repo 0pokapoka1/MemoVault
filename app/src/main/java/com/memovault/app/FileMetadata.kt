@@ -195,3 +195,6 @@ internal fun containsRecycleDirectory(root: File, isAllowed: (File) -> Boolean):
 internal fun isInsideRecycleDirectory(path: File): Boolean = runCatching {
     path.canonicalPath.split(File.separatorChar).any { it.equals(".recycle", ignoreCase = true) }
 }.getOrDefault(true)
+
+/** Stable SharedPreferences key for a creation timestamp retained across atomic saves. */
+internal fun fileCreationTimeKey(path: String): String = "file_created_at:$path"

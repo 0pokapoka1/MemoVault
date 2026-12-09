@@ -112,6 +112,13 @@ class FileMetadataTest {
     }
 
     @Test
+    fun creationTimeMetadataKeysAreScopedToTheExactFilePath() {
+        assertEquals("file_created_at:/notes/a.txt", fileCreationTimeKey("/notes/a.txt"))
+        assertEquals("file_created_at:/notes/folder/a.txt", fileCreationTimeKey("/notes/folder/a.txt"))
+        assertEquals(false, fileCreationTimeKey("/notes/a.txt") == fileCreationTimeKey("/notes/folder/a.txt"))
+    }
+
+    @Test
     fun savedThemeResolutionPreservesCurrentAndLegacyThemeValues() {
         assertEquals("Default", resolveSavedFileTheme("Default"))
         assertEquals("Custom|#112233|#DDEEFF", resolveSavedFileTheme("Custom|#112233|#DDEEFF"))

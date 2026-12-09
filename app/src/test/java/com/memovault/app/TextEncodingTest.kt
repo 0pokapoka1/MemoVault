@@ -1,6 +1,7 @@
 package com.memovault.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.charset.Charset
 
@@ -42,5 +43,26 @@ class TextEncodingTest {
         assertEquals(body, decoded.first)
         assertEquals(Charsets.UTF_8, decoded.second.charset)
         assertEquals(0, decoded.second.bom.size)
+    }
+    @Test
+    fun rejectsMalformedUtf8InsteadOfSilentlyReplacingBytes() {
+        val malformed = byteArrayOf(0x54, 0x69, 0xE1.toByte(), 0x28, 0x6E, 0x67)
+        try {
+            decodeTextBytes(malformed)
+            throw AssertionError("Malformed UTF-8 must be rejected")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message.orEmpty().contains("dữ liệu không hợp lệ"))
+        }
+    }
+
+    @Test
+    fun rejectsMalformedUtf16InsteadOfSilentlyReplacingCodeUnits() {
+        val malformed = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0xD8.toByte())
+        try {
+            decodeTextBytes(malformed)
+            throw AssertionError("Malformed UTF-16 must be rejected")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message.orEmpty().contains("dữ liệu không hợp lệ"))
+        }
     }
 }

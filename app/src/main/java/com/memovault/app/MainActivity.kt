@@ -139,7 +139,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1041,11 +1040,27 @@ private fun MemoVaultApp(
         return file.takeIf { it.isDirectory && isAllowedDevicePath(it) }
     }
 
+    fun stableFileCreationTime(file: File): Long? {
+        val key = fileCreationTimeKey(file.absolutePath)
+        themePrefs.getLong(key, 0L).takeIf { it > 0L }?.let { return it }
+        val created = runCatching {
+            java.nio.file.Files.readAttributes(
+                file.toPath(),
+                java.nio.file.attribute.BasicFileAttributes::class.java
+            ).creationTime().toMillis()
+        }.getOrNull()?.takeIf { it > 0L } ?: return null
+        themePrefs.edit().putLong(key, created).apply()
+        return created
+    }
+
     fun removeExternalMetadata(uris: List<Uri>) {
         if (uris.isEmpty()) return
         val editor = themePrefs.edit()
         val removePins = uris.map { "external:$it" }.toSet()
-        uris.forEach { uri -> editor.remove("external_theme:$uri").remove("memo_icon:external:$uri") }
+        uris.forEach { uri ->
+            editor.remove("external_theme:$uri").remove("memo_icon:external:$uri")
+            uri.path?.let { editor.remove(fileCreationTimeKey(it)) }
+        }
         editor.apply()
         if (pinnedMemoKeys.any { it in removePins }) {
             pinnedMemoKeys = pinnedMemoKeys - removePins
@@ -1196,6 +1211,10 @@ private fun MemoVaultApp(
             themePrefs.getString("memo_icon:external:${old.uri}", null)?.let {
                 editor.remove("memo_icon:external:${old.uri}").putString("memo_icon:external:${new.uri}", it)
             }
+            val oldCreatedKey = fileCreationTimeKey(old.absolutePath)
+            val newCreatedKey = fileCreationTimeKey(new.absolutePath)
+            val createdAt = themePrefs.getLong(oldCreatedKey, 0L)
+            if (createdAt > 0L) editor.remove(oldCreatedKey).putLong(newCreatedKey, createdAt)
         }
         editor.apply()
         migratePinnedMemoKeys("external:${source.uri}", "external:${target.uri}", source.isDirectory)
@@ -1456,12 +1475,16 @@ private fun MemoVaultApp(
                     if (uri != null) {
                         if (uri.scheme == "file") {
                             val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
+                            stableFileCreationTime(externalFile)
                             saveTextSafely(externalFile, text, encodingAtStart)
                         } else {
                             writeContentUriSafely(uri, text, encodingAtStart)
                         }
                         saveTextSafely(doc.file, text, encodingAtStart)
-                    } else saveTextSafely(doc.file, text, encodingAtStart)
+                    } else {
+                        stableFileCreationTime(doc.file)
+                        saveTextSafely(doc.file, text, encodingAtStart)
+                    }
                 }
                 doc.savedText.value = text
                 val currentText = doc.editor?.text?.toString() ?: doc.textState.value
@@ -1551,10 +1574,22 @@ private fun MemoVaultApp(
                 mappings.add(Triple("memo_icon:internal:${oldPath.absolutePath}", "memo_icon:internal:${newPath.absolutePath}", value))
             }
         }
-        if (mappings.isNotEmpty()) {
+        val creationMappings = mutableListOf<Pair<String, String>>()
+        collectFileTreePaths(target).forEach { newPath ->
+            val relativePath = newPath.relativeTo(target).path
+            val oldPath = if (relativePath.isEmpty() || relativePath == ".") source else File(source, relativePath)
+            val oldKey = fileCreationTimeKey(oldPath.absolutePath)
+            val newKey = fileCreationTimeKey(newPath.absolutePath)
+            if (themePrefs.getLong(oldKey, 0L) > 0L) creationMappings.add(oldKey to newKey)
+        }
+        if (mappings.isNotEmpty() || creationMappings.isNotEmpty()) {
             val editor = themePrefs.edit()
             mappings.forEach { (oldKey, newKey, value) ->
                 editor.remove(oldKey).putString(newKey, value)
+            }
+            creationMappings.forEach { (oldKey, newKey) ->
+                val createdAt = themePrefs.getLong(oldKey, 0L)
+                if (createdAt > 0L) editor.remove(oldKey).putLong(newKey, createdAt)
             }
             editor.apply()
         }
@@ -1569,6 +1604,7 @@ private fun MemoVaultApp(
         keys.forEach {
             editor.remove(it)
             editor.remove("memo_icon:internal:$it")
+            editor.remove(fileCreationTimeKey(it))
         }
         editor.apply()
         val removedPins = keys.map { "internal:$it" }.toSet()
@@ -1631,11 +1667,17 @@ private fun MemoVaultApp(
                                 pinnedMemoKeys = pinnedMemoKeys + "external:$targetUri"
                                 persistPinnedMemoKeys()
                             }
+                            if (clipboardIsCut) {
+                                stableFileCreationTime(src)?.let { createdAt ->
+                                    themePrefs.edit().putLong(fileCreationTimeKey(createdTarget!!.absolutePath), createdAt).apply()
+                                }
+                            }
                         }
                         completed.add(src)
                         if (clipboardIsCut) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
-                                themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}").apply()
+                                themePrefs.edit().remove(src.absolutePath).remove("memo_icon:internal:${src.absolutePath}")
+                                    .remove(fileCreationTimeKey(src.absolutePath)).apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "internal:${src.absolutePath}"
                                 persistPinnedMemoKeys()
                             } else moveDeleteFailed = true
@@ -1724,10 +1766,15 @@ private fun MemoVaultApp(
                             pinnedMemoKeys = pinnedMemoKeys + "internal:${dst.absolutePath}"
                             persistPinnedMemoKeys()
                         }
+                        val sourceCreatedAt = if (clipboardIsCut) sourcePath?.let(::stableFileCreationTime) else null
+                        if (sourceCreatedAt != null) {
+                            themePrefs.edit().putLong(fileCreationTimeKey(dst.absolutePath), sourceCreatedAt).apply()
+                        }
                         completedExternal.add(src)
                         if (clipboardIsCut) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
-                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri").apply()
+                                themePrefs.edit().remove("external_theme:$oldUri").remove("memo_icon:external:$oldUri")
+                                    .remove(fileCreationTimeKey(sourcePath!!.absolutePath)).apply()
                                 pinnedMemoKeys = pinnedMemoKeys - "external:$oldUri"
                                 persistPinnedMemoKeys()
                             } else moveDeleteFailed = true
@@ -3171,9 +3218,7 @@ private fun MemoVaultApp(
     if (infoFile != null) {
         val file = infoFile!!
         val dateFormat = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
-        val created = runCatching {
-            java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).creationTime().toMillis()
-        }.getOrNull()?.takeIf { it > 0L }
+        val created = stableFileCreationTime(file)
         val modified = file.lastModified().takeIf { it > 0L }
         AlertDialog(
             onDismissRequest = { infoFile = null },
@@ -3196,6 +3241,7 @@ private fun MemoVaultApp(
     if (infoExternal != null) {
         val item = infoExternal!!
         val dateFormat = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
+        val created = stableFileCreationTime(item)
         val modified = item.lastModified().takeIf { it > 0L }
         AlertDialog(
             onDismissRequest = { infoExternal = null },
@@ -3203,7 +3249,7 @@ private fun MemoVaultApp(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Tên: ${displayEntryName(item.name, item.isDirectory)}")
-                    Text("Ngày tạo: Không khả dụng trên Android")
+                    Text("Ngày tạo: ${created?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
                     Text("Chỉnh sửa: ${modified?.let { dateFormat.format(java.util.Date(it)) } ?: "Không khả dụng"}")
                     Text("Dung lượng: ${if (item.isDirectory) "Thư mục" else formatFileSize(item.length())}")
                     Text("Định dạng: ${if (item.isDirectory) "Thư mục" else item.extension.uppercase().ifBlank { "TXT" }}")

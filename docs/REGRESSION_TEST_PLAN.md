@@ -37,12 +37,12 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ED-11 | Save/close/reopen; saved and unsaved-change states remain correct. | Device — pending |
 | ED-12 | Verify the activity uses `adjustResize`, the editor modifier order matches the known-good baseline, and no extra IME padding or manual caret-scroll workaround is present. | Source audit — restored; device — pending |
 
-| ED-13 | Open the floating toolbar; verify the UTF toggle still shows/hides it. Long-press the 48 dp grip for more than 1 second, drag horizontally/vertically to all content edges, and verify it stays inside the editor area. Position resets after closing/reopening the memo. | Source update included — device pending |
-| ED-14 | In READ mode, tap Left/Right repeatedly at the start, middle, end, and across line breaks. Verify the caret moves and remains visible without opening the keyboard. Toggle selection mode and extend/collapse a selection in both directions. | Source update included — device pending |
-| ED-15 | In EDIT mode, verify Left/Right move the caret and selection mode extends from a stable anchor; verify button taps are not interpreted as drag gestures. | Source update included — device pending |
-| ED-16 | Paste plain text and multi-line Vietnamese/emoji text with the keyboard both visible and hidden; replace a selection; verify exact inserted content, cursor position, saved state, and Undo. | Source update included — device pending |
-| ED-17 | Delete one character at a time, a selected range, emoji/combined characters, and characters around line breaks/indentation. Verify no whole blank/indented line is unexpectedly removed and Undo restores the exact text. | Existing Sora deletion path retained — device pending |
-| ED-18 | In READ mode, verify Paste and Delete remain disabled while cursor movement and selection remain available. | Existing availability rules retained — automated test present; device pending |
+| ED-13 | Open the editor footer and verify the approved controls are present in order: cursor-left, cursor-right, Paste, Edit/Save as appropriate, and the file-options menu. No floating toolbar or drag handle is shown. | Restored Build #656 footer — device pending |
+| ED-14 | In READ and EDIT modes, tap < and > repeatedly at the beginning, middle, end, and across line breaks. Verify caret movement is stable and does not unexpectedly change text. | Original Sora cursor movement retained — device pending |
+| ED-15 | Select text with normal Sora gestures, then use < and > to adjust the selection/caret in both directions. Verify selection anchor behavior and no accidental drag gesture. | Device — pending |
+| ED-16 | Paste plain text and multi-line Vietnamese/emoji text with the keyboard visible and hidden; replace a selection; verify exact inserted content, cursor position, saved state, and Undo. | Paste action retained — device pending |
+| ED-17 | Save, close, and reopen a memo after typing, pasting, and moving the caret. Verify no text loss, duplication, or unexpected selection. | Device — pending |
+| ED-18 | Verify Sora's implicit composing underline is hidden while IME composition and normal text input continue to work. | Transparent composing underline fix retained — device pending |
 
 ## B. Memo creation, identity, icons, and layout
 
@@ -109,9 +109,9 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 
 | ID | Check | Status |
 |---|---|---|
-| EN-01 | UTF-8 without BOM is decoded correctly. | Automated — pass; device save/reopen — pending |
-| EN-02 | UTF-8 BOM is decoded correctly. | Automated — pass; device save/reopen — pending |
-| EN-03 | UTF-16 LE and UTF-16 BE are decoded correctly. | Automated — pass; device save/reopen — pending |
+| EN-01 | UTF-8 without BOM is decoded strictly; malformed byte sequences are rejected without silently replacing characters or opening an overwriteable empty buffer. | Automated — pass; device save/reopen — pending |
+| EN-02 | UTF-8 BOM is decoded strictly; malformed byte sequences are rejected without silently replacing characters. | Automated — pass; device save/reopen — pending |
+| EN-03 | UTF-16 LE and UTF-16 BE are decoded strictly; malformed code units are rejected without silent replacement. | Automated — pass; device save/reopen — pending |
 | EN-04 | LF and CRLF line endings are identified and preserved on save. | Device — pending |
 | EN-05 | Open a TXT from Android file manager via View/Edit/Share intent; correct document opens. | Device — pending |
 | EN-06 | Export creates a TXT copy in the selected writable destination and refreshes the correct browser list without leaving MemoVault. | Device — pending |
@@ -205,3 +205,12 @@ These cases are added for the current maintenance batch. They are **not marked p
 - Both decimal point and decimal comma are accepted. Division by zero, malformed expressions, and non-finite results are rejected.
 - The four most recent calculations can be recalled while the dialog is open. Closing the dialog discards its expression and history; no calculator data is persisted.
 - Automated parser coverage is in CalculatorExpressionTest.kt. Verify the compact dialog layout and keypad interactions in the final device pass.
+
+
+## N. File creation-time preservation
+
+- Internal and directly browsed device-storage entries retain a creation timestamp in app metadata before an atomic save replaces the underlying filesystem entry.
+- Creation timestamps move with internal and external rename/move operations. A copied item receives its own filesystem creation timestamp; it does not inherit the source's creation timestamp.
+- The modified timestamp continues to reflect the last successful content save.
+- Existing files whose filesystem creation timestamp was already reset by an earlier atomic replacement cannot have their original creation time reconstructed; the first timestamp captured by this update becomes the retained baseline.
+- Content-provider `content://` items do not expose a reliable creation timestamp through the generic provider contract. MemoVault must continue to show that value as unavailable rather than substituting the modification time.

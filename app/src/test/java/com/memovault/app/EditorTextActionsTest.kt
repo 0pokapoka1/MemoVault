@@ -62,6 +62,25 @@ class EditorTextActionsTest {
     }
 
     @Test
+    fun editableWritableEditorWithoutSelectionCanDeleteAndPasteButNotCopyOrCut() {
+        assertEquals(
+            EditorTextToolAvailability(
+                canCopy = false,
+                canPaste = true,
+                canCut = false,
+                canDelete = true,
+                canMoveCursor = true
+            ),
+            resolveEditorTextToolAvailability(
+                hasEditor = true,
+                isEditing = true,
+                isWritable = true,
+                hasSelection = false
+            )
+        )
+    }
+
+    @Test
     fun editableEditorWithoutWritePermissionCannotModifyText() {
         assertEquals(
             EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = true),

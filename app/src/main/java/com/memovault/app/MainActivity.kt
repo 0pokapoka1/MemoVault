@@ -2428,6 +2428,7 @@ private fun MemoVaultApp(
                                             else editorPalette.secondaryText.copy(alpha = 0.45f)
                                     )
                                 }
+                                Spacer(Modifier.width(6.dp))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Text(
                                     "Edit",

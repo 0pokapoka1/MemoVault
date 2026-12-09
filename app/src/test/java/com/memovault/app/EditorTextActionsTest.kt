@@ -33,10 +33,10 @@ class EditorTextActionsTest {
     fun readOnlyEditorAllowsSelectionAndCopyButNotPasteOrCut() {
         assertEquals(
             EditorTextToolAvailability(
-                canSelectAll = true,
                 canCopy = true,
                 canPaste = false,
                 canCut = false,
+                canDelete = false,
                 canMoveCursor = true
             ),
             resolveEditorTextToolAvailability(
@@ -51,7 +51,7 @@ class EditorTextActionsTest {
     @Test
     fun editableWritableEditorAllowsAllActionsWhenSelectionExists() {
         assertEquals(
-            EditorTextToolAvailability(true, true, true, true, true),
+            EditorTextToolAvailability(canCopy = true, canPaste = true, canCut = true, canDelete = true, canMoveCursor = true),
             resolveEditorTextToolAvailability(
                 hasEditor = true,
                 isEditing = true,
@@ -64,7 +64,7 @@ class EditorTextActionsTest {
     @Test
     fun editableEditorWithoutWritePermissionCannotModifyText() {
         assertEquals(
-            EditorTextToolAvailability(true, false, false, false, true),
+            EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = true),
             resolveEditorTextToolAvailability(
                 hasEditor = true,
                 isEditing = true,
@@ -77,7 +77,7 @@ class EditorTextActionsTest {
     @Test
     fun missingEditorDisablesEveryAction() {
         assertEquals(
-            EditorTextToolAvailability(false, false, false, false, false),
+            EditorTextToolAvailability(canCopy = false, canPaste = false, canCut = false, canDelete = false, canMoveCursor = false),
             resolveEditorTextToolAvailability(
                 hasEditor = false,
                 isEditing = true,

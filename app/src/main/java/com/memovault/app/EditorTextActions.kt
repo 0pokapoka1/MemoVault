@@ -1,16 +1,6 @@
 package com.memovault.app
 
 import io.github.rosemoe.sora.widget.CodeEditor
-import io.github.rosemoe.sora.widget.SelectionMovement
-
-/**
- * Clipboard extraction for Sora uses UTF-16 offsets, matching CharSequence indices.
- * Returns null for a collapsed or invalid range instead of copying an unrelated line.
- */
-internal fun extractSelectedEditorText(content: CharSequence, start: Int, end: Int): String? {
-    if (start < 0 || end <= start || end > content.length) return null
-    return content.subSequence(start, end).toString()
-}
 
 /**
  * Commit any active IME composing span before toolbar actions move or replace the cursor.

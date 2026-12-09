@@ -1878,9 +1878,13 @@ private fun MemoVaultApp(
         } else if (!showExternal && clipboardFiles.isNotEmpty()) {
             clipboardFiles.toList().forEach { src ->
                 val dst = File(currentFolder, src.name)
-                val affectedDocs = tabs.filter { doc -> doc.file.absolutePath == src.absolutePath || (src.isDirectory && doc.file.absolutePath.startsWith(src.absolutePath + File.separator)) }
+                val affectedDocs = tabs.filter { doc -> isSameOrDescendantPath(src, doc.file) }
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
-                if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
+                val savingCut = clipboardIsCut && affectedDocs.any { it.saveMutex.isLocked }
+                val openFolderCut = clipboardIsCut && src.isDirectory && affectedDocs.isNotEmpty()
+                if (openFolderCut) blockedReason = "Hãy đóng các ghi chú đang mở trong thư mục ${src.name} trước khi di chuyển"
+                else if (savingCut) blockedReason = "Đang lưu một ghi chú trong ${src.name}; hãy thử lại sau"
+                else if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
                 else if (!isSafeChildName(src.name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root) }) {
@@ -2840,30 +2844,53 @@ private fun MemoVaultApp(
                     onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedExternalFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
-                        val dirtyExternal = selectedExternalFiles.firstOrNull { item ->
-                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) && !doc.savedState.value }
+                        val selection = topLevelFileSelection(selectedExternalFiles.toList())
+                        val invalidRoot = selection.firstOrNull(::isExternalRootFolder)
+                        val unsafeTree = selection.firstOrNull { externalTreePaths(it) == null }
+                        val savingExternal = selection.firstOrNull { item ->
+                            tabs.any { doc ->
+                                doc.isExternal && doc.externalUri?.path?.let { isSameOrDescendantPath(item, File(it)) } == true &&
+                                    doc.saveMutex.isLocked
+                            }
                         }
-                        if (selectedExternalFiles.any(::isExternalRootFolder)) statusMessage = "Không thể sao chép trực tiếp Documents hoặc Download"
-                        else if (dirtyExternal != null) statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi sao chép"
-                        else {
-                            clipboardFiles.clear(); clipboardExternalFiles.clear()
-                            clipboardExternalFiles.addAll(selectedExternalFiles)
-                            clipboardIsCut = false; selectedExternalFiles.clear()
-                            statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                        val dirtyExternal = selection.firstOrNull { item ->
+                            tabs.any { doc ->
+                                doc.isExternal && doc.externalUri?.path?.let { isSameOrDescendantPath(item, File(it)) } == true &&
+                                    !doc.savedState.value
+                            }
+                        }
+                        when {
+                            invalidRoot != null -> statusMessage = "Không thể sao chép trực tiếp Documents hoặc Download"
+                            unsafeTree != null -> statusMessage = "Không thể sao chép thư mục có liên kết tượng trưng hoặc nội dung không thể truy cập đầy đủ"
+                            savingExternal != null -> statusMessage = "Đang lưu ${savingExternal.name}; hãy thử lại sau"
+                            dirtyExternal != null -> statusMessage = "Hãy lưu ${dirtyExternal.name} trước khi sao chép"
+                            else -> {
+                                clipboardFiles.clear(); clipboardExternalFiles.clear()
+                                clipboardExternalFiles.addAll(selection)
+                                clipboardIsCut = false; selectedExternalFiles.clear()
+                                statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                            }
                         }
                     },
                     onCut = {
-                        val invalidRoot = selectedExternalFiles.any(::isExternalRootFolder)
-                        val openExternal = selectedExternalFiles.firstOrNull { item ->
-                            tabs.any { doc -> doc.isExternal && (doc.externalUri == item.uri || (item.isDirectory && doc.externalUri?.path?.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator) == true)) }
+                        val selection = topLevelFileSelection(selectedExternalFiles.toList())
+                        val invalidRoot = selection.firstOrNull(::isExternalRootFolder)
+                        val unsafeTree = selection.firstOrNull { externalTreePaths(it) == null }
+                        val openExternal = selection.firstOrNull { item ->
+                            tabs.any { doc ->
+                                doc.isExternal && doc.externalUri?.path?.let { isSameOrDescendantPath(item, File(it)) } == true
+                            }
                         }
-                        if (invalidRoot) statusMessage = "Không thể cắt trực tiếp Documents hoặc Download"
-                        else if (openExternal != null) statusMessage = "Hãy đóng ${openExternal.name} trước khi di chuyển"
-                        else {
-                            clipboardFiles.clear(); clipboardExternalFiles.clear()
-                            clipboardExternalFiles.addAll(selectedExternalFiles)
-                            clipboardIsCut = true; selectedExternalFiles.clear()
-                            statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                        when {
+                            invalidRoot != null -> statusMessage = "Không thể cắt trực tiếp Documents hoặc Download"
+                            unsafeTree != null -> statusMessage = "Không thể di chuyển thư mục có liên kết tượng trưng hoặc nội dung không thể truy cập đầy đủ"
+                            openExternal != null -> statusMessage = "Hãy đóng ${openExternal.name} trước khi di chuyển"
+                            else -> {
+                                clipboardFiles.clear(); clipboardExternalFiles.clear()
+                                clipboardExternalFiles.addAll(selection)
+                                clipboardIsCut = true; selectedExternalFiles.clear()
+                                statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                            }
                         }
                     },
                     onPaste = { pasteClipboard(); showActionMenu = false },
@@ -3088,21 +3115,47 @@ private fun MemoVaultApp(
                     onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
-                        val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
-                        if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép"
-                        else {
-                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles)
-                            clipboardIsCut = false; selectedFiles.clear()
-                            statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                        val selection = topLevelFileSelection(selectedFiles.toList())
+                        val unsafeTree = selection.firstOrNull { !isSafeInternalTreeForMutation(it, root) }
+                        val saving = selection.firstOrNull { item ->
+                            tabs.any { doc -> isSameOrDescendantPath(item, doc.file) && doc.saveMutex.isLocked }
+                        }
+                        val dirty = selection.firstOrNull { item ->
+                            tabs.any { doc -> isSameOrDescendantPath(item, doc.file) && !doc.savedState.value }
+                        }
+                        when {
+                            unsafeTree != null -> statusMessage = "Không thể sao chép mục chứa .recycle, liên kết tượng trưng hoặc nội dung không thể truy cập đầy đủ"
+                            saving != null -> statusMessage = "Đang lưu ${saving.name}; hãy thử lại sau"
+                            dirty != null -> statusMessage = "Hãy lưu ${dirty.name} trước khi sao chép"
+                            else -> {
+                                clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selection)
+                                clipboardIsCut = false; selectedFiles.clear()
+                                statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
+                            }
                         }
                     },
                     onCut = {
-                        val dirty = selectedFiles.firstOrNull { f -> tabs.any { d -> !d.savedState.value && (d.file.absolutePath == f.absolutePath || (f.isDirectory && d.file.absolutePath.startsWith(f.absolutePath + File.separator))) } }
-                        if (dirty != null) statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển"
-                        else {
-                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selectedFiles)
-                            clipboardIsCut = true; selectedFiles.clear()
-                            statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                        val selection = topLevelFileSelection(selectedFiles.toList())
+                        val unsafeTree = selection.firstOrNull { !isSafeInternalTreeForMutation(it, root) }
+                        val saving = selection.firstOrNull { item ->
+                            tabs.any { doc -> isSameOrDescendantPath(item, doc.file) && doc.saveMutex.isLocked }
+                        }
+                        val openFolder = selection.firstOrNull { item ->
+                            item.isDirectory && tabs.any { doc -> isSameOrDescendantPath(item, doc.file) }
+                        }
+                        val dirty = selection.firstOrNull { item ->
+                            tabs.any { doc -> isSameOrDescendantPath(item, doc.file) && !doc.savedState.value }
+                        }
+                        when {
+                            unsafeTree != null -> statusMessage = "Không thể di chuyển mục chứa .recycle, liên kết tượng trưng hoặc nội dung không thể truy cập đầy đủ"
+                            openFolder != null -> statusMessage = "Hãy đóng các ghi chú đang mở trong thư mục ${openFolder.name} trước khi di chuyển"
+                            saving != null -> statusMessage = "Đang lưu ${saving.name}; hãy thử lại sau"
+                            dirty != null -> statusMessage = "Hãy lưu ${dirty.name} trước khi di chuyển"
+                            else -> {
+                                clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardFiles.addAll(selection)
+                                clipboardIsCut = true; selectedFiles.clear()
+                                statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
+                            }
                         }
                     },
                     onPaste = { pasteClipboard(); showActionMenu = false },
@@ -3422,12 +3475,18 @@ private fun MemoVaultApp(
                 val renamed = File(src.parentFile, if (src.isFile && src.extension.equals("txt", true)) "$baseName.txt" else entered)
                 val sourceWasDirectory = src.isDirectory
                 val oldRoot = src.absolutePath
-                val safeRename = !(sourceWasDirectory && isReservedRecycleFolderName(entered)) &&
+                val matchingOpenDocs = tabs.filter { doc -> isSameOrDescendantPath(src, doc.file) }
+                val openFolderDoc = if (sourceWasDirectory) matchingOpenDocs.firstOrNull() else null
+                val savingDoc = matchingOpenDocs.firstOrNull { it.saveMutex.isLocked }
+                val safeRename = isSafeInternalTreeForMutation(src, root) &&
+                    !(sourceWasDirectory && isReservedRecycleFolderName(entered)) &&
                     isSafeChildName(entered) &&
                     isSafeChildName(renamed.name) &&
                     isSafeChildPath(root, src.parentFile ?: root, renamed)
-                val ok = runCatching { safeRename && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
-                if (ok) {
+                val ok = runCatching { safeRename && openFolderDoc == null && savingDoc == null && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
+                if (openFolderDoc != null) statusMessage = "Hãy đóng các ghi chú đang mở trong thư mục ${src.name} trước khi đổi tên"
+                else if (savingDoc != null) statusMessage = "Đang lưu ${savingDoc.title}; hãy thử lại sau"
+                else if (ok) {
                     moveThemePrefsRecursively(src, renamed)
                     migratePinnedMemoKeys("internal:$oldRoot", "internal:" + renamed.absolutePath, sourceWasDirectory)
                     tabs.filter { doc -> doc.file.absolutePath == oldRoot || (sourceWasDirectory && doc.file.absolutePath.startsWith(oldRoot + File.separator)) }.forEach { doc ->
@@ -3483,8 +3542,10 @@ private fun MemoVaultApp(
                                 (sourcePath.isDirectory && openPath.startsWith(sourcePath.absolutePath.trimEnd(File.separatorChar) + File.separator))
                         } == true
                     }
-                    val dirtyOpenDoc = matchingOpenDocs.firstOrNull { !it.savedState.value || it.saveMutex.isLocked }
                     val wasDirectory = sourcePath?.isDirectory == true
+                    val openFolderDoc = if (wasDirectory) matchingOpenDocs.firstOrNull() else null
+                    val dirtyOpenDoc = matchingOpenDocs.firstOrNull { !it.savedState.value }
+                    val savingOpenDoc = matchingOpenDocs.firstOrNull { it.saveMutex.isLocked }
                     val valid = source != null && sourcePath != null && source?.uri?.scheme == "file" && destination != null &&
                         !isExternalRootFolder(sourcePath) && isAllowedDevicePath(sourcePath) &&
                         isSafeChildName(newName) &&
@@ -3496,6 +3557,8 @@ private fun MemoVaultApp(
                         } == true
                     when {
                         !valid -> statusMessage = "Tên hoặc vị trí không hợp lệ"
+                        openFolderDoc != null -> statusMessage = "Hãy đóng các ghi chú đang mở trong thư mục ${sourcePath!!.name} trước khi đổi tên"
+                        savingOpenDoc != null -> statusMessage = "Đang lưu ${savingOpenDoc.title}; hãy thử lại sau"
                         dirtyOpenDoc != null -> statusMessage = "Hãy lưu ${dirtyOpenDoc.title} trước khi đổi tên"
                         destination!!.exists() -> statusMessage = "Tên đã tồn tại"
                         pathsBefore == null -> statusMessage = "Không thể truy cập đầy đủ nội dung thư mục"
@@ -3507,6 +3570,7 @@ private fun MemoVaultApp(
                                     val relative = if (oldPath == sourcePath) null else oldPath.relativeTo(sourcePath!!)
                                     val updatedFile = if (relative == null) destination!! else File(destination!!, relative.path)
                                     doc.externalUri = updatedFile.uri
+                                    doc.file = updatedFile
                                     if (relative == null) doc.title = displayEntryName(updatedFile.name, false)
                                     if (wasDirectory) {
                                         val returnFolder = doc.returnExternalFolder

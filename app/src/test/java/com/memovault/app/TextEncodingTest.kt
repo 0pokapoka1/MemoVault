@@ -248,3 +248,42 @@ class SafeTextWriterTest {
         }
     }
 }
+
+
+class ExternalFileConflictTest {
+    @Test
+    fun changedExternalFileIsNeverSilentlyOverwritten() {
+        val root = Files.createTempDirectory("memo-conflict-").toFile()
+        try {
+            val file = File(root, "memo.txt").apply { writeText("original") }
+            val originalHash = sha256File(file)
+            file.writeText("changed elsewhere")
+            try {
+                saveTextSafely(
+                    file,
+                    "memo vault edit",
+                    TextEncoding(Charsets.UTF_8, byteArrayOf()),
+                    expectedExistingSha256 = originalHash
+                )
+                fail("Expected external modification conflict")
+            } catch (_: IOException) {
+                // The externally changed bytes must remain intact.
+            }
+            assertEquals("changed elsewhere", file.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sha256IsStableAcrossByteAndFileHelpers() {
+        val root = Files.createTempDirectory("memo-hash-").toFile()
+        try {
+            val bytes = "Tiếng Việt 😀".toByteArray(Charsets.UTF_8)
+            val file = File(root, "memo.txt").apply { writeBytes(bytes) }
+            assertEquals(sha256Bytes(bytes), sha256File(file))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

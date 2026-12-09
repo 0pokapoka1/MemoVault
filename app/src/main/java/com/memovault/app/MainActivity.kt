@@ -245,6 +245,7 @@ private data class OpenDocument(
     var isClosed: Boolean = false
     val editingState = mutableStateOf(false)
     var savedEncoding: TextEncoding = encoding
+    var externalContentHash: String? = null
     var selectionAnchorLine: Int? = null
     var selectionAnchorColumn: Int? = null
 }
@@ -1457,7 +1458,7 @@ private fun MemoVaultApp(
                         ?: error("Không đọc được nội dung tệp")
                     val decoded = decodeTextBytes(bytes)
                     val backingFile = externalDocumentBackingFile(uri, context.cacheDir, bytes)
-                    Triple(backingFile, decoded, displayName)
+                    Triple(backingFile, decoded, if (uri.scheme == "file") sha256Bytes(bytes) else null)
                 }
                 if (uri.scheme == "content") temporaryBackingFile = loaded.first
                 val canWrite = uri.scheme == "file" &&
@@ -1484,6 +1485,7 @@ private fun MemoVaultApp(
                     opened.editingState.value = false
                     opened.requestInputOnNextEdit = false
                 }
+                opened.externalContentHash = loaded.third
                 if (!canWrite) {
                     statusMessage = if (uri.scheme == "content") {
                         "Tệp được chia sẻ chỉ mở đọc. Dùng Lưu thành để tạo bản có thể chỉnh sửa."
@@ -1549,20 +1551,26 @@ private fun MemoVaultApp(
                 val encodingAtStart = doc.encoding
                 val fileAtStart = doc.file
                 val uriAtStart = doc.externalUri
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val expectedExternalHash = doc.externalContentHash
+                val updatedExternalHash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val uri = uriAtStart
                     if (uri != null && uri.scheme == "file") {
                         val externalFile = File(uri.path ?: error("Không xác định được đường dẫn tệp ngoài"))
-                        if (externalFile.canonicalFile != fileAtStart.canonicalFile) {
-                            throw java.io.IOException("Đường dẫn tệp đã thay đổi. Hãy mở lại ghi chú trước khi lưu.")
+                        if (externalFile.canonicalFile != fileAtStart.canonicalFile ||
+                            !externalFile.isFile || !isAllowedDevicePath(externalFile)
+                        ) {
+                            throw java.io.IOException("Tệp nguồn không còn ở vị trí hợp lệ. Nội dung chưa được ghi.")
                         }
                         stableFileCreationTime(externalFile)
-                        saveTextSafely(externalFile, text, encodingAtStart)
+                        saveTextSafely(externalFile, text, encodingAtStart, expectedExternalHash)
+                        sha256File(externalFile)
                     } else {
                         stableFileCreationTime(fileAtStart)
                         saveTextSafely(fileAtStart, text, encodingAtStart)
+                        null
                     }
                 }
+                if (uriAtStart?.scheme == "file") doc.externalContentHash = updatedExternalHash
                 doc.savedText.value = text
                 doc.savedEncoding = encodingAtStart
                 val currentText = doc.editor?.text?.toString() ?: doc.content?.toString() ?: doc.textState.value

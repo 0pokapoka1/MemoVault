@@ -3,6 +3,7 @@ package com.memovault.app
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.Charset
@@ -51,7 +52,28 @@ private fun encodeTextStrictly(text: String, encoding: TextEncoding): ByteArray 
     return encoding.bom + contentBytes
 }
 
-fun saveTextSafely(file: File, text: String, encoding: TextEncoding) {
+internal fun sha256Bytes(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+    .digest(bytes).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+internal fun sha256File(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+}
+
+fun saveTextSafely(
+    file: File,
+    text: String,
+    encoding: TextEncoding,
+    expectedExistingSha256: String? = null
+) {
     if (runCatching { java.nio.file.Files.isSymbolicLink(file.toPath()) }.getOrDefault(true)) {
         throw IOException("Refusing to replace a symbolic link")
     }
@@ -67,6 +89,9 @@ fun saveTextSafely(file: File, text: String, encoding: TextEncoding) {
             output.write(bytes)
             output.fd.sync()
         }
+        if (expectedExistingSha256 != null &&
+            (!file.isFile || sha256File(file) != expectedExistingSha256)
+        ) throw IOException("Tệp đã thay đổi bên ngoài MemoVault. Nội dung gốc được giữ nguyên; hãy mở lại tệp trước khi lưu.")
         java.nio.file.Files.move(
             temp.toPath(), file.toPath(),
             java.nio.file.StandardCopyOption.ATOMIC_MOVE,

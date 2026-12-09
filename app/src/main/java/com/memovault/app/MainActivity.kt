@@ -2423,7 +2423,11 @@ private fun MemoVaultApp(
                                     IconButton(onClick = { toolEditor?.let { editor ->
                                         val clipboardResult = runCatching {
                                             val clip = editor.clipboardManager.primaryClip
-                                            clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(editor.context)?.toString()
+                                            clip?.takeIf {
+                                                it.itemCount > 0 &&
+                                                    (it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                                                        it.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML))
+                                            }?.getItemAt(0)?.coerceToText(editor.context)?.toString()
                                         }
                                         val value = clipboardResult.getOrNull()
                                         when {
@@ -2457,14 +2461,15 @@ private fun MemoVaultApp(
                                         }
                                     } }, enabled = toolAvailability.canCut, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.Scissors, "Cắt", Modifier.size(22.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { editor ->
+                                        editor.requestFocus()
                                         val anchor = editor.cursor.right()
                                         editor.setSelection(anchor.line, anchor.column)
                                         textSelectionMode = !textSelectionMode
                                     } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.TextSelect, "Bật hoặc tắt chế độ chọn văn bản", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { if (textSelectionMode) it.extendSelection(SelectionMovement.LEFT) else it.moveSelection(SelectionMovement.LEFT) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { if (textSelectionMode) it.extendSelection(SelectionMovement.RIGHT) else it.moveSelection(SelectionMovement.RIGHT) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { if (textSelectionMode) it.extendSelection(SelectionMovement.UP) else it.moveSelection(SelectionMovement.UP) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowUp, "Lên", Modifier.size(22.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { if (textSelectionMode) it.extendSelection(SelectionMovement.DOWN) else it.moveSelection(SelectionMovement.DOWN) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowDown, "Xuống", Modifier.size(22.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.LEFT) else it.moveSelection(SelectionMovement.LEFT) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(22.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.RIGHT) else it.moveSelection(SelectionMovement.RIGHT) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(22.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.UP) else it.moveSelection(SelectionMovement.UP) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowUp, "Lên", Modifier.size(22.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.DOWN) else it.moveSelection(SelectionMovement.DOWN) } }, enabled = toolAvailability.canMoveCursor, modifier = Modifier.weight(1f).height(44.dp)) { Icon(LucideIcons.ArrowDown, "Xuống", Modifier.size(22.dp), tint = editorPalette.accent) }
                                 }
                             }
                             HorizontalDivider(color = editorPalette.divider)

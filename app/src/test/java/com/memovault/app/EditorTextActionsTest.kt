@@ -42,7 +42,7 @@ class EditorTextActionsTest {
             resolveEditorTextToolAvailability(
                 hasEditor = true,
                 isEditing = false,
-                isWritable = true,
+                isWritable = false,
                 hasSelection = true
             )
         )

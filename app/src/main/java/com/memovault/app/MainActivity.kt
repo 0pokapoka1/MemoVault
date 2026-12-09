@@ -2384,11 +2384,10 @@ private fun MemoVaultApp(
                                     val toolEditor = doc.editor
                                     val toolsEnabled = isEditing && (!doc.isExternal || doc.externalCanWrite)
                                     IconButton(onClick = { toolEditor?.let { it.requestFocus(); it.selectAll(); textSelectionMode = false } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ListChecks, "Chọn tất cả", Modifier.size(17.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.let { it.requestFocus(); val c = it.cursor.right(); it.setSelection(c.line, c.column); textSelectionMode = false } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.TextCursor, "Bỏ chọn tất cả", Modifier.size(17.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { if (it.cursor.isSelected) { it.requestFocus(); it.copyText(false) } } }, enabled = toolsEnabled && toolEditor?.cursor?.isSelected == true, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.Copy, "Sao chép", Modifier.size(17.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { editor -> editor.requestFocus(); val cm = editor.clipboardManager; val clip = if (cm.hasPrimaryClip()) cm.primaryClip else null; val value = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(editor.context); if (!value.isNullOrEmpty()) editor.pasteText(value) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ClipboardPaste, "Dán", Modifier.size(17.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { if (it.cursor.isSelected) { it.requestFocus(); it.cutText() } } }, enabled = toolsEnabled && toolEditor?.cursor?.isSelected == true, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.Scissors, "Cắt", Modifier.size(17.dp), tint = editorPalette.accent) }
-                                    IconButton(onClick = { toolEditor?.requestFocus(); textSelectionMode = !textSelectionMode }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(if (textSelectionMode) LucideIcons.TextSelect else LucideIcons.TextCursorInput, "Chọn", Modifier.size(17.dp), tint = editorPalette.accent) }
+                                    IconButton(onClick = { toolEditor?.let { editor -> editor.requestFocus(); val anchor = editor.cursor.right(); editor.setSelectionRegion(anchor.line, anchor.column, anchor.line, anchor.column); textSelectionMode = true } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.TextSelect, "Bật chế độ chọn văn bản", Modifier.size(17.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.LEFT) else it.moveSelection(SelectionMovement.LEFT) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowLeft, "Trái", Modifier.size(17.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.RIGHT) else it.moveSelection(SelectionMovement.RIGHT) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowRight, "Phải", Modifier.size(17.dp), tint = editorPalette.accent) }
                                     IconButton(onClick = { toolEditor?.let { it.requestFocus(); if (textSelectionMode) it.extendSelection(SelectionMovement.UP) else it.moveSelection(SelectionMovement.UP) } }, enabled = toolsEnabled, modifier = Modifier.size(32.dp)) { Icon(LucideIcons.ArrowUp, "Lên", Modifier.size(17.dp), tint = editorPalette.accent) }
@@ -2401,10 +2400,10 @@ private fun MemoVaultApp(
                                 val lineEnding = if (doc.textState.value.contains("\r\n")) "CRLF" else if (doc.textState.value.contains("\n")) "LF" else "—"
                                 Text("$encodingLabel · $lineEnding · TXT", style = MaterialTheme.typography.labelSmall, color = editorPalette.secondaryText, maxLines = 1)
                                 Spacer(Modifier.width(6.dp))
-                                IconButton(onClick = { showTextTools = !showTextTools }, enabled = isEditing && (!doc.isExternal || doc.externalCanWrite), modifier = Modifier.size(24.dp)) {
+                                IconButton(onClick = { showTextTools = !showTextTools }, enabled = true, modifier = Modifier.size(24.dp)) {
                                     Icon(LucideIcons.TextSelect, "Mở thao tác văn bản", Modifier.size(17.dp), tint = editorPalette.accent)
                                 }
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.weight(1f))
                                 Box(Modifier.offset(x = (-5).dp).width(1.dp).height(18.dp).background(editorPalette.divider))
                                 Text(
                                     "Edit",

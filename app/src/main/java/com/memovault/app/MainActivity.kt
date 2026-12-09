@@ -1000,6 +1000,7 @@ private fun MemoVaultApp(
     val clipboardExternalFiles = remember { mutableStateListOf<File>() }
     var clipboardIsCut by remember { mutableStateOf(false) }
     var pasteInProgress by remember { mutableStateOf(false) }
+    var deleteInProgress by remember { mutableStateOf(false) }
     var pinnedMemoKeys by remember { mutableStateOf(themePrefs.getString("pinned_memo_keys", "").orEmpty().split("\\n").filter { it.isNotBlank() }.toSet()) }
     fun isMemoPinned(key: String): Boolean = key in pinnedMemoKeys
     fun persistPinnedMemoKeys() {
@@ -1205,52 +1206,56 @@ private fun MemoVaultApp(
     }
 
     fun performExternalDelete(targets: List<File>) {
-        val hasOpen = targets.any { item ->
-            tabs.any { doc ->
-                doc.isExternal && doc.externalUri?.path?.let { openPath ->
-                    openPath == item.absolutePath ||
-                        (item.isDirectory && openPath.startsWith(item.absolutePath.trimEnd(File.separatorChar) + File.separator))
-                } == true
-            }
+        if (deleteInProgress || pasteInProgress) return
+        val normalizedTargets = topLevelFileSelection(targets)
+        val hasOpen = normalizedTargets.any { item ->
+            tabs.any { doc -> doc.isExternal && isSameOrDescendantPath(item, doc.file) }
         }
-        if (hasOpen) {
-            statusMessage = "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
+        val hasSaving = normalizedTargets.any { item ->
+            tabs.any { doc -> doc.isExternal && doc.saveMutex.isLocked && isSameOrDescendantPath(item, doc.file) }
+        }
+        if (hasOpen || hasSaving) {
+            statusMessage = if (hasSaving) "Đang lưu tệp trong mục đã chọn; hãy đợi thao tác lưu hoàn tất"
+                else "Hãy đóng các tệp đang mở trong mục đã chọn trước khi xóa"
             showExternalBulkDeleteConfirm = false
             showExternalFolderDeleteConfirm = false
             return
         }
         val selectedSnapshot = selectedExternalFiles.toList()
+        deleteInProgress = true
         scope.launch {
-            val outcomes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                targets.map { item ->
-                    val paths = externalTreePaths(item)
-                    if (isExternalRootFolder(item) || paths == null || paths.isEmpty() ||
-                        paths.any { !isAllowedDevicePath(it) }) {
-                        Triple(item, emptyList<File>(), false)
-                    } else {
-                        val deletedPaths = deleteExternalTreeSafely(item)
-                        Triple(item, deletedPaths, !item.exists())
+            try {
+                val outcomes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    normalizedTargets.map { item ->
+                        val paths = externalTreePaths(item)
+                        if (isExternalRootFolder(item) || paths == null || paths.isEmpty() ||
+                            paths.any { !isAllowedDevicePath(it) }) {
+                            Triple(item, emptyList<File>(), false)
+                        } else {
+                            val deletedPaths = deleteExternalTreeSafely(item)
+                            Triple(item, deletedPaths, !item.exists())
+                        }
                     }
                 }
+                val failed = mutableListOf<File>()
+                outcomes.forEach { (item, deletedPaths, rootDeleted) ->
+                    val removedPaths = deletedPaths.filterNot { it.exists() }
+                    if (removedPaths.isNotEmpty()) removeExternalMetadata(removedPaths.map { it.uri })
+                    if (!rootDeleted) failed.add(item)
+                }
+                if (selectedExternalFiles.toList() == selectedSnapshot) {
+                    selectedExternalFiles.clear()
+                    selectedExternalFiles.addAll(failed)
+                    showActionMenu = failed.isNotEmpty()
+                }
+                statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
+                    else "Không thể xóa hoàn toàn: ${failed.mapNotNull { it.name }.joinToString()}"
+                showExternalBulkDeleteConfirm = false
+                showExternalFolderDeleteConfirm = false
+            } finally {
+                deleteInProgress = false
+                refreshKey++
             }
-            val failed = mutableListOf<File>()
-            outcomes.forEach { (item, deletedPaths, rootDeleted) ->
-                // Reconcile metadata even after a partial deletion: retain metadata only
-                // for paths that still exist on disk.
-                val removedPaths = deletedPaths.filterNot { it.exists() }
-                if (removedPaths.isNotEmpty()) removeExternalMetadata(removedPaths.map { it.uri })
-                if (!rootDeleted) failed.add(item)
-            }
-            if (selectedSnapshot == targets && selectedExternalFiles.toList() == selectedSnapshot) {
-                selectedExternalFiles.clear()
-                selectedExternalFiles.addAll(failed)
-                showActionMenu = failed.isNotEmpty()
-            }
-            statusMessage = if (failed.isEmpty()) "Đã xóa các mục đã chọn"
-                else "Không thể xóa hoàn toàn: ${failed.mapNotNull { it.name }.joinToString()}"
-            refreshKey++
-            showExternalBulkDeleteConfirm = false
-            showExternalFolderDeleteConfirm = false
         }
     }
 
@@ -1933,7 +1938,7 @@ private fun MemoVaultApp(
     }
 
     fun pasteClipboard() {
-        if (pasteInProgress || (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty())) return
+        if (pasteInProgress || deleteInProgress || (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty())) return
         pasteInProgress = true
         scope.launch {
             try {
@@ -3320,54 +3325,83 @@ private fun MemoVaultApp(
     if (showBulkDeleteConfirm) {
         AlertDialog(onDismissRequest = { showBulkDeleteConfirm = false }, title = { Text("Xóa ${selectedFiles.size} mục?") }, text = { Text(selectedFiles.take(6).joinToString("\n") { it.name } + if (selectedFiles.size > 6) "\n… và ${selectedFiles.size - 6} mục khác" else "") }, containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
-            val snapshot = selectedFiles.toList()
-            val dirty = snapshot.firstOrNull { file -> tabs.any { doc -> !doc.savedState.value && (doc.file.absolutePath == file.absolutePath || (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))) } }
-            if (dirty != null) {
-                statusMessage = "Hãy lưu hoặc đóng ${dirty.name} trước khi xóa"
-                showBulkDeleteConfirm = false
-            } else {
-                showBulkDeleteConfirm = false
-                scope.launch {
-                    val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val failed = mutableListOf<File>()
-                        val removedPaths = mutableListOf<String>()
-                        var recycleProtected = false
-                        snapshot.forEach { file ->
-                            if (file.isDirectory && containsRecycleDirectory(file, { isWithinDirectory(root, it) })) {
-                                recycleProtected = true
-                                failed.add(file)
-                            } else {
-                                val themeKeys = collectThemeKeysRecursively(file)
-                                runCatching { file.deleteRecursively() }
-                                removedPaths.addAll(themeKeys.filter { !File(it).exists() })
-                                if (file.exists()) failed.add(file)
+            if (deleteInProgress || pasteInProgress) return@Button
+            val snapshot = topLevelFileSelection(selectedFiles.toList())
+            val openDocument = snapshot.firstOrNull { file ->
+                tabs.any { doc -> isSameOrDescendantPath(file, doc.file) }
+            }
+            val savingDocument = snapshot.firstOrNull { file ->
+                tabs.any { doc -> doc.saveMutex.isLocked && isSameOrDescendantPath(file, doc.file) }
+            }
+            val recycleProtected = snapshot.firstOrNull { file ->
+                file.isDirectory && containsRecycleDirectory(file, { isWithinDirectory(root, it) })
+            }
+            val unsafe = snapshot.firstOrNull { !isSafeInternalTreeForMutation(it, root) }
+            when {
+                savingDocument != null -> {
+                    statusMessage = "Đang lưu ${savingDocument.name}; hãy đợi thao tác lưu hoàn tất"
+                    showBulkDeleteConfirm = false
+                }
+                openDocument != null -> {
+                    statusMessage = "Hãy đóng ${openDocument.name} trước khi xóa để bảo toàn nội dung"
+                    showBulkDeleteConfirm = false
+                }
+                recycleProtected != null -> {
+                    statusMessage = "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
+                    showBulkDeleteConfirm = false
+                }
+                unsafe != null -> {
+                    statusMessage = "Không thể xác minh an toàn toàn bộ cây thư mục của ${unsafe.name}; không xóa mục này"
+                    showBulkDeleteConfirm = false
+                }
+                else -> {
+                    showBulkDeleteConfirm = false
+                    deleteInProgress = true
+                    scope.launch {
+                        try {
+                            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val failed = mutableListOf<File>()
+                                val removedPaths = mutableListOf<String>()
+                                var recycleBlocked = false
+                                var unsafeBlocked = false
+                                snapshot.forEach { file ->
+                                    when {
+                                        file.isDirectory && containsRecycleDirectory(file, { isWithinDirectory(root, it) }) -> {
+                                            recycleBlocked = true
+                                            failed.add(file)
+                                        }
+                                        !isSafeInternalTreeForMutation(file, root) -> {
+                                            unsafeBlocked = true
+                                            failed.add(file)
+                                        }
+                                        else -> {
+                                            val themeKeys = collectThemeKeysRecursively(file)
+                                            val deleted = runCatching { file.deleteRecursively() }.getOrDefault(false)
+                                            removedPaths.addAll(themeKeys.filter { !File(it).exists() })
+                                            if (!deleted || file.exists()) failed.add(file)
+                                        }
+                                    }
+                                }
+                                Triple(failed, recycleBlocked to unsafeBlocked, removedPaths)
                             }
+                            removeThemePrefs(result.third)
+                            selectedFiles.clear()
+                            selectedFiles.addAll(result.first)
+                            showActionMenu = result.first.isNotEmpty()
+                            statusMessage = when {
+                                result.second.first -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
+                                result.second.second -> "Một số mục không vượt qua kiểm tra an toàn và đã được giữ nguyên"
+                                result.first.isEmpty() -> "Đã xóa các mục đã chọn"
+                                else -> "Không thể xóa hoàn toàn: ${result.first.joinToString { it.name }}"
+                            }
+                            refreshKey++
+                        } finally {
+                            deleteInProgress = false
                         }
-                        Triple(failed, recycleProtected, removedPaths)
                     }
-                    removeThemePrefs(result.third)
-                    tabs.toList().filter { doc ->
-                        snapshot.any { file ->
-                            doc.file.absolutePath == file.absolutePath ||
-                                (file.isDirectory && doc.file.absolutePath.startsWith(file.absolutePath + File.separator))
-                        } && !doc.file.exists()
-                    }.forEach { doc ->
-                        disposeDocument(doc)
-                        tabs.remove(doc)
-                        if (selectedDocument == doc) selectedDocument = null
-                    }
-                    selectedFiles.clear()
-                    selectedFiles.addAll(result.first)
-                    showActionMenu = result.first.isNotEmpty()
-                    statusMessage = when {
-                        result.second -> "Không xóa thư mục chứa .recycle để bảo toàn dữ liệu"
-                        result.first.isEmpty() -> "Đã xóa các mục đã chọn"
-                        else -> "Không thể xóa hoàn toàn: ${result.first.joinToString { it.name }}"
-                    }
-                    refreshKey++
                 }
             }
-        }) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
+        }, enabled = !deleteInProgress && !pasteInProgress) { Text("Xóa") } }, dismissButton = { TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Hủy") } })
     }
 
     if (showExternalBulkDeleteConfirm) {

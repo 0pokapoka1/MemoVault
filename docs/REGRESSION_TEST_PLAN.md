@@ -37,6 +37,13 @@ The 2-column tile layout is restored to the agreed icon-left/name-right design. 
 | ED-11 | Save/close/reopen; saved and unsaved-change states remain correct. | Device — pending |
 | ED-12 | Verify the activity uses `adjustResize`, the editor modifier order matches the known-good baseline, and no extra IME padding or manual caret-scroll workaround is present. | Source audit — restored; device — pending |
 
+| ED-13 | Open the floating toolbar; verify the UTF toggle still shows/hides it. Long-press the 48 dp grip for more than 1 second, drag horizontally/vertically to all content edges, and verify it stays inside the editor area. Position resets after closing/reopening the memo. | Source update included — device pending |
+| ED-14 | In READ mode, tap Left/Right repeatedly at the start, middle, end, and across line breaks. Verify the caret moves and remains visible without opening the keyboard. Toggle selection mode and extend/collapse a selection in both directions. | Source update included — device pending |
+| ED-15 | In EDIT mode, verify Left/Right move the caret and selection mode extends from a stable anchor; verify button taps are not interpreted as drag gestures. | Source update included — device pending |
+| ED-16 | Paste plain text and multi-line Vietnamese/emoji text with the keyboard both visible and hidden; replace a selection; verify exact inserted content, cursor position, saved state, and Undo. | Source update included — device pending |
+| ED-17 | Delete one character at a time, a selected range, emoji/combined characters, and characters around line breaks/indentation. Verify no whole blank/indented line is unexpectedly removed and Undo restores the exact text. | Existing Sora deletion path retained — device pending |
+| ED-18 | In READ mode, verify Paste and Delete remain disabled while cursor movement and selection remain available. | Existing availability rules retained — automated test present; device pending |
+
 ## B. Memo creation, identity, icons, and layout
 
 | ID | Check | Status |

@@ -1083,6 +1083,7 @@ private fun MemoVaultApp(
     var filterExternalTxt by remember { mutableStateOf(externalAccessPrefs.getBoolean("filter_txt_only", false)) }
 
     fun isAllowedDevicePath(candidate: File, allowStorageRoot: Boolean = false): Boolean {
+        if (runCatching { java.nio.file.Files.isSymbolicLink(candidate.toPath()) }.getOrDefault(true)) return false
         val canonical = runCatching { candidate.canonicalFile }.getOrNull() ?: return false
         val storage = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return false
         if (isInsideRecycleDirectory(canonical)) return false
@@ -1139,7 +1140,7 @@ private fun MemoVaultApp(
         val result = mutableListOf<File>()
         val visited = mutableSetOf<String>()
         fun visit(item: File): Boolean {
-            if (java.nio.file.Files.isSymbolicLink(item.toPath()) || !isAllowedDevicePath(item)) return false
+            if (runCatching { java.nio.file.Files.isSymbolicLink(item.toPath()) }.getOrDefault(true) || !isAllowedDevicePath(item)) return false
             val canonical = runCatching { item.canonicalFile }.getOrNull() ?: return false
             if (!visited.add(canonical.path)) return false
             result.add(item)
@@ -1165,6 +1166,8 @@ private fun MemoVaultApp(
         ) return false
         val created = mutableListOf<File>()
         fun copyNode(src: File, dst: File): Boolean {
+            if (!isAllowedDevicePath(src) ||
+                runCatching { java.nio.file.Files.isSymbolicLink(src.toPath()) }.getOrDefault(true)) return false
             if (src.isDirectory) {
                 if (!dst.mkdir()) return false
                 created.add(dst)
@@ -1188,10 +1191,12 @@ private fun MemoVaultApp(
         val paths = externalTreePaths(source) ?: return emptyList()
         if (paths.isEmpty()) return emptyList()
         val deleted = mutableListOf<File>()
-        paths.sortedByDescending { it.absolutePath.length }.forEach { item ->
-            val removed = isAllowedDevicePath(item) &&
-                !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
-            if (removed) deleted.add(item)
+        for (item in paths.sortedByDescending { it.absolutePath.length }) {
+            val removed = runCatching {
+                isAllowedDevicePath(item) && !java.nio.file.Files.isSymbolicLink(item.toPath()) && item.delete()
+            }.getOrDefault(false)
+            if (!removed) break
+            deleted.add(item)
         }
         return deleted
     }
@@ -1694,7 +1699,9 @@ private fun MemoVaultApp(
     }
 
     fun moveRecursivelySafe(source: File, target: File): Boolean {
-        if (target.exists() || (source.isDirectory && isWithinDirectory(source, target))) return false
+        if (target.exists() || !isSafeInternalTreeForMutation(source, root) ||
+            !isSafeChildPath(root, target.parentFile ?: return false, target) ||
+            (source.isDirectory && isWithinDirectory(source, target))) return false
         // Internal Notes stays on one filesystem: use an atomic rename and fail safely
         // rather than risk a partial recursive copy/delete when a move is interrupted.
         return runCatching { source.renameTo(target) }.getOrDefault(false)

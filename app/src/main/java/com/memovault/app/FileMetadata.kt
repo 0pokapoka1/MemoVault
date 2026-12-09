@@ -51,7 +51,8 @@ internal fun containsExternalTxtMemo(
 
         return runCatching {
             directory.listFiles().orEmpty().any { child ->
-                if (!isAllowed(child) || isInsideRecycleDirectory(child) || child.name.equals(".recycle", ignoreCase = true)) false
+                if (!isAllowed(child) || isInsideRecycleDirectory(child) || child.name.equals(".recycle", ignoreCase = true) ||
+                    runCatching { java.nio.file.Files.isSymbolicLink(child.toPath()) }.getOrDefault(true)) false
                 else if (child.isDirectory) visit(child)
                 else child.isFile && child.extension.equals("txt", ignoreCase = true)
             }
@@ -94,6 +95,7 @@ internal fun collectInternalBrowserEntries(
     if (query.isBlank()) {
         return currentFolder.listFiles().orEmpty().filter { child ->
             isWithinDirectory(root, child) && !isInsideRecycleDirectory(child) &&
+                !runCatching { java.nio.file.Files.isSymbolicLink(child.toPath()) }.getOrDefault(true) &&
                 !(child.isDirectory && child.name.equals(".recycle", ignoreCase = true))
         }
     }
@@ -107,7 +109,8 @@ internal fun collectInternalBrowserEntries(
         if (!visitedDirectories.add(canonicalPath)) return
 
         directory.listFiles().orEmpty().forEach { child ->
-            if (!isWithinDirectory(root, child) || isInsideRecycleDirectory(child)) return@forEach
+            if (!isWithinDirectory(root, child) || isInsideRecycleDirectory(child) ||
+                runCatching { java.nio.file.Files.isSymbolicLink(child.toPath()) }.getOrDefault(true)) return@forEach
             if (child.isDirectory) {
                 if (!child.name.equals(".recycle", ignoreCase = true)) {
                     if (child.name.contains(query, ignoreCase = true)) matches.add(child)
@@ -128,7 +131,7 @@ internal fun collectInternalBrowserEntries(
  */
 internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): Boolean {
     if (target.exists() || !isSafeInternalTreeForMutation(source, allowedRoot) ||
-        !isWithinDirectory(allowedRoot, target) ||
+        !isWithinDirectory(allowedRoot, target) || isInsideRecycleDirectory(target) ||
         (source.isDirectory && isWithinDirectory(source, target))
     ) return false
 

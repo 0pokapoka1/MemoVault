@@ -1765,23 +1765,26 @@ private fun MemoVaultApp(
     }
 
     suspend fun pasteClipboardAsync() {
-        if (clipboardFiles.isEmpty() && clipboardExternalFiles.isEmpty()) return
+        val cutMode = clipboardIsCut
+        val internalClipboardSnapshot = clipboardFiles.toList()
+        val externalClipboardSnapshot = clipboardExternalFiles.toList()
+        if (internalClipboardSnapshot.isEmpty() && externalClipboardSnapshot.isEmpty()) return
         var success = 0
         var moveDeleteFailed = false
         var blockedReason: String? = null
         val completed = mutableListOf<File>()
         val completedExternal = mutableListOf<File>()
         pasteConflictNames.clear()
-        if (showExternal && clipboardFiles.isNotEmpty()) {
+        if (showExternal && internalClipboardSnapshot.isNotEmpty()) {
             val destination = externalFolder
             val destinationPath = destination?.uri?.path?.let(::File)
             if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
                 statusMessage = "Chỉ có thể dán TXT bên trong Documents hoặc Download"
                 return
             }
-            clipboardFiles.toList().forEach { src ->
+            internalClipboardSnapshot.forEach { src ->
                 if (!src.isFile || !src.extension.equals("txt", true)) blockedReason = "Bộ nhớ thiết bị chỉ nhận tệp TXT"
-                else if (clipboardIsCut && tabs.any { it.file.absolutePath == src.absolutePath }) blockedReason = "Hãy đóng tệp ${src.name} trước khi di chuyển"
+                else if (cutMode && tabs.any { it.file.absolutePath == src.absolutePath }) blockedReason = "Hãy đóng tệp ${src.name} trước khi di chuyển"
                 else if (destination.findFile(src.name) != null) pasteConflictNames.add(src.name)
                 else {
                     var createdTarget: File? = null
@@ -1811,9 +1814,9 @@ private fun MemoVaultApp(
                                 persistPinnedMemoKeys()
                             }
                         }
-                        val sourceCreatedAt = if (clipboardIsCut) stableFileCreationTime(src) else null
+                        val sourceCreatedAt = if (cutMode) stableFileCreationTime(src) else null
                         completed.add(src)
-                        if (clipboardIsCut) {
+                        if (cutMode) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
                                 val metadataEditor = themePrefs.edit()
                                     .remove(src.absolutePath)
@@ -1831,14 +1834,14 @@ private fun MemoVaultApp(
                 }
             }
             clipboardFiles.removeAll(completed.toSet())
-        } else if (showExternal && clipboardExternalFiles.isNotEmpty()) {
+        } else if (showExternal && externalClipboardSnapshot.isNotEmpty()) {
             val destination = externalFolder
             val destinationPath = destination?.uri?.path?.let(::File)
             if (destination == null || destinationPath == null || !isAllowedDevicePath(destinationPath)) {
                 statusMessage = "Chỉ có thể dán bên trong Documents hoặc Download"
                 return
             }
-            clipboardExternalFiles.toList().forEach { src ->
+            externalClipboardSnapshot.forEach { src ->
                 val sourcePath = src.uri.path?.let(::File)
                 val name = sourcePath?.name ?: src.name ?: "Mục"
                 val openSource = tabs.any { doc ->
@@ -1853,7 +1856,7 @@ private fun MemoVaultApp(
                         blockedReason = "Nguồn không nằm trong Documents hoặc Download"
                     sourcePath.isFile && !sourcePath.extension.equals("txt", true) ->
                         blockedReason = "Chỉ hỗ trợ tệp TXT và thư mục"
-                    clipboardIsCut && openSource ->
+                    cutMode && openSource ->
                         blockedReason = "Hãy đóng các tệp đang mở trong ${name} trước khi di chuyển"
                     destination.findFile(name) != null -> pasteConflictNames.add(name)
                     sourcePath.isDirectory && runCatching { destinationPath.canonicalPath.startsWith(sourcePath.canonicalPath + File.separator) }.getOrDefault(true) ->
@@ -1866,7 +1869,7 @@ private fun MemoVaultApp(
                         val pathsBefore = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { externalTreePaths(sourcePath) }
                         if (pathsBefore == null) {
                             blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
-                        } else if (clipboardIsCut) {
+                        } else if (cutMode) {
                             val sourceWasDirectory = sourcePath.isDirectory
                             val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 movePathWithoutReplacing(sourcePath, target)
@@ -1888,13 +1891,13 @@ private fun MemoVaultApp(
                 }
             }
             clipboardExternalFiles.removeAll(completedExternal.toSet())
-        } else if (!showExternal && clipboardExternalFiles.isNotEmpty()) {
-            clipboardExternalFiles.toList().forEach { src ->
+        } else if (!showExternal && externalClipboardSnapshot.isNotEmpty()) {
+            externalClipboardSnapshot.forEach { src ->
                 val sourceFile = src.uri.takeIf { it.scheme == "file" }?.path?.let(::File)
                 val name = src.name ?: "Memo.txt"
                 val dst = File(currentFolder, name)
                 val openSource = tabs.any { it.isExternal && it.externalUri == src.uri }
-                if (clipboardIsCut && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
+                if (cutMode && openSource) blockedReason = "Hãy đóng tệp ${name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(name)
                 else if (!isSafeChildName(name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else {
@@ -1914,9 +1917,9 @@ private fun MemoVaultApp(
                             pinnedMemoKeys = pinnedMemoKeys + "internal:${dst.absolutePath}"
                             persistPinnedMemoKeys()
                         }
-                        val sourceCreatedAt = if (clipboardIsCut) sourceFile?.let(::stableFileCreationTime) else null
+                        val sourceCreatedAt = if (cutMode) sourceFile?.let(::stableFileCreationTime) else null
                         completedExternal.add(src)
-                        if (clipboardIsCut) {
+                        if (cutMode) {
                             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { src.delete() }) {
                                 val metadataEditor = themePrefs.edit()
                                     .remove("external_theme:$oldUri")
@@ -1934,22 +1937,22 @@ private fun MemoVaultApp(
                 }
             }
             clipboardExternalFiles.removeAll(completedExternal.toSet())
-        } else if (!showExternal && clipboardFiles.isNotEmpty()) {
-            clipboardFiles.toList().forEach { src ->
+        } else if (!showExternal && internalClipboardSnapshot.isNotEmpty()) {
+            internalClipboardSnapshot.forEach { src ->
                 val dst = File(currentFolder, src.name)
                 val sourceWasDirectory = src.isDirectory
                 val affectedDocs = tabs.filter { doc -> isSameOrDescendantPath(src, doc.file) }
-                val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
-                val savingCut = clipboardIsCut && affectedDocs.any { it.saveMutex.isLocked }
-                val openFolderCut = clipboardIsCut && src.isDirectory && affectedDocs.isNotEmpty()
+                val dirtyCut = cutMode && affectedDocs.any { !it.savedState.value }
+                val savingCut = cutMode && affectedDocs.any { it.saveMutex.isLocked }
+                val openFolderCut = cutMode && src.isDirectory && affectedDocs.isNotEmpty()
                 if (openFolderCut) blockedReason = "Hãy đóng các ghi chú đang mở trong thư mục ${src.name} trước khi di chuyển"
                 else if (savingCut) blockedReason = "Đang lưu một ghi chú trong ${src.name}; hãy thử lại sau"
                 else if (dirtyCut) blockedReason = "Hãy lưu hoặc đóng ${src.name} trước khi di chuyển"
                 else if (dst.exists()) pasteConflictNames.add(src.name)
                 else if (!isSafeChildName(src.name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
-                else if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (clipboardIsCut) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root) }) {
+                else if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (cutMode) moveRecursivelySafe(src, dst) else copyFileTreeSafely(src, dst, root) }) {
                     success++; completed.add(src)
-                    if (clipboardIsCut) {
+                    if (cutMode) {
                         moveThemePrefsRecursively(src, dst)
                         migratePinnedMemoKeys("internal:" + src.absolutePath, "internal:" + dst.absolutePath, sourceWasDirectory)
                         affectedDocs.forEach { doc ->
@@ -1987,7 +1990,16 @@ private fun MemoVaultApp(
         }
     }
 
+    fun canMutateFiles(): Boolean {
+        if (pasteInProgress || deleteInProgress) {
+            statusMessage = "Đang xử lý thao tác tệp; hãy đợi hoàn tất"
+            return false
+        }
+        return true
+    }
+
     fun createItem() {
+        if (!canMutateFiles()) return
         val name = newName.trim()
         if (name.isBlank()) return
         val mode = createMode ?: return
@@ -2044,8 +2056,10 @@ private fun MemoVaultApp(
             }
             selectedDocument != null -> exitCurrentDocument()
             clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty() -> {
-                clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
-                statusMessage = "Đã hủy thao tác sao chép/cắt"
+                if (canMutateFiles()) {
+                    clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                    statusMessage = "Đã hủy thao tác sao chép/cắt"
+                }
             }
             showExternal -> {
                 val folder = externalFolder
@@ -2228,7 +2242,9 @@ private fun MemoVaultApp(
                                                 text = { Text("Đổi tên") },
                                                 onClick = {
                                                     showDocumentActionsMenu = false
-                                                    if (activeDoc.externalUri?.scheme == "content") {
+                                                    if (!canMutateFiles()) {
+                                            Unit
+                                        } else if (activeDoc.externalUri?.scheme == "content") {
                                                         statusMessage = "Tệp được chia sẻ chỉ mở đọc; không hỗ trợ đổi tên trực tiếp."
                                                         } else if (activeDoc.isExternal) {
                                                         renameExternalFile = activeDoc.file
@@ -2948,6 +2964,7 @@ private fun MemoVaultApp(
                     onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedExternalFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
+                        if (canMutateFiles()) {
                         val selection = topLevelFileSelection(selectedExternalFiles.toList())
                         val invalidRoot = selection.firstOrNull(::isExternalRootFolder)
                         val unsafeTree = selection.firstOrNull { externalTreePaths(it) == null }
@@ -2975,8 +2992,10 @@ private fun MemoVaultApp(
                                 statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
                             }
                         }
+                        }
                     },
                     onCut = {
+                        if (canMutateFiles()) {
                         val selection = topLevelFileSelection(selectedExternalFiles.toList())
                         val invalidRoot = selection.firstOrNull(::isExternalRootFolder)
                         val unsafeTree = selection.firstOrNull { externalTreePaths(it) == null }
@@ -2995,6 +3014,7 @@ private fun MemoVaultApp(
                                 clipboardIsCut = true; selectedExternalFiles.clear()
                                 statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
                             }
+                        }
                         }
                     },
                     onPaste = { pasteClipboard(); showActionMenu = false },
@@ -3029,8 +3049,10 @@ private fun MemoVaultApp(
                         }
                     },
                     onCancelClipboard = {
-                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
-                        statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
+                        if (canMutateFiles()) {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                            statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
+                        }
                     },
                     onOpenSort = { showSortMenu = true },
                     sortMode = sortMode,
@@ -3045,8 +3067,10 @@ private fun MemoVaultApp(
                     clipboardIsCut = clipboardIsCut,
                     showActionMenu = showActionMenu,
                     onCancelClipboard = {
-                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
-                        statusMessage = "Đã hủy thao tác sao chép/cắt"
+                        if (canMutateFiles()) {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                            statusMessage = "Đã hủy thao tác sao chép/cắt"
+                        }
                     }
                 )
                 if (gridMode) {
@@ -3219,6 +3243,7 @@ private fun MemoVaultApp(
                     onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedFiles.clear(); showActionMenu = false },
                     hasClipboard = hasClipboard,
                     onCopy = {
+                        if (canMutateFiles()) {
                         val selection = topLevelFileSelection(selectedFiles.toList())
                         val unsafeTree = selection.firstOrNull { !isSafeInternalTreeForMutation(it, root) }
                         val saving = selection.firstOrNull { item ->
@@ -3237,8 +3262,10 @@ private fun MemoVaultApp(
                                 statusMessage = "Đã sao chép vào bộ nhớ tạm"; showActionMenu = false
                             }
                         }
+                        }
                     },
                     onCut = {
+                        if (canMutateFiles()) {
                         val selection = topLevelFileSelection(selectedFiles.toList())
                         val unsafeTree = selection.firstOrNull { !isSafeInternalTreeForMutation(it, root) }
                         val saving = selection.firstOrNull { item ->
@@ -3261,6 +3288,7 @@ private fun MemoVaultApp(
                                 statusMessage = "Đã cắt vào bộ nhớ tạm"; showActionMenu = false
                             }
                         }
+                        }
                     },
                     onPaste = { pasteClipboard(); showActionMenu = false },
                     onInfo = { infoFile = oneEntry; selectedFiles.clear(); showActionMenu = false },
@@ -3272,8 +3300,10 @@ private fun MemoVaultApp(
                     },
                     onDelete = { showBulkDeleteConfirm = true; showActionMenu = false },
                     onCancelClipboard = {
-                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
-                        statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
+                        if (canMutateFiles()) {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                            statusMessage = "Đã hủy thao tác sao chép/cắt"; showActionMenu = false
+                        }
                     },
                     onOpenSort = { showSortMenu = true },
                     sortMode = sortMode,
@@ -3288,8 +3318,10 @@ private fun MemoVaultApp(
                     clipboardIsCut = clipboardIsCut,
                     showActionMenu = showActionMenu,
                     onCancelClipboard = {
-                        clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
-                        statusMessage = "Đã hủy thao tác sao chép/cắt"
+                        if (canMutateFiles()) {
+                            clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                            statusMessage = "Đã hủy thao tác sao chép/cắt"
+                        }
                     }
                 )
                 if (entries.isEmpty()) {

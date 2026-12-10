@@ -257,9 +257,69 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
+    private var imeSelectionGuardInstalled = false
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-        return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
+        return super.onCreateInputConnection(outAttrs)?.also {
+            activeInputConnections.add(it)
+            installImeCompositionSelectionGuard()
+        }
+    }
+
+    /**
+     * Sora keeps an IME composing range while the user moves the editor cursor.
+     * If the cursor is moved outside that range, a later IME update can still target
+     * the old word. Restart the input connection in that case so subsequent deletes
+     * and composing updates are anchored to the new cursor position.
+     */
+    private fun installImeCompositionSelectionGuard() {
+        if (imeSelectionGuardInstalled) return
+        imeSelectionGuardInstalled = true
+        subscribeEvent(SelectionChangeEvent::class.java) { event, _ ->
+            if (event.cause == SelectionChangeEvent.CAUSE_TEXT_MODIFICATION || !hasComposingText()) {
+                return@subscribeEvent
+            }
+            val connection = activeInputConnections.lastOrNull() ?: return@subscribeEvent
+            val leftIndex = event.left.index
+            val rightIndex = event.right.index
+            val before = runCatching {
+                connection.getTextBeforeCursor(2048, InputConnection.GET_TEXT_WITH_STYLES) as? android.text.Spanned
+            }.getOrNull()
+            val after = runCatching {
+                connection.getTextAfterCursor(2048, InputConnection.GET_TEXT_WITH_STYLES) as? android.text.Spanned
+            }.getOrNull()
+
+            val ranges = mutableListOf<Pair<Int, Int>>()
+            before?.let { text ->
+                val start = text.getSpanStart(android.text.Spanned.SPAN_COMPOSING)
+                val end = text.getSpanEnd(android.text.Spanned.SPAN_COMPOSING)
+                if (start >= 0 && end >= start) {
+                    val base = leftIndex - text.length
+                    ranges += (base + start) to (base + end)
+                }
+            }
+            after?.let { text ->
+                val start = text.getSpanStart(android.text.Spanned.SPAN_COMPOSING)
+                val end = text.getSpanEnd(android.text.Spanned.SPAN_COMPOSING)
+                if (start >= 0 && end >= start) {
+                    ranges += (rightIndex + start) to (rightIndex + end)
+                }
+            }
+
+            val composingStart = ranges.minOfOrNull { it.first }
+            val composingEnd = ranges.maxOfOrNull { it.second }
+            val cursorRemainsInsideComposition =
+                composingStart != null && composingEnd != null &&
+                    leftIndex >= composingStart && rightIndex <= composingEnd
+
+            if (!cursorRemainsInsideComposition) {
+                post {
+                    if (isAttachedToWindow && isEditable && hasComposingText()) {
+                        restartInput()
+                    }
+                }
+            }
+        }
     }
 
     fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }

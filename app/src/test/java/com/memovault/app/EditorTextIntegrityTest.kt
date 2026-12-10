@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -105,6 +106,62 @@ class EditorTextIntegrityTest {
         assertEquals("HEADER\nalphaeta gamma\nFOOTER", editor.text.toString())
         assertEquals("HEADER", editor.text.getLineString(0))
         assertEquals("FOOTER", editor.text.getLineString(2))
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+
+    // Reproduce an IME resending its shortened composing word after backspace.
+    @Test
+    fun imeBackspaceDuringCompositionKeepsTheComposingRangeAligned() {
+        val (activity, editor) = createEditor()
+        // Start with an empty insertion point: setComposingText inserts the
+        // composing word here; it does not implicitly select the next word.
+        editor.setText("HEADER\nalpha beta \nFOOTER")
+        editor.setSelection(1, 11)
+        val connection = editor.onCreateInputConnection(EditorInfo())
+        assertTrue(connection != null)
+
+        assertTrue(connection!!.setComposingText("gamma", 1))
+        assertEquals("HEADER\nalpha beta gamma\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.deleteSurroundingText(1, 0))
+        assertEquals("HEADER\nalpha beta gamm\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.setComposingText("gamm", 1))
+        assertEquals("HEADER\nalpha beta gamm\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.commitText("gamm", 1))
+        assertEquals("HEADER\nalpha beta gamm\nFOOTER", editor.text.toString())
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+
+    @Test
+    fun movingCursorAwayFromImeCompositionResetsTheOldComposingRange() {
+        val (activity, editor) = createEditor()
+        editor.setText("HEADER\nalpha beta \nFOOTER")
+        editor.setSelection(1, 11)
+        val connection = editor.onCreateInputConnection(EditorInfo())
+        assertTrue(connection != null)
+
+        assertTrue(connection!!.setComposingText("gamma", 1))
+        assertEquals("HEADER\nalpha beta gamma\nFOOTER", editor.text.toString())
+        assertTrue(editor.hasComposingText())
+
+        // Simulate the user tapping into an earlier part of the sentence.
+        editor.setSelection(1, 6)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertFalse(editor.hasComposingText())
+
+        assertTrue(connection.deleteSurroundingText(1, 0))
+        assertEquals("HEADER\nalphabeta gamma\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.setComposingText("X", 1))
+        assertEquals("HEADER\nalphaXbeta gamma\nFOOTER", editor.text.toString())
 
         editor.prepareForDetach()
         editor.release()

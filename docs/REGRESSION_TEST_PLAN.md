@@ -260,3 +260,11 @@ These cases are added for the current maintenance batch. They are **not marked p
 - [ ] Release the old Content only after the old editor is released.
 - [ ] Reattach and verify caret/selection direction, Undo, Redo, composing-text completion, and repeated detach/reattach cycles.
 - [ ] Verify closing a document releases both the retained Content snapshot and the editor resources.
+
+
+## BR-10 — No-overwrite moves and metadata migration
+
+- [ ] Rename and same-storage cut/move never replace an existing destination, including a destination created between validation and the move.
+- [ ] Move files and folders within internal storage and device storage; verify source and destination bytes/tree contents.
+- [ ] Move a folder containing pinned memos; verify every descendant pin follows the new path and similarly prefixed sibling paths remain unchanged.
+- [ ] Verify file moves migrate only the exact pin and folder renames migrate descendant pins.

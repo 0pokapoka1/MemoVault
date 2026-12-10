@@ -58,3 +58,51 @@ class SafeFileOperationsTest {
         }
     }
 }
+
+
+class SafeMoveWithoutOverwriteTest {
+    @Test
+    fun existingDestinationIsNeverReplaced() {
+        val root = Files.createTempDirectory("memo-move-").toFile()
+        try {
+            val source = File(root, "source.txt").apply { writeText("source") }
+            val target = File(root, "target.txt").apply { writeText("target") }
+            assertFalse(movePathWithoutReplacing(source, target))
+            assertEquals("source", source.readText())
+            assertEquals("target", target.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sameFilesystemMovePreservesFileBytesAndRemovesSource() {
+        val root = Files.createTempDirectory("memo-move-").toFile()
+        try {
+            val source = File(root, "source.txt").apply { writeBytes(byteArrayOf(0, 1, 2, 0xFF.toByte())) }
+            val target = File(root, "target.txt")
+            val expected = source.readBytes()
+            assertTrue(movePathWithoutReplacing(source, target))
+            assertFalse(source.exists())
+            assertArrayEquals(expected, target.readBytes())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun directoryMovePreservesNestedFiles() {
+        val root = Files.createTempDirectory("memo-move-").toFile()
+        try {
+            val source = File(root, "source").apply { mkdir() }
+            File(source, "nested").mkdir()
+            File(source, "nested/memo.txt").writeText("memo")
+            val target = File(root, "target")
+            assertTrue(movePathWithoutReplacing(source, target))
+            assertFalse(source.exists())
+            assertEquals("memo", File(target, "nested/memo.txt").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

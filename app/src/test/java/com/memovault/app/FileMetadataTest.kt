@@ -486,3 +486,43 @@ class SymlinkAncestorSafetyTest {
         }
     }
 }
+
+
+class PinnedMemoKeyMigrationTest {
+    @Test
+    fun directoryMoveMigratesRootAndDescendantPinsButNotPrefixSiblings() {
+        val current = setOf(
+            "internal:/Notes/Folder",
+            "internal:/Notes/Folder/child.txt",
+            "internal:/Notes/Folder/Nested/other.txt",
+            "internal:/Notes/Folder2/keep.txt"
+        )
+        val expected = setOf(
+            "internal:/Notes/Moved",
+            "internal:/Notes/Moved/child.txt",
+            "internal:/Notes/Moved/Nested/other.txt",
+            "internal:/Notes/Folder2/keep.txt"
+        )
+        assertEquals(expected, migratePinnedMemoKeySet(current, "internal:/Notes/Folder", "internal:/Notes/Moved", true))
+    }
+
+    @Test
+    fun fileMoveMigratesOnlyTheExactPin() {
+        val current = setOf(
+            "external:file:///storage/Download/note.txt",
+            "external:file:///storage/Download/note.txt/child",
+            "external:file:///storage/Download/note2.txt"
+        )
+        val expected = setOf(
+            "external:file:///storage/Download/renamed.txt",
+            "external:file:///storage/Download/note.txt/child",
+            "external:file:///storage/Download/note2.txt"
+        )
+        assertEquals(expected, migratePinnedMemoKeySet(
+            current,
+            "external:file:///storage/Download/note.txt",
+            "external:file:///storage/Download/renamed.txt",
+            false
+        ))
+    }
+}

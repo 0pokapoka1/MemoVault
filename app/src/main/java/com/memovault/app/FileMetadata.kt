@@ -268,3 +268,18 @@ internal fun isInsideRecycleDirectory(path: File): Boolean = runCatching {
 
 /** Stable SharedPreferences key for a creation timestamp retained across atomic saves. */
 internal fun fileCreationTimeKey(path: String): String = "file_created_at:$path"
+
+
+/** Migrates pinned keys for one file or an entire moved directory tree. */
+internal fun migratePinnedMemoKeySet(
+    currentKeys: Set<String>,
+    oldKey: String,
+    newKey: String,
+    isDirectory: Boolean
+): Set<String> {
+    val moved = currentKeys.filter { key ->
+        key == oldKey || (isDirectory && key.startsWith(oldKey + File.separator))
+    }
+    if (moved.isEmpty()) return currentKeys
+    return (currentKeys - moved.toSet()) + moved.map { key -> newKey + key.removePrefix(oldKey) }
+}

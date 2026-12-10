@@ -1017,11 +1017,9 @@ private fun MemoVaultApp(
         return nowPinned
     }
     fun migratePinnedMemoKeys(oldKey: String, newKey: String, isDirectory: Boolean = false) {
-        val moved = pinnedMemoKeys.filter { key ->
-            key == oldKey || (isDirectory && key.startsWith(oldKey + File.separator))
-        }
-        if (moved.isEmpty()) return
-        pinnedMemoKeys = (pinnedMemoKeys - moved.toSet()) + moved.map { key -> newKey + key.removePrefix(oldKey) }
+        val migrated = migratePinnedMemoKeySet(pinnedMemoKeys, oldKey, newKey, isDirectory)
+        if (migrated == pinnedMemoKeys) return
+        pinnedMemoKeys = migrated
         persistPinnedMemoKeys()
     }
     var sortMode by remember { mutableStateOf(runCatching { SortMode.valueOf(themePrefs.getString("setting_sort_mode", "NAME") ?: "NAME") }.getOrDefault(SortMode.NAME)) }
@@ -1276,7 +1274,12 @@ private fun MemoVaultApp(
         persistPinnedMemoKeys()
     }
 
-    fun migrateExternalMetadata(source: File, target: File, pathsBeforeRename: List<File>) {
+    fun migrateExternalMetadata(
+        source: File,
+        target: File,
+        pathsBeforeRename: List<File>,
+        sourceWasDirectory: Boolean
+    ) {
         val editor = themePrefs.edit()
         pathsBeforeRename.forEach { old ->
             val relative = if (old == source) "." else old.relativeTo(source).path
@@ -1293,7 +1296,7 @@ private fun MemoVaultApp(
             if (createdAt > 0L) editor.remove(oldCreatedKey).putLong(newCreatedKey, createdAt)
         }
         editor.apply()
-        migratePinnedMemoKeys("external:${source.uri}", "external:${target.uri}", source.isDirectory)
+        migratePinnedMemoKeys("external:${source.uri}", "external:${target.uri}", sourceWasDirectory)
     }
 
     fun openStorageInputStream(uri: Uri): java.io.InputStream? {
@@ -1753,9 +1756,9 @@ private fun MemoVaultApp(
         if (target.exists() || !isSafeInternalTreeForMutation(source, root) ||
             !isSafeChildPath(root, target.parentFile ?: return false, target) ||
             (source.isDirectory && isWithinDirectory(source, target))) return false
-        // Internal Notes stays on one filesystem: use an atomic rename and fail safely
-        // rather than risk a partial recursive copy/delete when a move is interrupted.
-        return runCatching { source.renameTo(target) }.getOrDefault(false)
+        // Internal Notes stays on one filesystem. The move refuses an existing
+        // destination instead of relying on File.renameTo() overwrite semantics.
+        return movePathWithoutReplacing(source, target)
     }
 
     suspend fun pasteClipboardAsync() {
@@ -1861,9 +1864,12 @@ private fun MemoVaultApp(
                         if (pathsBefore == null) {
                             blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
                         } else if (clipboardIsCut) {
-                            val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { sourcePath.renameTo(target) }.getOrDefault(false) }
+                            val sourceWasDirectory = sourcePath.isDirectory
+                            val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                movePathWithoutReplacing(sourcePath, target)
+                            }
                             if (moved) {
-                                migrateExternalMetadata(sourcePath, target, pathsBefore)
+                                migrateExternalMetadata(sourcePath, target, pathsBefore, sourceWasDirectory)
                                 completedExternal.add(src)
                                 success++
                             } else blockedReason = "Không thể di chuyển ${name}"
@@ -1928,6 +1934,7 @@ private fun MemoVaultApp(
         } else if (!showExternal && clipboardFiles.isNotEmpty()) {
             clipboardFiles.toList().forEach { src ->
                 val dst = File(currentFolder, src.name)
+                val sourceWasDirectory = src.isDirectory
                 val affectedDocs = tabs.filter { doc -> isSameOrDescendantPath(src, doc.file) }
                 val dirtyCut = clipboardIsCut && affectedDocs.any { !it.savedState.value }
                 val savingCut = clipboardIsCut && affectedDocs.any { it.saveMutex.isLocked }
@@ -1941,7 +1948,7 @@ private fun MemoVaultApp(
                     success++; completed.add(src)
                     if (clipboardIsCut) {
                         moveThemePrefsRecursively(src, dst)
-                        migratePinnedMemoKeys("internal:" + src.absolutePath, "internal:" + dst.absolutePath, src.isDirectory)
+                        migratePinnedMemoKeys("internal:" + src.absolutePath, "internal:" + dst.absolutePath, sourceWasDirectory)
                         affectedDocs.forEach { doc ->
                             val relative = doc.file.relativeTo(src).path
                             val newFile = if (relative == ".") dst else File(dst, relative)
@@ -3621,7 +3628,8 @@ private fun MemoVaultApp(
                     isSafeChildName(entered) &&
                     isSafeChildName(renamed.name) &&
                     isSafeChildPath(root, src.parentFile ?: root, renamed)
-                val ok = runCatching { safeRename && openFolderDoc == null && savingDoc == null && !renamed.exists() && src.renameTo(renamed) }.getOrDefault(false)
+                val ok = safeRename && openFolderDoc == null && savingDoc == null &&
+                    movePathWithoutReplacing(src, renamed)
                 if (openFolderDoc != null) statusMessage = "Hãy đóng các ghi chú đang mở trong thư mục ${src.name} trước khi đổi tên"
                 else if (savingDoc != null) statusMessage = "Đang lưu ${savingDoc.title}; hãy thử lại sau"
                 else if (ok) {
@@ -3701,7 +3709,7 @@ private fun MemoVaultApp(
                         destination!!.exists() -> statusMessage = "Tên đã tồn tại"
                         pathsBefore == null -> statusMessage = "Không thể truy cập đầy đủ nội dung thư mục"
                         else -> {
-                            val ok = runCatching { sourcePath!!.renameTo(destination!!) }.getOrDefault(false)
+                            val ok = movePathWithoutReplacing(sourcePath!!, destination!!)
                             if (ok) {
                                 matchingOpenDocs.forEach { doc ->
                                     val oldPath = File(doc.externalUri?.path ?: return@forEach)
@@ -3719,7 +3727,7 @@ private fun MemoVaultApp(
                                         }
                                     }
                                 }
-                                migrateExternalMetadata(sourcePath!!, destination!!, pathsBefore!!)
+                                migrateExternalMetadata(sourcePath!!, destination!!, pathsBefore!!, wasDirectory)
                                 statusMessage = if (wasDirectory) "Đã đổi tên thư mục" else "Đã đổi tên tệp"
                                 refreshKey++
                             } else statusMessage = "Không thể đổi tên tại vị trí này"

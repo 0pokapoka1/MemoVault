@@ -40,3 +40,24 @@ internal fun copyStreamToNewFileSafely(target: File, openSource: () -> InputStre
         temporary.delete()
     }
 }
+
+/**
+ * Moves a file or directory without replacing an existing destination.
+ * Callers must validate both paths against their trusted storage root.
+ */
+internal fun movePathWithoutReplacing(source: File, target: File): Boolean {
+    val parent = target.parentFile ?: return false
+    if (!source.exists() || target.exists() || !parent.isDirectory) return false
+    val safe = runCatching {
+        !Files.isSymbolicLink(source.toPath()) &&
+            !Files.isSymbolicLink(parent.toPath()) &&
+            !Files.isSymbolicLink(target.toPath()) &&
+            target.canonicalFile.parentFile == parent.canonicalFile
+    }.getOrDefault(false)
+    if (!safe) return false
+    return runCatching {
+        // No REPLACE_EXISTING option: a concurrent destination creation must fail.
+        Files.move(source.toPath(), target.toPath())
+        true
+    }.getOrDefault(false)
+}

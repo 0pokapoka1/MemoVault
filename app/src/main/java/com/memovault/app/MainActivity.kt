@@ -1390,6 +1390,10 @@ private fun MemoVaultApp(
     }
 
     fun openFile(file: File, editImmediately: Boolean = false) {
+        if (pasteInProgress || deleteInProgress) {
+            statusMessage = "Đang xử lý thao tác tệp; hãy đợi hoàn tất"
+            return
+        }
         val path = file.absolutePath
         val existing = tabs.firstOrNull { it.file.absolutePath == path }
         if (existing != null) {
@@ -1444,6 +1448,10 @@ private fun MemoVaultApp(
     }
 
     fun openExternalDocumentUri(uri: Uri, displayName: String, grantedWrite: Boolean? = null, editImmediately: Boolean = false) {
+        if (pasteInProgress || deleteInProgress) {
+            statusMessage = "Đang xử lý thao tác tệp; hãy đợi hoàn tất"
+            return
+        }
         val uriKey = uri.toString()
         when (uri.scheme) {
             "file" -> {
@@ -1769,6 +1777,8 @@ private fun MemoVaultApp(
         val internalClipboardSnapshot = clipboardFiles.toList()
         val externalClipboardSnapshot = clipboardExternalFiles.toList()
         if (internalClipboardSnapshot.isEmpty() && externalClipboardSnapshot.isEmpty()) return
+        internalOpenRequestId++
+        externalOpenRequestId++
         var success = 0
         var moveDeleteFailed = false
         var blockedReason: String? = null
@@ -2164,12 +2174,12 @@ private fun MemoVaultApp(
                                     ) {
                                         Text(
                                             text = tab.title + if (!tab.savedState.value) " •" else "",
-                                            modifier = Modifier.weight(1f).clickable { selectedDocument = tab }.padding(vertical = 5.dp),
+                                            modifier = Modifier.weight(1f).clickable { if (canMutateFiles()) selectedDocument = tab }.padding(vertical = 5.dp),
                                             style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        IconButton(onClick = { closeTab(tab) }, modifier = Modifier.size(23.dp)) {
+                                        IconButton(onClick = { if (canMutateFiles()) closeTab(tab) }, modifier = Modifier.size(23.dp)) {
                                             Icon(Icons.Default.Close, contentDescription = "Đóng thẻ", modifier = Modifier.size(13.dp))
                                         }
                                     }
@@ -2233,9 +2243,11 @@ private fun MemoVaultApp(
                                             DropdownMenuItem(
                                                 text = { Text(if (documentIsPinned) "Bỏ ghim" else "Ghim") },
                                                 onClick = {
-                                                    val nowPinned = toggleMemoPin(documentPinKey)
-                                                    statusMessage = if (nowPinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú"
-                                                    showDocumentActionsMenu = false
+                                                    if (canMutateFiles()) {
+                                                        val nowPinned = toggleMemoPin(documentPinKey)
+                                                        statusMessage = if (nowPinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú"
+                                                        showDocumentActionsMenu = false
+                                                    }
                                                 }
                                             )
                                             DropdownMenuItem(
@@ -2260,7 +2272,9 @@ private fun MemoVaultApp(
                                                 text = { Text("Di chuyển") },
                                                 onClick = {
                                                     showDocumentActionsMenu = false
-                                                    if (activeDoc.externalUri?.scheme == "content") {
+                                                    if (!canMutateFiles()) {
+                                                        Unit
+                                                    } else if (activeDoc.externalUri?.scheme == "content") {
                                                         statusMessage = "Tệp được chia sẻ chỉ mở đọc; hãy dùng Lưu thành để tạo bản có thể di chuyển."
                                                         } else if (!activeDoc.savedState.value) {
                                                         statusMessage = "Hãy lưu tệp trước khi di chuyển"
@@ -2961,7 +2975,16 @@ private fun MemoVaultApp(
                     canRename = oneExternalEntry != null,
                     canTogglePin = oneExternalFile != null,
                     isPinned = oneExternalFile?.let { isMemoPinned("external:${it.uri}") } == true,
-                    onTogglePin = { oneExternalFile?.let { file -> val pinned = toggleMemoPin("external:${file.uri}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedExternalFiles.clear(); showActionMenu = false },
+                    onTogglePin = {
+                        if (canMutateFiles()) {
+                            oneExternalFile?.let { file ->
+                                val pinned = toggleMemoPin("external:${file.uri}")
+                                statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú"
+                            }
+                            selectedExternalFiles.clear()
+                            showActionMenu = false
+                        }
+                    },
                     hasClipboard = hasClipboard,
                     onCopy = {
                         if (canMutateFiles()) {
@@ -3020,9 +3043,11 @@ private fun MemoVaultApp(
                     onPaste = { pasteClipboard(); showActionMenu = false },
                     onInfo = { infoExternal = oneExternalEntry; selectedExternalFiles.clear(); showActionMenu = false },
                     onRename = {
-                        renameExternalFile = oneExternalEntry
-                        renameExternalInput = oneExternalEntry?.name?.let { if (oneExternalEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
-                        selectedExternalFiles.clear(); showActionMenu = false
+                        if (canMutateFiles()) {
+                            renameExternalFile = oneExternalEntry
+                            renameExternalInput = oneExternalEntry?.name?.let { if (oneExternalEntry.isFile && it.endsWith(".txt", true)) it.dropLast(4) else it }.orEmpty()
+                            selectedExternalFiles.clear(); showActionMenu = false
+                        }
                     },
                     onDelete = {
                         showActionMenu = false
@@ -3240,7 +3265,16 @@ private fun MemoVaultApp(
                     canRename = oneEntry != null,
                     canTogglePin = oneEntry?.isFile == true,
                     isPinned = oneEntry?.let { isMemoPinned("internal:${it.absolutePath}") } == true,
-                    onTogglePin = { oneEntry?.takeIf { it.isFile }?.let { file -> val pinned = toggleMemoPin("internal:${file.absolutePath}"); statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú" }; selectedFiles.clear(); showActionMenu = false },
+                    onTogglePin = {
+                        if (canMutateFiles()) {
+                            oneEntry?.takeIf { it.isFile }?.let { file ->
+                                val pinned = toggleMemoPin("internal:${file.absolutePath}")
+                                statusMessage = if (pinned) "Đã ghim ghi chú" else "Đã bỏ ghim ghi chú"
+                            }
+                            selectedFiles.clear()
+                            showActionMenu = false
+                        }
+                    },
                     hasClipboard = hasClipboard,
                     onCopy = {
                         if (canMutateFiles()) {
@@ -3293,10 +3327,12 @@ private fun MemoVaultApp(
                     onPaste = { pasteClipboard(); showActionMenu = false },
                     onInfo = { infoFile = oneEntry; selectedFiles.clear(); showActionMenu = false },
                     onRename = {
-                        actionFile = oneEntry
-                        actionInput = oneEntry?.let { entry -> if (entry.isFile && entry.name.endsWith(".txt", true)) entry.name.dropLast(4) else entry.name }.orEmpty()
-                        fileAction = FileAction.RENAME
-                        selectedFiles.clear(); showActionMenu = false
+                        if (canMutateFiles()) {
+                            actionFile = oneEntry
+                            actionInput = oneEntry?.let { entry -> if (entry.isFile && entry.name.endsWith(".txt", true)) entry.name.dropLast(4) else entry.name }.orEmpty()
+                            fileAction = FileAction.RENAME
+                            selectedFiles.clear(); showActionMenu = false
+                        }
                     },
                     onDelete = { showBulkDeleteConfirm = true; showActionMenu = false },
                     onCancelClipboard = {
@@ -3655,6 +3691,7 @@ private fun MemoVaultApp(
             text = { OutlinedTextField(value = androidx.compose.ui.text.input.TextFieldValue(actionInput, androidx.compose.ui.text.TextRange(actionInput.length)), onValueChange = { actionInput = it.text }, modifier = Modifier.focusRequester(renameFocusRequester), singleLine = true, label = { Text("Tên mới") }, suffix = { if (actionFile?.isFile == true && actionFile?.extension.equals("txt", true)) Text(".txt") }) },
             containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
             confirmButton = { Button(onClick = {
+                if (canMutateFiles()) {
                 val src = actionFile!!
                 val entered = actionInput.trim()
                 val baseName = if (src.isFile && src.extension.equals("txt", true) && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
@@ -3686,6 +3723,7 @@ private fun MemoVaultApp(
                 }
                 else statusMessage = "Không thể thực hiện thao tác"
                 actionFile = null; fileAction = null; actionInput = ""
+                }
             }) { Text("Xác nhận") } },
             dismissButton = { TextButton(onClick = { actionFile = null; fileAction = null }) { Text("Hủy") } })
     }
@@ -3716,6 +3754,7 @@ private fun MemoVaultApp(
             tonalElevation = 0.dp,
             confirmButton = {
                 Button(onClick = {
+                    if (canMutateFiles()) {
                     val source = renameExternalFile
                     val entered = renameExternalInput.trim()
                     val baseName = if (source?.isFile == true && entered.endsWith(".txt", true)) entered.dropLast(4) else entered
@@ -3776,6 +3815,7 @@ private fun MemoVaultApp(
                     }
                     renameExternalFile = null
                     renameExternalInput = ""
+                    }
                 }) { Text("Đổi tên") }
             },
             dismissButton = {

@@ -89,9 +89,8 @@ class SoraEditorLifecycleTest {
     @Test
     fun undoRedoAndSelectionSurviveEditorRecreationWhenTheSameContentIsRetained() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        // Keep the exact Content instance alive after releasing the first editor.
+        // Create the undo action through Sora's actual IME path, then retain the exact Content instance.
         val initialContent = Content("one two")
-        initialContent.insert(0, 7, " three")
         val first = MemoVaultCodeEditor(activity)
         first.setText(initialContent, true, null)
         first.setEditable(true)
@@ -102,6 +101,11 @@ class SoraEditorLifecycleTest {
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
         )
         first.layout(0, 0, width, height)
+        first.setLayoutBusy(false)
+        first.setSelection(0, 7)
+        val inputConnection = requireNotNull(first.onCreateInputConnection(EditorInfo()))
+        assertTrue(inputConnection.commitText(" three", 1))
+        assertEquals("one two three", first.text.toString())
         first.setSelectionRegion(0, 4, 0, 7, false)
         first.restoreSelectionAnchor(0, 4)
 

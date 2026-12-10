@@ -127,8 +127,8 @@ class SoraEditorLifecycleTest {
         expectedAnchor?.let { second.restoreSelectionAnchor(it.first, it.second) }
         assertSame(retainedContent, second.text)
         assertTrue(second.canUndo())
-        assertEquals(expectedLeft, second.cursor.left)
-        assertEquals(expectedRight, second.cursor.right)
+        assertEquals(expectedLeft, second.cursor.left())
+        assertEquals(expectedRight, second.cursor.right())
         assertEquals(expectedAnchor, second.captureSelectionAnchor())
 
         second.undo()

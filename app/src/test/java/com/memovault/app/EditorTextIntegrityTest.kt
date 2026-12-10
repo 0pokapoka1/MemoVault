@@ -1,0 +1,91 @@
+package com.memovault.app
+
+import android.app.Activity
+import android.view.inputmethod.EditorInfo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class EditorTextIntegrityTest {
+    private fun createEditor(): Pair<Activity, MemoVaultCodeEditor> {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val editor = MemoVaultCodeEditor(activity)
+        editor.setText("HEADER\nalpha beta gamma\nFOOTER")
+        editor.setEditable(true)
+        editor.isEnabled = true
+        editor.isFocusable = true
+        editor.isFocusableInTouchMode = true
+        activity.setContentView(editor)
+        editor.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(800, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1200, android.view.View.MeasureSpec.EXACTLY)
+        )
+        editor.layout(0, 0, 800, 1200)
+        editor.setLayoutBusy(false)
+        return activity to editor
+    }
+
+    @Test
+    fun insertCutAndDeleteOnlyChangeTheIntendedRange() {
+        val (activity, editor) = createEditor()
+
+        editor.setSelection(1, 6)
+        editor.commitText("X", false, false)
+        assertEquals("HEADER\nalpha Xbeta gamma\nFOOTER", editor.text.toString())
+
+        editor.setSelectionRegion(1, 7, 1, 8, false)
+        editor.cutText()
+        assertEquals("HEADER\nalpha Xeta gamma\nFOOTER", editor.text.toString())
+
+        editor.setSelection(1, 7)
+        editor.deleteText()
+        assertEquals("HEADER\nalpha eta gamma\nFOOTER", editor.text.toString())
+        assertEquals("HEADER", editor.text.getLineString(0))
+        assertEquals("FOOTER", editor.text.getLineString(2))
+        assertTrue(editor.canUndo())
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+
+    @Test
+    fun imeCompositionUpdatesReplaceTheComposingRangeInsteadOfAppendingDuplicates() {
+        val (activity, editor) = createEditor()
+        editor.setSelection(1, 6)
+        val connection = editor.onCreateInputConnection(EditorInfo())
+        assertTrue(connection != null)
+
+        assertTrue(connection!!.setComposingText("Tie", 1))
+        assertTrue(connection.setComposingText("Tiếng", 1))
+        assertTrue(connection.commitText("Tiếng", 1))
+        assertEquals("HEADER\nalpha Tiếngbeta gamma\nFOOTER", editor.text.toString())
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+
+    @Test
+    fun imeDeleteSurroundingTextOnlyRemovesTheRequestedAdjacentCharacters() {
+        val (activity, editor) = createEditor()
+        editor.setSelection(1, 6)
+        val connection = editor.onCreateInputConnection(EditorInfo())
+        assertTrue(connection != null)
+
+        assertTrue(connection!!.deleteSurroundingText(1, 1))
+        assertEquals("HEADER\nalphaeta gamma\nFOOTER", editor.text.toString())
+        assertEquals("HEADER", editor.text.getLineString(0))
+        assertEquals("FOOTER", editor.text.getLineString(2))
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+}

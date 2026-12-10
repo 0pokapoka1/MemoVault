@@ -224,3 +224,30 @@ These cases are added for the current maintenance batch. They are **not marked p
 - [ ] Start Vietnamese IME composition, leave the document, then type in another tab. Confirm the old input connection cannot modify the previous document after detachment.
 - [ ] Return to the previous tab and verify composed text remains exactly once, with no duplicate, missing, or displaced characters.
 - [ ] Close a tab while an IME composition is active; verify the old editor is made read-only and its retained content is released only after the view is released.
+
+
+## ED-21 — Preserve the per-tab editing mode when reopening an existing document
+
+- [ ] Edit an internal memo, return to the file browser without closing its tab, then open the same file again. It must remain in EDIT mode and retain Undo/Redo.
+- [ ] Repeat after switching to another tab and returning through the open-files menu.
+- [ ] Repeat with a writable device-storage TXT file.
+- [ ] Verify a read-only provider document remains READ-only and never requests the keyboard.
+- [ ] Verify an explicit open-in-edit request still enters EDIT and requests the keyboard only when needed.
+- [ ] Verify reopening an already selected EDIT tab does not unexpectedly restart the IME.
+
+## ED-22 — Text integrity under editing operations
+
+- [ ] On multi-line text, insert at the beginning, middle, and end of lines; verify every untouched prefix, suffix, and other line remains unchanged after save/reopen.
+- [ ] Replace selected text in both selection directions; cut, delete, paste, and backspace at line boundaries and around CRLF.
+- [ ] Repeat with Vietnamese tone-marked characters, supplementary Unicode emoji, tabs, consecutive spaces, empty lines, and a final newline.
+- [ ] Exercise IME composing updates, commit, cancellation, and switching tabs while composition is active; verify each committed character appears exactly once.
+- [ ] Undo every operation in reverse order, then redo; compare the complete document snapshot after every step.
+- [ ] Save during/after rapid edits; verify the disk snapshot is exactly the saved revision or the save reports newer unsaved edits, never a mixed document.
+- [ ] Repeat after editor detach/recreation and after returning from the app background.
+
+## BR-09 — Clipboard cancellation and atomic copy publication
+
+- [ ] Press Back with a pending clipboard operation from a nested internal folder and from a nested device folder. The clipboard operation must be cancelled before folder navigation.
+- [ ] Copy a single TXT file between internal and device storage; verify destination bytes exactly match source bytes and a failed stream leaves no destination.
+- [ ] Copy a nested folder containing multiple TXT files; verify failed copies remove partial output and never overwrite an existing destination.
+- [ ] Export a TXT copy to both internal and device storage; verify destination publication occurs only after a complete copy.

@@ -180,13 +180,7 @@ internal fun copyFileTreeSafely(source: File, target: File, allowedRoot: File): 
             if (!copied) currentTarget.deleteRecursively()
             copied
         } else {
-            runCatching {
-                currentSource.copyTo(currentTarget, overwrite = false)
-                true
-            }.getOrElse {
-                currentTarget.delete()
-                false
-            }
+            copyStreamToNewFileSafely(currentTarget) { currentSource.inputStream() }
         }
     }
 

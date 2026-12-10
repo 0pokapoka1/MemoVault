@@ -89,8 +89,12 @@ class SoraEditorLifecycleTest {
     @Test
     fun undoRedoAndSelectionSurviveEditorRecreationWhenContentIsReused() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        // Prepare a real undoable edit before attaching Content to the first editor.
+        // This keeps the lifecycle assertion independent of Robolectric's post-layout indexer.
+        val retainedContent = Content("one two")
+        retainedContent.insert(0, 7, " three")
         val first = MemoVaultCodeEditor(activity)
-        first.setText("one two")
+        first.setText(retainedContent, true, null)
         first.setEditable(true)
         val width = 800
         val height = 1200
@@ -99,9 +103,7 @@ class SoraEditorLifecycleTest {
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
         )
         first.layout(0, 0, width, height)
-        first.text.insert(0, 6, "!")
-        first.setSelectionRegion(0, 4, 0, 6, false)
-        val retainedContent = first.text
+        first.setSelectionRegion(0, 4, 0, 7, false)
         first.restoreSelectionAnchor(0, 4)
 
         val expectedLeft = first.cursor.left
@@ -129,7 +131,7 @@ class SoraEditorLifecycleTest {
         assertEquals("one two", second.text.toString())
         assertTrue(second.canRedo())
         second.redo()
-        assertEquals("one tw!o", second.text.toString())
+        assertEquals("one two three", second.text.toString())
 
         second.prepareForDetach()
         second.release()

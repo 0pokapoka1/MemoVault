@@ -1180,9 +1180,8 @@ private fun MemoVaultApp(
                 }
                 return true
             }
-            if (!src.isFile || !dst.createNewFile()) return false
+            if (!src.isFile || !copyStreamToNewFileSafely(dst) { src.inputStream() }) return false
             created.add(dst)
-            src.inputStream().use { input -> dst.outputStream().use { output -> input.copyTo(output) } }
             return true
         }
         val ok = runCatching { copyNode(source, target) }.getOrDefault(false)
@@ -1311,11 +1310,22 @@ private fun MemoVaultApp(
             runCatching {
                 val dir = File(context.filesDir, "themes").apply { mkdirs() }
                 val photo = File(dir, "theme_${System.currentTimeMillis()}.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input -> photo.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh")
-                val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
-                val palette = extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
-                doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.0|0|blur-v1"
-                themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
+                try {
+                    check(copyStreamToNewFileSafely(photo) {
+                        context.contentResolver.openInputStream(uri) ?: error("Không đọc được ảnh")
+                    }) { "Không thể lưu ảnh giao diện đầy đủ" }
+                    val bitmap = BitmapFactory.decodeFile(photo.absolutePath) ?: error("Ảnh không hợp lệ")
+                    val palette = try {
+                        extractPhotoTilePalette(bitmap, 1.2f, 0f, 0f)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                    doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.0|0|blur-v1"
+                    themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
+                } catch (error: Throwable) {
+                    photo.delete()
+                    throw error
+                }
             }.onFailure { statusMessage = "Không thể tạo giao diện từ ảnh" }
         }
     }
@@ -1374,9 +1384,15 @@ private fun MemoVaultApp(
         val existing = tabs.firstOrNull { it.file.absolutePath == path }
         if (existing != null) {
             internalOpenRequestId++
-            existing.requestInputOnNextEdit = editImmediately &&
-                (selectedDocument !== existing || !existing.editingState.value)
-            existing.editingState.value = editImmediately
+            val session = resolveExistingDocumentEditorState(
+                isEditing = existing.editingState.value,
+                requestInputOnNextEdit = existing.requestInputOnNextEdit,
+                isSelected = selectedDocument === existing,
+                editImmediately = editImmediately,
+                canWrite = true
+            )
+            existing.editingState.value = session.isEditing
+            existing.requestInputOnNextEdit = session.requestInputOnNextEdit
             selectedDocument = existing
             return
         }
@@ -1442,10 +1458,15 @@ private fun MemoVaultApp(
         val selectedAtRequest = selectedDocument
         val alreadyOpen = tabs.firstOrNull { it.isExternal && it.externalUri == uri }
         if (alreadyOpen != null) {
-            val canEdit = editImmediately && alreadyOpen.externalCanWrite
-            alreadyOpen.requestInputOnNextEdit = canEdit &&
-                (selectedDocument !== alreadyOpen || !alreadyOpen.editingState.value)
-            alreadyOpen.editingState.value = canEdit
+            val session = resolveExistingDocumentEditorState(
+                isEditing = alreadyOpen.editingState.value,
+                requestInputOnNextEdit = alreadyOpen.requestInputOnNextEdit,
+                isSelected = selectedDocument === alreadyOpen,
+                editImmediately = editImmediately,
+                canWrite = alreadyOpen.externalCanWrite
+            )
+            alreadyOpen.editingState.value = session.isEditing
+            alreadyOpen.requestInputOnNextEdit = session.requestInputOnNextEdit
             selectedDocument = alreadyOpen
             pendingExternalOpenUris.remove(uriKey)
             if (!alreadyOpen.externalCanWrite) {
@@ -1759,12 +1780,12 @@ private fun MemoVaultApp(
                         check(isSafeChildName(src.name) && !java.nio.file.Files.isSymbolicLink(targetFile.toPath()) && isAllowedDevicePath(targetFile) &&
                             runCatching { targetFile.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false)
                         ) { "Đường dẫn đích không hợp lệ" }
-                        check(targetFile.createNewFile()) { "Không tạo được tệp đích" }
-                        val target = targetFile
-                        createdTarget = target
-                        targetFile.outputStream().use { output -> src.inputStream().use { input -> input.copyTo(output) } }
+                        check(copyStreamToNewFileSafely(targetFile) { src.inputStream() }) {
+                            "Không thể sao chép đầy đủ tệp đích"
+                        }
+                        createdTarget = targetFile
                         true
-                    }.getOrElse { createdTarget?.delete(); false } }
+                    }.getOrElse { false } }
                     if (copied) {
                         success++
                         val targetUri = createdTarget?.uri
@@ -1864,12 +1885,11 @@ private fun MemoVaultApp(
                 else if (dst.exists()) pasteConflictNames.add(name)
                 else if (!isSafeChildName(name) || !isSafeChildPath(root, currentFolder, dst)) blockedReason = "Đường dẫn đích không hợp lệ"
                 else {
-                    val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
-                        try {
-                            openStorageInputStream(src.uri)?.use { input -> dst.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được tệp nguồn")
-                            true
-                        } catch (error: Throwable) { dst.delete(); throw error }
-                    }.getOrDefault(false) }
+                    val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        copyStreamToNewFileSafely(dst) {
+                            openStorageInputStream(src.uri) ?: error("Không đọc được tệp nguồn")
+                        }
+                    }
                     if (copied) {
                         success++
                         val oldUri = src.uri
@@ -2009,6 +2029,10 @@ private fun MemoVaultApp(
                 showActionMenu = false
             }
             selectedDocument != null -> exitCurrentDocument()
+            clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty() -> {
+                clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
+                statusMessage = "Đã hủy thao tác sao chép/cắt"
+            }
             showExternal -> {
                 val folder = externalFolder
                 if (folder != null && externalRoot != null && folder.uri != externalRoot!!.uri) {
@@ -2021,10 +2045,6 @@ private fun MemoVaultApp(
                 }
             }
             currentFolder != root -> currentFolder = currentFolder.parentFile ?: root
-            clipboardFiles.isNotEmpty() || clipboardExternalFiles.isNotEmpty() -> {
-                clipboardFiles.clear(); clipboardExternalFiles.clear(); clipboardIsCut = false
-                statusMessage = "Đã hủy thao tác sao chép/cắt"
-            }
         }
     }
 
@@ -3767,20 +3787,16 @@ private fun MemoVaultApp(
                                         check(!java.nio.file.Files.isSymbolicLink(destinationFile.toPath()) && isAllowedDevicePath(destinationFile) &&
                                             runCatching { destinationFile.canonicalFile.parentFile == targetDeviceFolder.canonicalFile }.getOrDefault(false)
                                         ) { "Chỉ có thể lưu trực tiếp trong Documents hoặc Download" }
-                                        check(!destinationFile.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
-                                        check(destinationFile.createNewFile()) { "Không thể tạo tệp tại vị trí đã chọn" }
-                                        try {
-                                            destinationFile.outputStream().use { stream -> source.inputStream().use { input -> input.copyTo(stream) } }
-                                        } catch (error: Throwable) {
-                                            destinationFile.delete()
-                                            throw error
+                                        check(copyStreamToNewFileSafely(destinationFile) { source.inputStream() }) {
+                                            "Không thể ghi bản sao đầy đủ vào vị trí đã chọn"
                                         }
                                     } else {
                                         check(runCatching { val path = targetInternalFolder.canonicalPath; val base = rootSnapshot.canonicalPath; path == base || path.startsWith(base + File.separator) }.getOrDefault(false)) { "Chỉ có thể lưu trong MemoVault" }
                                         val destination = File(targetInternalFolder, fileName)
                                         check(isSafeChildPath(rootSnapshot, targetInternalFolder, destination)) { "Chỉ có thể lưu trực tiếp trong thư mục MemoVault đã chọn" }
-                                        check(!destination.exists()) { "Tên tệp đã tồn tại trong thư mục đích" }
-                                        source.copyTo(destination, overwrite = false)
+                                        check(copyStreamToNewFileSafely(destination) { source.inputStream() }) {
+                                            "Không thể ghi bản sao đầy đủ vào MemoVault"
+                                        }
                                     }
                                 }
                             }

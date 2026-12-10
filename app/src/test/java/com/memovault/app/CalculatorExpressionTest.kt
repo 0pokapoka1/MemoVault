@@ -22,7 +22,7 @@ class CalculatorExpressionTest {
     fun startsFreshInputAfterEqualsButContinuesWhenAnOperatorIsPressed() {
         assertEquals("3", appendCalculatorKey("2 + 2", "4", "3", true))
         assertEquals("4+", appendCalculatorKey("2 + 2", "4", "+", true))
-        assertEquals("(2", appendCalculatorKey("2 + 2", "4", "(", true))
+        assertEquals("(", appendCalculatorKey("2 + 2", "4", "(", true))
         assertEquals(".", appendCalculatorKey("2 + 2", "4", ".", true))
     }
 

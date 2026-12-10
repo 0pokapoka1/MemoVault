@@ -110,4 +110,28 @@ class EditorTextIntegrityTest {
         editor.release()
         activity.finish()
     }
+
+    @Test
+    fun imeBackspaceDuringCompositionKeepsTheComposingRangeAligned() {
+        val (activity, editor) = createEditor()
+        editor.setSelection(1, 11)
+        val connection = editor.onCreateInputConnection(EditorInfo())
+        assertTrue(connection != null)
+
+        assertTrue(connection!!.setComposingText("gamma", 1))
+        assertEquals("HEADER\\nalpha beta gamma\\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.deleteSurroundingText(1, 0))
+        assertEquals("HEADER\\nalpha beta gamm\\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.setComposingText("gamm", 1))
+        assertEquals("HEADER\\nalpha beta gamm\\nFOOTER", editor.text.toString())
+
+        assertTrue(connection.commitText("gamm", 1))
+        assertEquals("HEADER\\nalpha beta gamm\\nFOOTER", editor.text.toString())
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
 }

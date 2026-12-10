@@ -1231,13 +1231,13 @@ private fun MemoVaultApp(
             try {
                 val outcomes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     normalizedTargets.map { item ->
-                        val paths = externalTreePaths(item)
-                        if (isExternalRootFolder(item) || paths == null || paths.isEmpty() ||
-                            paths.any { !isAllowedDevicePath(it) }) {
+                        if (isExternalRootFolder(item)) {
                             Triple(item, emptyList<File>(), false)
                         } else {
+                            // deleteExternalTreeSafely performs the complete fail-closed
+                            // tree validation immediately before deleting any entry.
                             val deletedPaths = deleteExternalTreeSafely(item)
-                            Triple(item, deletedPaths, !item.exists())
+                            Triple(item, deletedPaths, deletedPaths.isNotEmpty() && !item.exists())
                         }
                     }
                 }
@@ -1876,20 +1876,25 @@ private fun MemoVaultApp(
                         !runCatching { target.canonicalFile.parentFile == destinationPath.canonicalFile }.getOrDefault(false) ->
                         blockedReason = "Đường dẫn đích không hợp lệ"
                     else -> {
-                        val pathsBefore = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { externalTreePaths(sourcePath) }
-                        if (pathsBefore == null) {
-                            blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
-                        } else if (cutMode) {
-                            val sourceWasDirectory = sourcePath.isDirectory
-                            val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                movePathWithoutReplacing(sourcePath, target)
+                        if (cutMode) {
+                            // A move needs a stable pre-move path list for metadata migration.
+                            val pathsBefore = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { externalTreePaths(sourcePath) }
+                            if (pathsBefore == null) {
+                                blockedReason = "Không thể truy cập đầy đủ nội dung ${name}"
+                            } else {
+                                val sourceWasDirectory = sourcePath.isDirectory
+                                val moved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    movePathWithoutReplacing(sourcePath, target)
+                                }
+                                if (moved) {
+                                    migrateExternalMetadata(sourcePath, target, pathsBefore, sourceWasDirectory)
+                                    completedExternal.add(src)
+                                    success++
+                                } else blockedReason = "Không thể di chuyển ${name}"
                             }
-                            if (moved) {
-                                migrateExternalMetadata(sourcePath, target, pathsBefore, sourceWasDirectory)
-                                completedExternal.add(src)
-                                success++
-                            } else blockedReason = "Không thể di chuyển ${name}"
                         } else {
+                            // The safe-copy routine performs its own complete preflight.
+                            // Avoid walking the same source tree twice before that copy.
                             val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { copyExternalTreeSafely(sourcePath, target) }
                             if (copied) {
                                 copyExternalMetadata(sourcePath, target)

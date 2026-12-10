@@ -56,6 +56,7 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
     var expression by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var justEvaluated by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     val history = remember { mutableStateListOf<CalculatorHistoryEntry>() }
     val clipboardManager = LocalClipboardManager.current
@@ -137,6 +138,7 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                                             .clickable {
                                                 expression = item.expression
                                                 result = item.result
+                                                justEvaluated = true
                                                 error = null
                                                 showHistory = false
                                             }
@@ -234,8 +236,8 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                                         .height(48.dp)
                                         .clickable {
                                             when (key) {
-                                                "C" -> { expression = ""; result = ""; error = null }
-                                                "⌫" -> { if (expression.isNotEmpty()) expression = expression.dropLast(1); result = ""; error = null }
+                                                "C" -> { expression = ""; result = ""; error = null; justEvaluated = false }
+                                                "⌫" -> { if (expression.isNotEmpty()) expression = expression.dropLast(1); result = ""; error = null; justEvaluated = false }
                                                 "=" -> {
                                                     if (expression.isNotBlank()) {
                                                         runCatching { evaluateCalculatorExpression(expression) }
@@ -243,23 +245,22 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
                                                                 val formatted = formatCalculatorResult(value)
                                                                 result = formatted
                                                                 error = null
+                                                                justEvaluated = true
                                                                 history.add(0, CalculatorHistoryEntry(expression.trim(), formatted))
                                                                 while (history.size > 4) history.removeAt(history.lastIndex)
                                                             }
                                                             .onFailure {
                                                                 result = ""
                                                                 error = "Phép tính không hợp lệ"
+                                                                justEvaluated = false
                                                             }
                                                     }
                                                 }
                                                 else -> {
-                                                    expression = if (result.isNotEmpty() && key in listOf("÷", "×", "−", "+")) {
-                                                        result + key
-                                                    } else {
-                                                        expression + key
-                                                    }
+                                                    expression = appendCalculatorKey(expression, result, key, justEvaluated)
                                                     result = ""
                                                     error = null
+                                                    justEvaluated = false
                                                 }
                                             }
                                         },
@@ -294,6 +295,11 @@ internal fun CalculatorDialog(onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+internal fun appendCalculatorKey(expression: String, result: String, key: String, justEvaluated: Boolean): String {
+    if (!justEvaluated) return expression + key
+    return if (key in setOf("÷", "×", "−", "+")) result + key else key
 }
 
 private fun formatCalculatorResult(value: Double): String {

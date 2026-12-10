@@ -253,13 +253,13 @@ These cases are added for the current maintenance batch. They are **not marked p
 - [ ] Export a TXT copy to both internal and device storage; verify destination publication occurs only after a complete copy.
 
 
-## ED-23 — Recreate editor without reusing stale Sora cursor/indexer state
+## ED-23 — Retain Sora Content and undo history across editor recreation
 
-- [ ] On detach, capture text, Sora UndoManager, cursor range, and selection anchor independently.
-- [ ] Create a fresh Content container from the exact text and transfer the UndoManager using Sora's public API.
-- [ ] Release the old Content only after the old editor is released.
-- [ ] Reattach and verify caret/selection direction, Undo, Redo, composing-text completion, and repeated detach/reattach cycles.
-- [ ] Verify closing a document releases both the retained Content snapshot and the editor resources.
+- [ ] On detach, store the exact `Content` object from the editor; capture cursor range, selection anchor, and scroll offsets separately.
+- [ ] Release the old `CodeEditor` listener/resources without releasing the retained `Content`.
+- [ ] Reattach the same `Content` object to the next editor and verify text, cursor direction, Undo, Redo, and composing-text completion.
+- [ ] Repeat detach/reattach cycles; verify history remains valid after every cycle.
+- [ ] Release the retained `Content` only when the document tab is closed or its resources are explicitly discarded.
 
 
 ## BR-10 — No-overwrite moves and metadata migration

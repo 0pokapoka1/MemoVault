@@ -87,10 +87,9 @@ class TextEncodingTest {
 @Config(sdk = [35])
 class SoraEditorLifecycleTest {
     @Test
-    fun undoRedoAndSelectionSurviveEditorRecreationWhenContentIsReused() {
+    fun undoRedoAndSelectionSurviveEditorRecreationWhenTheSameContentIsRetained() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        // Prepare a real undoable edit before attaching Content to the first editor.
-        // This keeps the lifecycle assertion independent of Robolectric's post-layout indexer.
+        // Keep the exact Content instance alive after releasing the first editor.
         val initialContent = Content("one two")
         initialContent.insert(0, 7, " three")
         val first = MemoVaultCodeEditor(activity)
@@ -112,12 +111,10 @@ class SoraEditorLifecycleTest {
         assertTrue(first.canUndo())
         first.prepareForDetach()
         val firstContent = first.text
-        val retainedContent = snapshotContentForEditorReuse(firstContent)
         first.release()
-        firstContent.release()
 
         val second = MemoVaultCodeEditor(activity)
-        second.setText(retainedContent, true, null)
+        second.setText(firstContent, true, null)
         second.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
@@ -125,7 +122,7 @@ class SoraEditorLifecycleTest {
         second.layout(0, 0, width, height)
         second.setSelectionRegion(expectedLeft.line, expectedLeft.column, expectedRight.line, expectedRight.column, false)
         expectedAnchor?.let { second.restoreSelectionAnchor(it.first, it.second) }
-        assertSame(retainedContent, second.text)
+        assertSame(firstContent, second.text)
         assertTrue(second.canUndo())
         assertEquals(expectedLeft, second.cursor.left())
         assertEquals(expectedRight, second.cursor.right())
@@ -139,7 +136,7 @@ class SoraEditorLifecycleTest {
 
         second.prepareForDetach()
         second.release()
-        retainedContent.release()
+        firstContent.release()
         activity.finish()
     }
 

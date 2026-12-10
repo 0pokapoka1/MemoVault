@@ -33,17 +33,6 @@ internal fun resolveExistingDocumentEditorState(
 
 
 /**
- * Creates a fresh text/indexer/cursor container while preserving Sora's undo history.
- * The old Content object must no longer be used after the editor is released.
- */
-internal fun snapshotContentForEditorReuse(source: io.github.rosemoe.sora.text.Content): io.github.rosemoe.sora.text.Content {
-    return io.github.rosemoe.sora.text.Content(source.toString()).apply {
-        setUndoManager(source.undoManager)
-    }
-}
-
-
-/**
  * Pastes plain clipboard text through the editor's Content API.
  * Unlike CodeEditor.pasteText(), this does not require an active IME InputConnection.
  */

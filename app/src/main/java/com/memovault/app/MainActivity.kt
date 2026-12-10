@@ -2659,13 +2659,11 @@ private fun MemoVaultApp(
                                     // Sora supports restoring history by transferring its UndoManager
                                     // to a fresh Content object. Reusing the old Content also reuses
                                     // cursor/indexer state and can make undo() address invalid ranges.
-                                    val retainedContent = snapshotContentForEditorReuse(content)
-                                    doc.content = retainedContent
+                                    doc.content = content
                                     doc.textState.value = retainedContent.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++
                                     editor.release()
-                                    content.release()
                                     if (doc.isClosed) releaseDocumentResources(doc)
                                 }
                             )

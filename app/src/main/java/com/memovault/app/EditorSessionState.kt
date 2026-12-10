@@ -26,3 +26,14 @@ internal fun resolveExistingDocumentEditorState(
         requestInputOnNextEdit = requestInputOnNextEdit || !isSelected || !isEditing
     )
 }
+
+
+/**
+ * Creates a fresh text/indexer/cursor container while preserving Sora's undo history.
+ * The old Content object must no longer be used after the editor is released.
+ */
+internal fun snapshotContentForEditorReuse(source: io.github.rosemoe.sora.text.Content): io.github.rosemoe.sora.text.Content {
+    return io.github.rosemoe.sora.text.Content(source.toString()).apply {
+        setUndoManager(source.undoManager)
+    }
+}

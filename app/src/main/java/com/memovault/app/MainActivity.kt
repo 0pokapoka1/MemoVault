@@ -248,6 +248,10 @@ private data class OpenDocument(
     var externalContentHash: String? = null
     var selectionAnchorLine: Int? = null
     var selectionAnchorColumn: Int? = null
+    var selectionLeftLine: Int? = null
+    var selectionLeftColumn: Int? = null
+    var selectionRightLine: Int? = null
+    var selectionRightColumn: Int? = null
 }
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
@@ -2480,6 +2484,20 @@ private fun MemoVaultApp(
                                         val retainedContent = doc.content ?: Content(doc.textState.value)
                                         setText(retainedContent, true, null)
                                         doc.content = retainedContent
+                                        val selectionLeftLine = doc.selectionLeftLine
+                                        val selectionLeftColumn = doc.selectionLeftColumn
+                                        val selectionRightLine = doc.selectionRightLine
+                                        val selectionRightColumn = doc.selectionRightColumn
+                                        if (selectionLeftLine != null && selectionLeftColumn != null &&
+                                            selectionRightLine != null && selectionRightColumn != null
+                                        ) {
+                                            val lastLine = (retainedContent.lineCount - 1).coerceAtLeast(0)
+                                            val safeLeftLine = selectionLeftLine.coerceIn(0, lastLine)
+                                            val safeRightLine = selectionRightLine.coerceIn(0, lastLine)
+                                            val safeLeftColumn = selectionLeftColumn.coerceIn(0, retainedContent.getColumnCount(safeLeftLine))
+                                            val safeRightColumn = selectionRightColumn.coerceIn(0, retainedContent.getColumnCount(safeRightLine))
+                                            setSelectionRegion(safeLeftLine, safeLeftColumn, safeRightLine, safeRightColumn, false)
+                                        }
                                         if (doc.selectionAnchorLine != null && doc.selectionAnchorColumn != null) {
                                             restoreSelectionAnchor(doc.selectionAnchorLine!!, doc.selectionAnchorColumn!!)
                                         }
@@ -2580,6 +2598,11 @@ private fun MemoVaultApp(
                                     val content = editor.text
                                     doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                     if (editor is MemoVaultCodeEditor) {
+                                        val cursor = editor.cursor
+                                        doc.selectionLeftLine = cursor.left.line
+                                        doc.selectionLeftColumn = cursor.left.column
+                                        doc.selectionRightLine = cursor.right.line
+                                        doc.selectionRightColumn = cursor.right.column
                                         editor.prepareForDetach()
                                         editor.captureSelectionAnchor()?.let { anchor ->
                                             doc.selectionAnchorLine = anchor.first
@@ -2588,11 +2611,16 @@ private fun MemoVaultApp(
                                     } else {
                                         editor.setEditable(false)
                                     }
-                                    doc.content = content
-                                    doc.textState.value = content.toString()
+                                    // Sora supports restoring history by transferring its UndoManager
+                                    // to a fresh Content object. Reusing the old Content also reuses
+                                    // cursor/indexer state and can make undo() address invalid ranges.
+                                    val retainedContent = snapshotContentForEditorReuse(content)
+                                    doc.content = retainedContent
+                                    doc.textState.value = retainedContent.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++
                                     editor.release()
+                                    content.release()
                                     if (doc.isClosed) releaseDocumentResources(doc)
                                 }
                             )

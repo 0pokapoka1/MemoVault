@@ -251,3 +251,12 @@ These cases are added for the current maintenance batch. They are **not marked p
 - [ ] Copy a single TXT file between internal and device storage; verify destination bytes exactly match source bytes and a failed stream leaves no destination.
 - [ ] Copy a nested folder containing multiple TXT files; verify failed copies remove partial output and never overwrite an existing destination.
 - [ ] Export a TXT copy to both internal and device storage; verify destination publication occurs only after a complete copy.
+
+
+## ED-23 — Recreate editor without reusing stale Sora cursor/indexer state
+
+- [ ] On detach, capture text, Sora UndoManager, cursor range, and selection anchor independently.
+- [ ] Create a fresh Content container from the exact text and transfer the UndoManager using Sora's public API.
+- [ ] Release the old Content only after the old editor is released.
+- [ ] Reattach and verify caret/selection direction, Undo, Redo, composing-text completion, and repeated detach/reattach cycles.
+- [ ] Verify closing a document releases both the retained Content snapshot and the editor resources.

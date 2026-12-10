@@ -91,10 +91,10 @@ class SoraEditorLifecycleTest {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         // Prepare a real undoable edit before attaching Content to the first editor.
         // This keeps the lifecycle assertion independent of Robolectric's post-layout indexer.
-        val retainedContent = Content("one two")
-        retainedContent.insert(0, 7, " three")
+        val initialContent = Content("one two")
+        initialContent.insert(0, 7, " three")
         val first = MemoVaultCodeEditor(activity)
-        first.setText(retainedContent, true, null)
+        first.setText(initialContent, true, null)
         first.setEditable(true)
         val width = 800
         val height = 1200
@@ -111,7 +111,10 @@ class SoraEditorLifecycleTest {
         val expectedAnchor = first.captureSelectionAnchor()
         assertTrue(first.canUndo())
         first.prepareForDetach()
+        val firstContent = first.text
+        val retainedContent = snapshotContentForEditorReuse(firstContent)
         first.release()
+        firstContent.release()
 
         val second = MemoVaultCodeEditor(activity)
         second.setText(retainedContent, true, null)
@@ -120,6 +123,7 @@ class SoraEditorLifecycleTest {
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
         )
         second.layout(0, 0, width, height)
+        second.setSelectionRegion(expectedLeft.line, expectedLeft.column, expectedRight.line, expectedRight.column, false)
         expectedAnchor?.let { second.restoreSelectionAnchor(it.first, it.second) }
         assertSame(retainedContent, second.text)
         assertTrue(second.canUndo())

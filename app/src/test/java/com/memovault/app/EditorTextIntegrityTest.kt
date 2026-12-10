@@ -116,6 +116,9 @@ class EditorTextIntegrityTest {
     @Test
     fun imeBackspaceDuringCompositionKeepsTheComposingRangeAligned() {
         val (activity, editor) = createEditor()
+        // Start with an empty insertion point: setComposingText inserts the
+        // composing word here; it does not implicitly select the next word.
+        editor.setText("HEADER\nalpha beta \nFOOTER")
         editor.setSelection(1, 11)
         val connection = editor.onCreateInputConnection(EditorInfo())
         assertTrue(connection != null)

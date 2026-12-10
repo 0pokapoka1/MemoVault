@@ -111,6 +111,7 @@ class EditorTextIntegrityTest {
         activity.finish()
     }
 
+    // Reproduce an IME resending its shortened composing word after backspace.
     @Test
     fun imeBackspaceDuringCompositionKeepsTheComposingRangeAligned() {
         val (activity, editor) = createEditor()

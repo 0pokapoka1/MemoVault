@@ -121,16 +121,16 @@ class EditorTextIntegrityTest {
         assertTrue(connection != null)
 
         assertTrue(connection!!.setComposingText("gamma", 1))
-        assertEquals("HEADER\\nalpha beta gamma\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha beta gamma\nFOOTER", editor.text.toString())
 
         assertTrue(connection.deleteSurroundingText(1, 0))
-        assertEquals("HEADER\\nalpha beta gamm\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha beta gamm\nFOOTER", editor.text.toString())
 
         assertTrue(connection.setComposingText("gamm", 1))
-        assertEquals("HEADER\\nalpha beta gamm\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha beta gamm\nFOOTER", editor.text.toString())
 
         assertTrue(connection.commitText("gamm", 1))
-        assertEquals("HEADER\\nalpha beta gamm\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha beta gamm\nFOOTER", editor.text.toString())
 
         editor.prepareForDetach()
         editor.release()
@@ -140,13 +140,13 @@ class EditorTextIntegrityTest {
     @Test
     fun movingCursorAwayFromImeCompositionResetsTheOldComposingRange() {
         val (activity, editor) = createEditor()
-        editor.setText("HEADER\\nalpha beta \\nFOOTER")
+        editor.setText("HEADER\nalpha beta \nFOOTER")
         editor.setSelection(1, 11)
         val connection = editor.onCreateInputConnection(EditorInfo())
         assertTrue(connection != null)
 
         assertTrue(connection!!.setComposingText("gamma", 1))
-        assertEquals("HEADER\\nalpha beta gamma\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha beta gamma\nFOOTER", editor.text.toString())
         assertTrue(editor.hasComposingText())
 
         // Simulate the user tapping into an earlier part of the sentence.
@@ -155,10 +155,10 @@ class EditorTextIntegrityTest {
         assertFalse(editor.hasComposingText())
 
         assertTrue(connection.deleteSurroundingText(1, 0))
-        assertEquals("HEADER\\nalphabeta gamma\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalphabeta gamma\nFOOTER", editor.text.toString())
 
         assertTrue(connection.setComposingText("X", 1))
-        assertEquals("HEADER\\nalphaXbeta gamma\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalphaXbeta gamma\nFOOTER", editor.text.toString())
 
         editor.prepareForDetach()
         editor.release()

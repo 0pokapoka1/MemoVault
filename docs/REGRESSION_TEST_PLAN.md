@@ -268,3 +268,11 @@ These cases are added for the current maintenance batch. They are **not marked p
 - [ ] Move files and folders within internal storage and device storage; verify source and destination bytes/tree contents.
 - [ ] Move a folder containing pinned memos; verify every descendant pin follows the new path and similarly prefixed sibling paths remain unchanged.
 - [ ] Verify file moves migrate only the exact pin and folder renames migrate descendant pins.
+
+
+## ED-24 — Preserve the complete editor viewport and paste without the IME
+
+- [ ] Scroll horizontally and vertically, switch READ/EDIT, switch tabs, leave and reopen the document; verify both offsets remain stable where the new viewport permits.
+- [ ] Use the footer Paste button with the keyboard hidden and no active InputConnection; verify text is inserted at the caret/selection exactly once.
+- [ ] Paste Vietnamese text, emoji, multiline text, and clipboard content with an empty clip; verify exact contents and no unintended auto-indent.
+- [ ] Change photo themes that reuse the same image path but have different brightness/blur settings; reopen settings and verify controls reflect the active theme.

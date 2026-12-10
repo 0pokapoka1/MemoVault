@@ -233,6 +233,7 @@ private data class OpenDocument(
     val externalCanWrite: Boolean = true,
     var returnExternalFolder: File? = null,
     var editor: CodeEditor? = null,
+    var scrollX: Int = 0
     var scrollY: Int = 0,
     var requestInputOnNextEdit: Boolean = false,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),
@@ -292,14 +293,16 @@ internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     }
 }
 
-private fun restoreEditorViewport(editor: CodeEditor, scrollY: Int) {
+private fun restoreEditorViewport(editor: CodeEditor, scrollX: Int, scrollY: Int) {
     editor.post {
         if (!editor.isAttachedToWindow) return@post
+        val targetX = scrollX.coerceIn(0, editor.getScrollMaxX())
         val targetY = scrollY.coerceIn(0, editor.getScrollMaxY())
         val editorScroller = editor.scroller
         editorScroller.forceFinished(true)
-        editorScroller.startScroll(0, targetY, 0, 0, 0)
+        editorScroller.startScroll(targetX, targetY, 0, 0, 0)
         editorScroller.abortAnimation()
+        editor.invalidate()
     }
 }
 
@@ -2527,7 +2530,7 @@ private fun MemoVaultApp(
                                         if (android.os.Build.VERSION.SDK_INT >= 29) setScrollBarSize((2f * resources.displayMetrics.density).toInt())
                                         setColorScheme(soraColorScheme)
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        if (doc.scrollY > 0) restoreEditorViewport(this, doc.scrollY)
+                                        if (doc.scrollX > 0 || doc.scrollY > 0) restoreEditorViewport(this, doc.scrollX, doc.scrollY)
                                         tag = EditorUiConfig(editableNow, fontSize, fontFamily, showLineNumbers, soraColorScheme)
                                         searcher.setCyclicJumping(true)
                                         subscribeEvent(ContentChangeEvent::class.java) { event, _ ->
@@ -2569,7 +2572,9 @@ private fun MemoVaultApp(
                                         // Changing READ/EDIT mode must not steal focus or reveal
                                         // the IME: either action makes Sora scroll to its caret.
                                         // Preserve the visible viewport independently of selection.
+                                        val visibleScrollX = editor.offsetX.toInt().coerceAtLeast(0)
                                         val visibleScrollY = editor.offsetY.toInt().coerceAtLeast(0)
+                                        doc.scrollX = visibleScrollX
                                         doc.scrollY = visibleScrollY
                                         if (editableNow) {
                                             editor.setEditable(true)
@@ -2580,7 +2585,7 @@ private fun MemoVaultApp(
                                         } else {
                                             editor.setEditable(false)
                                         }
-                                        restoreEditorViewport(editor, visibleScrollY)
+                                        restoreEditorViewport(editor, visibleScrollX, visibleScrollY)
                                         if (editableNow) activateEditorInputIfRequested(editor)
                                     }
                                     if (previous?.fontSize != fontSize) editor.setTextSize(fontSize.toFloat())
@@ -2603,6 +2608,7 @@ private fun MemoVaultApp(
                                 onRelease = { editor ->
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
+                                    doc.scrollX = editor.offsetX.toInt().coerceAtLeast(0)
                                     doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                     if (editor is MemoVaultCodeEditor) {
                                         editor.prepareForDetach()
@@ -2680,7 +2686,10 @@ private fun MemoVaultApp(
                                     ) {
                                         doc.editor?.let { editor ->
                                             editor.requestFocus()
-                                            editor.pasteText()
+                                            val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            if (clipboardManager == null || !pasteClipboardText(editor, clipboardManager)) {
+                                                statusMessage = "Không có văn bản để dán"
+                                            }
                                         }
                                     }.padding(horizontal = 10.dp, vertical = 5.dp),
                                     style = MaterialTheme.typography.labelMedium,
@@ -4296,8 +4305,8 @@ private fun MemoVaultApp(
                     var cropZoom by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(3)?.toFloatOrNull() ?: 1f) }
                     var cropX by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(4)?.toFloatOrNull() ?: 0f) }
                     var cropY by remember(activeDoc.editorTheme.value) { mutableStateOf(parts.getOrNull(5)?.toFloatOrNull() ?: 0f) }
-                    var cropBlur by remember(activeDoc, parts.getOrNull(1)) { mutableStateOf(if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f) }
-                    var cropBrightness by remember(activeDoc, parts.getOrNull(1)) {
+                    var cropBlur by remember(activeDoc.editorTheme.value) { mutableStateOf(if (parts.getOrNull(11) == "blur-v1") parts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f) }
+                    var cropBrightness by remember(activeDoc.editorTheme.value) {
                         mutableStateOf(parts.getOrNull(10)?.toFloatOrNull() ?: -(parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f))
                     }
                     val cropPreview = remember(parts.getOrNull(1)) { parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
@@ -4321,7 +4330,13 @@ private fun MemoVaultApp(
                     Slider(value = cropBlur, onValueChange = { cropBlur = it }, valueRange = 0f..24f, colors = SliderDefaults.colors(thumbColor = Color(0xFF59636D), activeTrackColor = Color(0xFF687780), inactiveTrackColor = Color(0xFFD9DEE1)))
                     TextButton(onClick = {
                         val cropBitmap = parts.getOrNull(1)?.let { BitmapFactory.decodeFile(it) }
-                        val palette = cropBitmap?.let { extractPhotoTilePalette(it, cropZoom, cropX, cropY) }
+                        val palette = cropBitmap?.let { bitmap ->
+                            try {
+                                extractPhotoTilePalette(bitmap, cropZoom, cropX, cropY)
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
                         activeDoc.editorTheme.value = "Photo|${parts.getOrNull(1)}|${palette?.first ?: parts.getOrNull(2)}|$cropZoom|$cropX|$cropY|${parts.getOrNull(6)?.toFloatOrNull() ?: 0.18f}|${palette?.second ?: parts.getOrNull(7) ?: parts.getOrNull(2)}|${palette?.third ?: parts.getOrNull(8) ?: "#FFFFFF"}|$cropBlur|$cropBrightness|blur-v1"
                         themePrefs.edit().putString(documentThemeKey(activeDoc), activeDoc.editorTheme.value).apply()
                     }) { Text("Áp dụng vùng cắt") }

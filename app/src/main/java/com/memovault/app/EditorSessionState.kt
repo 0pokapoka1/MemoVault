@@ -1,5 +1,9 @@
 package com.memovault.app
 
+import android.content.ClipboardManager
+import io.github.rosemoe.sora.util.ClipDataUtils
+import io.github.rosemoe.sora.widget.CodeEditor
+
 /**
  * The session state for a document that is already open in a tab.
  *
@@ -36,4 +40,17 @@ internal fun snapshotContentForEditorReuse(source: io.github.rosemoe.sora.text.C
     return io.github.rosemoe.sora.text.Content(source.toString()).apply {
         setUndoManager(source.undoManager)
     }
+}
+
+
+/**
+ * Pastes plain clipboard text through the editor's Content API.
+ * Unlike CodeEditor.pasteText(), this does not require an active IME InputConnection.
+ */
+internal fun pasteClipboardText(editor: CodeEditor, clipboardManager: ClipboardManager): Boolean {
+    if (!editor.isEditable) return false
+    val text = ClipDataUtils.clipDataToString(clipboardManager.primaryClip)
+    if (text.isEmpty()) return false
+    editor.commitText(text, false, false)
+    return true
 }

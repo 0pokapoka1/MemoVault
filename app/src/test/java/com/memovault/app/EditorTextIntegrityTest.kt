@@ -1,6 +1,9 @@
 package com.memovault.app
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,6 +52,22 @@ class EditorTextIntegrityTest {
         assertEquals("HEADER", editor.text.getLineString(0))
         assertEquals("FOOTER", editor.text.getLineString(2))
         assertTrue(editor.canUndo())
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+
+
+    @Test
+    fun footerStylePasteWorksWithoutAnImeInputConnectionAndPreservesUnicode() {
+        val (activity, editor) = createEditor()
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("paste", "P🙂"))
+
+        editor.setSelection(1, 6)
+        assertTrue(pasteClipboardText(editor, clipboard))
+        assertEquals("HEADER\nalpha P🙂beta gamma\nFOOTER", editor.text.toString())
 
         editor.prepareForDetach()
         editor.release()

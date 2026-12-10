@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +64,8 @@ class EditorTextIntegrityTest {
     fun footerStylePasteWorksWithoutAnImeInputConnectionAndPreservesUnicode() {
         val (activity, editor) = createEditor()
         val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("empty", ""))
+        assertFalse(pasteClipboardText(editor, clipboard))
         clipboard.setPrimaryClip(ClipData.newPlainText("paste", "P🙂"))
 
         editor.setSelection(1, 6)

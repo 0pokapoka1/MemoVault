@@ -233,7 +233,7 @@ private data class OpenDocument(
     val externalCanWrite: Boolean = true,
     var returnExternalFolder: File? = null,
     var editor: CodeEditor? = null,
-    var scrollX: Int = 0
+    var scrollX: Int = 0,
     var scrollY: Int = 0,
     var requestInputOnNextEdit: Boolean = false,
     val editorRevision: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0),

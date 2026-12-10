@@ -49,7 +49,8 @@ internal fun snapshotContentForEditorReuse(source: io.github.rosemoe.sora.text.C
  */
 internal fun pasteClipboardText(editor: CodeEditor, clipboardManager: ClipboardManager): Boolean {
     if (!editor.isEditable) return false
-    val text = ClipDataUtils.clipDataToString(clipboardManager.primaryClip)
+    val clip = clipboardManager.primaryClip ?: return false
+    val text = ClipDataUtils.clipDataToString(clip)
     if (text.isEmpty()) return false
     editor.commitText(text, false, false)
     return true

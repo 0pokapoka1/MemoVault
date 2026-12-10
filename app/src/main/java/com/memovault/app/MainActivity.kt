@@ -2598,12 +2598,14 @@ private fun MemoVaultApp(
                                     val content = editor.text
                                     doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                     if (editor is MemoVaultCodeEditor) {
-                                        val cursor = editor.cursor
-                                        doc.selectionLeftLine = cursor.left.line
-                                        doc.selectionLeftColumn = cursor.left.column
-                                        doc.selectionRightLine = cursor.right.line
-                                        doc.selectionRightColumn = cursor.right.column
                                         editor.prepareForDetach()
+                                        val cursor = editor.cursor
+                                        val left = cursor.left()
+                                        val right = cursor.right()
+                                        doc.selectionLeftLine = left.line
+                                        doc.selectionLeftColumn = left.column
+                                        doc.selectionRightLine = right.line
+                                        doc.selectionRightColumn = right.column
                                         editor.captureSelectionAnchor()?.let { anchor ->
                                             doc.selectionAnchorLine = anchor.first
                                             doc.selectionAnchorColumn = anchor.second

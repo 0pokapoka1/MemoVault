@@ -106,8 +106,8 @@ class SoraEditorLifecycleTest {
         first.setSelectionRegion(0, 4, 0, 7, false)
         first.restoreSelectionAnchor(0, 4)
 
-        val expectedLeft = first.cursor.left
-        val expectedRight = first.cursor.right
+        val expectedLeft = first.cursor.left()
+        val expectedRight = first.cursor.right()
         val expectedAnchor = first.captureSelectionAnchor()
         assertTrue(first.canUndo())
         first.prepareForDetach()

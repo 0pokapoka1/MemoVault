@@ -19,6 +19,20 @@ class CalculatorExpressionTest {
     }
 
     @Test
+    fun startsFreshInputAfterEqualsButContinuesWhenAnOperatorIsPressed() {
+        assertEquals("3", appendCalculatorKey("2 + 2", "4", "3", true))
+        assertEquals("4+", appendCalculatorKey("2 + 2", "4", "+", true))
+        assertEquals("(2", appendCalculatorKey("2 + 2", "4", "(", true))
+        assertEquals(".", appendCalculatorKey("2 + 2", "4", ".", true))
+    }
+
+    @Test
+    fun appendsInputNormallyBeforeEvaluation() {
+        assertEquals("12", appendCalculatorKey("1", "", "2", false))
+        assertEquals("1+", appendCalculatorKey("1", "", "+", false))
+    }
+
+    @Test
     fun rejectsMalformedExpressionsAndDivisionByZero() {
         assertThrows(IllegalArgumentException::class.java) {
             evaluateCalculatorExpression("(2 + 3")

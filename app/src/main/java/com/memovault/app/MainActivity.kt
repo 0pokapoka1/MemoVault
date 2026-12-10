@@ -2656,11 +2656,10 @@ private fun MemoVaultApp(
                                     } else {
                                         editor.setEditable(false)
                                     }
-                                    // Sora supports restoring history by transferring its UndoManager
-                                    // to a fresh Content object. Reusing the old Content also reuses
-                                    // cursor/indexer state and can make undo() address invalid ranges.
+                                    // Keep this exact Content instance alive: Sora undo actions
+                                    // remain associated with it across editor detach/reattach.
                                     doc.content = content
-                                    doc.textState.value = retainedContent.toString()
+                                    doc.textState.value = content.toString()
                                     if (doc.editor === editor) doc.editor = null
                                     doc.editorRevision.value++
                                     editor.release()

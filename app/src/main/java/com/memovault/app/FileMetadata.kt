@@ -67,6 +67,10 @@ internal fun isSafeChildName(name: String): Boolean =
     name.isNotBlank() && name != "." && name != ".." &&
         !name.contains('/') && !name.contains('\\') && !File(name).isAbsolute
 
+/** Android/Linux filesystems commonly limit one filename component to 255 UTF-8 bytes. */
+internal fun isWithinFileNameByteLimit(name: String, maxBytes: Int = 255): Boolean =
+    maxBytes > 0 && name.toByteArray(Charsets.UTF_8).size <= maxBytes
+
 /** Confirms that a path resolves inside the app-managed Notes root. */
 internal fun isWithinDirectory(root: File, candidate: File): Boolean = runCatching {
     val rootPath = root.canonicalPath

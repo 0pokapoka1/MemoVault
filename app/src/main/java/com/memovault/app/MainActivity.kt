@@ -1334,6 +1334,7 @@ private fun MemoVaultApp(
                     }
                     doc.editorTheme.value = "Photo|${photo.absolutePath}|${palette.first}|1.0|0|0|0.18|${palette.second}|${palette.third}|0.0|0|blur-v1"
                     themePrefs.edit().putString(documentThemeKey(doc), doc.editorTheme.value).apply()
+                    cleanupOrphanedThemeImages(File(context.filesDir, "themes"), themePrefs.all.values)
                 } catch (error: Throwable) {
                     photo.delete()
                     throw error
@@ -1758,6 +1759,7 @@ private fun MemoVaultApp(
             editor.remove(fileCreationTimeKey(it))
         }
         editor.apply()
+        cleanupOrphanedThemeImages(File(context.filesDir, "themes"), themePrefs.all.values)
         val removedPins = keys.map { "internal:$it" }.toSet()
         if (pinnedMemoKeys.any { it in removedPins }) {
             pinnedMemoKeys = pinnedMemoKeys - removedPins
@@ -4461,6 +4463,7 @@ private fun MemoVaultApp(
                                     IconButton(onClick = {
                                         savedThemes.remove(entry)
                                         themePrefs.edit().putString("_saved_theme_list", savedThemes.joinToString("\n")).apply()
+                                        cleanupOrphanedThemeImages(File(context.filesDir, "themes"), themePrefs.all.values)
                                     }, modifier = Modifier.align(Alignment.TopEnd).size(22.dp)) {
                                         Icon(Icons.Default.Close, contentDescription = "Xóa giao diện", modifier = Modifier.size(13.dp))
                                     }

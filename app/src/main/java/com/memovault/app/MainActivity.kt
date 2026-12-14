@@ -1759,7 +1759,6 @@ private fun MemoVaultApp(
             editor.remove(fileCreationTimeKey(it))
         }
         editor.apply()
-        cleanupOrphanedThemeImages(File(context.filesDir, "themes"), themePrefs.all.values)
         val removedPins = keys.map { "internal:$it" }.toSet()
         if (pinnedMemoKeys.any { it in removedPins }) {
             pinnedMemoKeys = pinnedMemoKeys - removedPins

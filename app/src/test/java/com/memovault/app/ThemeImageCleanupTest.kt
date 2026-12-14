@@ -46,8 +46,6 @@ class ThemeImageCleanupTest {
             val outside = File(base, "theme_500.jpg").apply { writeBytes(byteArrayOf(2)) }
 
             val preferenceValues = listOf(
-                "Photo||missing-path",
-                "Photo|relative/theme_400.jpg|#112233",
                 "Photo|${outside.absolutePath}|#445566",
                 "not-a-theme-value"
             )
@@ -55,6 +53,24 @@ class ThemeImageCleanupTest {
             assertEquals(1, cleanupOrphanedThemeImages(themes, preferenceValues))
             assertFalse(orphan.exists())
             assertTrue(outside.exists())
+        } finally {
+            base.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cleanupAbortsWhenAnyPhotoReferenceCannotBeVerified() {
+        val base = Files.createTempDirectory("memovault-theme-cleanup-uncertain").toFile()
+        try {
+            val themes = File(base, "themes").apply { mkdirs() }
+            val possibleOrphan = File(themes, "theme_600.jpg").apply { writeBytes(byteArrayOf(1)) }
+
+            val preferenceValues = listOf(
+                "Photo|relative/theme_600.jpg|#112233"
+            )
+
+            assertEquals(0, cleanupOrphanedThemeImages(themes, preferenceValues))
+            assertTrue(possibleOrphan.exists())
         } finally {
             base.deleteRecursively()
         }

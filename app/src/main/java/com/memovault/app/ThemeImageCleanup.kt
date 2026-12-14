@@ -23,13 +23,13 @@ internal fun cleanupOrphanedThemeImages(
     // newline-separated saved-theme list. Inspect every String value so that
     // removing a saved-theme entry never deletes an image still used by a note.
     val referencedPaths = mutableSetOf<String>()
-    preferenceValues.filterIsInstance<String>().forEach { storedValue ->
-        storedValue.lineSequence().forEach { line ->
+    for (storedValue in preferenceValues.filterIsInstance<String>()) {
+        for (line in storedValue.lineSequence()) {
             val parts = line.trim().split('|', limit = 3)
-            if (parts.firstOrNull() != "Photo") return@forEach
-            val storedPath = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return@forEach
+            if (parts.firstOrNull() != "Photo") continue
+            val storedPath = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: continue
             val referencedFile = runCatching { File(storedPath).canonicalFile }.getOrNull()
-                ?: return@forEach
+                ?: continue
             if (referencedFile.parentFile == canonicalDirectory) {
                 referencedPaths.add(referencedFile.path)
             }

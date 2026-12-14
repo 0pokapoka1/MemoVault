@@ -91,6 +91,16 @@ class FileMetadataTest {
     }
 
     @Test
+    fun fileNameByteLimitCountsUtf8BytesAndTheAppendedExtension() {
+        assertTrue(isWithinFileNameByteLimit("Ghi chú mới.txt"))
+        assertTrue(isWithinFileNameByteLimit("a".repeat(251) + ".txt"))
+        assertFalse(isWithinFileNameByteLimit("a".repeat(252) + ".txt"))
+        assertFalse(isWithinFileNameByteLimit("ấ".repeat(86)))
+        assertTrue(isWithinFileNameByteLimit("ấ".repeat(85)))
+        assertFalse(isWithinFileNameByteLimit("memo.txt", maxBytes = 0))
+    }
+
+    @Test
     fun directoryContainmentAcceptsOnlyPathsInsideTheNotesRoot() {
         val base = Files.createTempDirectory("memovault-path-boundary").toFile()
         try {

@@ -44,3 +44,32 @@ internal fun pasteClipboardText(editor: CodeEditor, clipboardManager: ClipboardM
     editor.commitText(text, false, false)
     return true
 }
+
+
+/**
+ * Immutable, in-memory cursor/selection state for one open document tab.
+ * A null anchor replaces (rather than preserves) any older anchor.
+ */
+internal data class EditorSelectionSnapshot(
+    val leftLine: Int,
+    val leftColumn: Int,
+    val rightLine: Int,
+    val rightColumn: Int,
+    val anchorLine: Int?,
+    val anchorColumn: Int?
+)
+
+internal fun createEditorSelectionSnapshot(
+    leftLine: Int,
+    leftColumn: Int,
+    rightLine: Int,
+    rightColumn: Int,
+    anchor: Pair<Int, Int>?
+): EditorSelectionSnapshot = EditorSelectionSnapshot(
+    leftLine = leftLine,
+    leftColumn = leftColumn,
+    rightLine = rightLine,
+    rightColumn = rightColumn,
+    anchorLine = anchor?.first,
+    anchorColumn = anchor?.second
+)

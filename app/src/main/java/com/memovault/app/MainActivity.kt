@@ -2027,14 +2027,16 @@ private fun MemoVaultApp(
                 val target = File(parent, safeName)
                 if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
                     statusMessage = "Tên thư mục này được dành riêng"
+                } else if (!isWithinFileNameByteLimit(safeName)) {
+                    statusMessage = "Tên quá dài (giới hạn 255 byte UTF-8, tính cả phần mở rộng)"
                 } else if (!isSafeChildName(safeName) || java.nio.file.Files.isSymbolicLink(target.toPath()) || !isAllowedDevicePath(target) ||
                     runCatching { target.canonicalFile.parentFile == parent.canonicalFile }.getOrDefault(false).not()
                 ) statusMessage = "Tên không hợp lệ"
                 else if (target.exists()) statusMessage = "Tên đã tồn tại"
                 else if (mode == CreateMode.FOLDER) {
-                    if (!target.mkdir()) statusMessage = "Không thể tạo thư mục tại vị trí này"
+                    if (!runCatching { target.mkdir() }.getOrDefault(false)) statusMessage = "Không thể tạo thư mục tại vị trí này"
                     else statusMessage = "Đã tạo thư mục"
-                } else if (target.createNewFile()) {
+                } else if (runCatching { target.createNewFile() }.getOrDefault(false)) {
                     openExternalDocument(target, grantedWrite = true, editImmediately = true)
                 } else statusMessage = "Không thể tạo ghi chú tại vị trí này"
             }
@@ -2046,14 +2048,16 @@ private fun MemoVaultApp(
             val target = File(currentFolder, safeName)
             if (mode == CreateMode.FOLDER && isReservedRecycleFolderName(safeName)) {
                 statusMessage = "Tên thư mục này được dành riêng"
+            } else if (!isWithinFileNameByteLimit(safeName)) {
+                statusMessage = "Tên quá dài (giới hạn 255 byte UTF-8, tính cả phần mở rộng)"
             } else if (!isSafeChildName(safeName) || !isSafeChildPath(root, currentFolder, target)) {
                 statusMessage = "Tên không hợp lệ"
             } else if (!target.exists()) {
                 if (mode == CreateMode.FILE) {
-                    target.parentFile?.mkdirs()
-                    if (target.createNewFile()) openFile(target, editImmediately = true)
+                    runCatching { target.parentFile?.mkdirs() }
+                    if (runCatching { target.createNewFile() }.getOrDefault(false)) openFile(target, editImmediately = true)
                     else statusMessage = "Không thể tạo ghi chú"
-                } else if (!target.mkdir()) statusMessage = "Không thể tạo thư mục"
+                } else if (!runCatching { target.mkdir() }.getOrDefault(false)) statusMessage = "Không thể tạo thư mục"
             } else statusMessage = "Tên đã tồn tại"
         }
         refreshKey++
@@ -2486,9 +2490,17 @@ private fun MemoVaultApp(
                         // Capture this document's original photo viewport before the IME resizes
                         // the window. Keep that exact height while the keyboard is visible; the
                         // window clips the lower part naturally instead of scaling the image.
-                        val photoViewportSize = remember(doc, photoPath) {
-                            androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                        val currentPhotoViewport = androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                        val imeBottomPx = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(LocalDensity.current)
+                        val photoViewportState = remember(doc, photoPath) {
+                            mutableStateOf(currentPhotoViewport)
                         }
+                        // Refresh the saved viewport when the real window size changes
+                        // while the IME is hidden. Ignore adjustResize's temporary height.
+                        if (imeBottomPx == 0 && photoViewportState.value != currentPhotoViewport) {
+                            SideEffect { photoViewportState.value = currentPhotoViewport }
+                        }
+                        val photoViewportSize = photoViewportState.value
                         if (photoBitmap != null) {
                             Box(Modifier.fillMaxSize()) {
                                 PhotoThemeImage(

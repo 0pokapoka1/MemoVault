@@ -46,3 +46,39 @@ class ExistingDocumentEditorStateTest {
             resolveExistingDocumentEditorState(true, false, false, false, true))
     }
 }
+
+
+class EditorSelectionSnapshotTest {
+    @Test
+    fun eachSelectionChangeReplacesThePreviousTabSnapshot() {
+        val first = createEditorSelectionSnapshot(2, 4, 2, 4, 2 to 4)
+        val second = createEditorSelectionSnapshot(18, 7, 18, 7, 18 to 7)
+
+        assertEquals(2, first.leftLine)
+        assertEquals(4, first.leftColumn)
+        assertEquals(18, second.leftLine)
+        assertEquals(7, second.leftColumn)
+        assertEquals(18, second.anchorLine)
+        assertEquals(7, second.anchorColumn)
+    }
+
+    @Test
+    fun clearingSelectionAnchorDoesNotRetainThePreviousAnchor() {
+        val snapshot = createEditorSelectionSnapshot(5, 3, 5, 3, null)
+
+        assertEquals(5, snapshot.leftLine)
+        assertEquals(3, snapshot.leftColumn)
+        assertEquals(null, snapshot.anchorLine)
+        assertEquals(null, snapshot.anchorColumn)
+    }
+
+    @Test
+    fun selectionEndpointsAreStoredIndependently() {
+        val snapshot = createEditorSelectionSnapshot(3, 2, 8, 6, 3 to 2)
+
+        assertEquals(3, snapshot.leftLine)
+        assertEquals(2, snapshot.leftColumn)
+        assertEquals(8, snapshot.rightLine)
+        assertEquals(6, snapshot.rightColumn)
+    }
+}

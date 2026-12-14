@@ -2524,6 +2524,24 @@ private fun MemoVaultApp(
                                 activateEditorInput(editor)
                             }
                         }
+                        // Keep the per-tab cursor/selection snapshot current while this editor
+                        // is attached instead of relying only on AndroidView.onRelease.
+                        fun persistEditorSelection(editor: MemoVaultCodeEditor) {
+                            val cursor = editor.cursor
+                            val left = cursor.left()
+                            val right = cursor.right()
+                            val anchor = editor.captureSelectionAnchor()
+                            val snapshot = createEditorSelectionSnapshot(
+                                left.line, left.column, right.line, right.column, anchor
+                            )
+                            doc.selectionLeftLine = snapshot.leftLine
+                            doc.selectionLeftColumn = snapshot.leftColumn
+                            doc.selectionRightLine = snapshot.rightLine
+                            doc.selectionRightColumn = snapshot.rightColumn
+                            // A null anchor must clear stale state from an earlier selection.
+                            doc.selectionAnchorLine = snapshot.anchorLine
+                            doc.selectionAnchorColumn = snapshot.anchorColumn
+                        }
                         key(doc) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 40.dp),
@@ -2591,6 +2609,7 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+                                            persistEditorSelection(this)
                                             if (searchActive) {
                                                 searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
                                             }
@@ -2650,17 +2669,9 @@ private fun MemoVaultApp(
                                     doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
                                     if (editor is MemoVaultCodeEditor) {
                                         editor.prepareForDetach()
-                                        val cursor = editor.cursor
-                                        val left = cursor.left()
-                                        val right = cursor.right()
-                                        doc.selectionLeftLine = left.line
-                                        doc.selectionLeftColumn = left.column
-                                        doc.selectionRightLine = right.line
-                                        doc.selectionRightColumn = right.column
-                                        editor.captureSelectionAnchor()?.let { anchor ->
-                                            doc.selectionAnchorLine = anchor.first
-                                            doc.selectionAnchorColumn = anchor.second
-                                        }
+                                        // Final snapshot after IME composition is committed and
+                                        // the old InputConnection is invalidated.
+                                        persistEditorSelection(editor)
                                     } else {
                                         editor.setEditable(false)
                                     }

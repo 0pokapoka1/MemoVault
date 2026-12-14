@@ -164,6 +164,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         launchIntentState = intent
         val notesRoot = File(filesDir, "MemoVault/Notes").apply { mkdirs() }
+        val startupThemePrefs = getSharedPreferences("document_themes", MODE_PRIVATE)
+        cleanupOrphanedThemeImages(File(filesDir, "themes"), startupThemePrefs.all.values)
         setContent {
             val launchIntent = launchIntentState
             val themePrefs = remember { getSharedPreferences("document_themes", MODE_PRIVATE) }

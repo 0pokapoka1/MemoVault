@@ -27,9 +27,10 @@ internal fun cleanupOrphanedThemeImages(
         for (line in storedValue.lineSequence()) {
             val parts = line.trim().split('|', limit = 3)
             if (parts.firstOrNull() != "Photo") continue
-            val storedPath = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: continue
-            val referencedFile = runCatching { File(storedPath).canonicalFile }.getOrNull()
-                ?: continue
+            val storedPath = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return 0
+            val storedFile = File(storedPath)
+            if (!storedFile.isAbsolute) return 0
+            val referencedFile = runCatching { storedFile.canonicalFile }.getOrNull() ?: return 0
             if (referencedFile.parentFile == canonicalDirectory) {
                 referencedPaths.add(referencedFile.path)
             }

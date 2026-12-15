@@ -260,18 +260,24 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
+    private var reconnectInputAfterWindowFocus = false
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        if (!hasWindowFocus) {
+            reconnectInputAfterWindowFocus = isEditable && hasFocus()
+        }
         super.onWindowFocusChanged(hasWindowFocus)
-        if (hasWindowFocus && isEditable && hasFocus()) {
+        if (hasWindowFocus && reconnectInputAfterWindowFocus) {
+            reconnectInputAfterWindowFocus = false
             // The window may regain focus before the IME is ready; post the refresh so
             // Android can reconnect the current editor without explicitly showing the keyboard.
             post {
-                if (isAttachedToWindow && this.hasWindowFocus() && isEditable && hasFocus()) {
+                if (isAttachedToWindow && this.hasWindowFocus() && isEditable) {
+                    if (!hasFocus()) requestFocus()
                     val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                     imm?.restartInput(this)
                 }

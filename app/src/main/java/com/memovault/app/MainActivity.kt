@@ -264,6 +264,20 @@ internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
         return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
     }
 
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && isEditable && hasFocus()) {
+            // The window may regain focus before the IME is ready; post the refresh so
+            // Android can reconnect the current editor without explicitly showing the keyboard.
+            post {
+                if (isAttachedToWindow && this.hasWindowFocus() && isEditable && hasFocus()) {
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.restartInput(this)
+                }
+            }
+        }
+    }
+
     fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }
 
     fun restoreSelectionAnchor(line: Int, column: Int) {
@@ -982,12 +996,8 @@ private fun MemoVaultApp(
                         androidx.core.view.doOnLayout(editor) {
                             if (!editor.isAttachedToWindow) return@doOnLayout
                             restoreEditorViewport(editor, doc.scrollX, doc.scrollY)
-                            // Refresh a still-focused editable connection without forcing the
-                            // keyboard to appear or changing the user's selected IME language.
-                            if (editor is MemoVaultCodeEditor && editor.isEditable && editor.hasFocus()) {
-                                val imm = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                                imm?.restartInput(editor)
-                            }
+                            // IME reconnection is handled by the editor's window-focus callback
+                            // after Android has actually restored focus to this window.
                         }
                     }
                 }

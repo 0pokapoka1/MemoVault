@@ -45,6 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
+import androidx.core.view.doOnLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
@@ -993,7 +994,7 @@ private fun MemoVaultApp(
                     // Wait for the resumed editor to complete layout before restoring its viewport.
                     tabs.toList().forEach { doc ->
                         val editor = doc.editor ?: return@forEach
-                        androidx.core.view.doOnLayout(editor) {
+                        editor.doOnLayout {
                             if (!editor.isAttachedToWindow) return@doOnLayout
                             restoreEditorViewport(editor, doc.scrollX, doc.scrollY)
                             // IME reconnection is handled by the editor's window-focus callback

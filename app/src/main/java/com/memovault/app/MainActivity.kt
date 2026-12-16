@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.AnnotatedString
@@ -45,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
+import androidx.core.view.doOnLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
@@ -259,9 +261,29 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
+    private var reconnectInputAfterWindowFocus = false
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        if (!hasWindowFocus) {
+            reconnectInputAfterWindowFocus = isEditable && hasFocus()
+        }
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && reconnectInputAfterWindowFocus) {
+            reconnectInputAfterWindowFocus = false
+            // The window may regain focus before the IME is ready; post the refresh so
+            // Android can reconnect the current editor without explicitly showing the keyboard.
+            post {
+                if (isAttachedToWindow && this.hasWindowFocus() && isEditable) {
+                    if (!hasFocus()) requestFocus()
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.restartInput(this)
+                }
+            }
+        }
     }
 
     fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }
@@ -292,6 +314,26 @@ internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
             val inputMethodManager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             windowToken?.let { token -> inputMethodManager?.hideSoftInputFromWindow(token, 0) }
         }
+    }
+}
+
+private fun captureDocumentEditorState(doc: OpenDocument) {
+    val editor = doc.editor ?: return
+    doc.scrollX = editor.offsetX.toInt().coerceAtLeast(0)
+    doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
+    if (editor is MemoVaultCodeEditor) {
+        val cursor = editor.cursor
+        val left = cursor.left()
+        val right = cursor.right()
+        val snapshot = createEditorSelectionSnapshot(
+            left.line, left.column, right.line, right.column, editor.captureSelectionAnchor()
+        )
+        doc.selectionLeftLine = snapshot.leftLine
+        doc.selectionLeftColumn = snapshot.leftColumn
+        doc.selectionRightLine = snapshot.rightLine
+        doc.selectionRightColumn = snapshot.rightColumn
+        doc.selectionAnchorLine = snapshot.anchorLine
+        doc.selectionAnchorColumn = snapshot.anchorColumn
     }
 }
 
@@ -947,6 +989,32 @@ private fun MemoVaultApp(
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
     val tabs = remember { mutableStateListOf<OpenDocument>() }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, tabs) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
+                    // Capture every open tab before Android backgrounds or may reclaim the activity.
+                    tabs.toList().forEach(::captureDocumentEditorState)
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    // Wait for the resumed editor to complete layout before restoring its viewport.
+                    tabs.toList().forEach { doc ->
+                        val editor = doc.editor ?: return@forEach
+                        editor.doOnLayout {
+                            if (!editor.isAttachedToWindow) return@doOnLayout
+                            restoreEditorViewport(editor, doc.scrollX, doc.scrollY)
+                            // IME reconnection is handled by the editor's window-focus callback
+                            // after Android has actually restored focus to this window.
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var refreshKey by remember { mutableStateOf(0) }
     var actionFile by remember { mutableStateOf<File?>(null) }
     var fileAction by remember { mutableStateOf<FileAction?>(null) }
@@ -2489,8 +2557,17 @@ private fun MemoVaultApp(
                         // Capture this document's original photo viewport before the IME resizes
                         // the window. Keep that exact height while the keyboard is visible; the
                         // window clips the lower part naturally instead of scaling the image.
-                        val photoViewportSize = remember(doc, photoPath) {
-                            androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                        var photoViewportSize by remember(doc, photoPath) {
+                            mutableStateOf(androidx.compose.ui.unit.DpSize(maxWidth, maxHeight))
+                        }
+                        val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime
+                            .getBottom(LocalDensity.current) > 0
+                        androidx.compose.runtime.LaunchedEffect(doc, photoPath, maxWidth, maxHeight, imeVisible) {
+                            // Keep the last full-height viewport while the IME resizes the window,
+                            // but refresh it after returning to the app or any genuine window-size change.
+                            if (!imeVisible) {
+                                photoViewportSize = androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                            }
                         }
                         if (photoBitmap != null) {
                             Box(Modifier.fillMaxSize()) {
@@ -2615,6 +2692,7 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         subscribeEvent(ScrollEvent::class.java) { _, _ ->
+                                            doc.scrollX = offsetX.toInt().coerceAtLeast(0)
                                             doc.scrollY = offsetY.toInt().coerceAtLeast(0)
                                         }
                                         doc.editorRevision.value++

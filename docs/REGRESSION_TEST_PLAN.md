@@ -276,3 +276,20 @@ These cases are added for the current maintenance batch. They are **not marked p
 - [ ] Use the footer Paste button with the keyboard hidden and no active InputConnection; verify text is inserted at the caret/selection exactly once.
 - [ ] Paste Vietnamese text, emoji, multiline text, and clipboard content with an empty clip; verify exact contents and no unintended auto-indent.
 - [ ] Change photo themes that reuse the same image path but have different brightness/blur settings; reopen settings and verify controls reflect the active theme.
+
+
+## ED-25 — Restore editor viewport and IME after app background/foreground
+
+- [ ] Open a long memo, scroll to a distinctive position in both vertical and horizontal directions, switch to another app for a short interval, then return. The same visible text region and offsets must remain; repeat after a longer interval.
+- [ ] Repeat with the software keyboard hidden, visible, and with the caret near the top, middle, and bottom of the document. Viewport restoration must not jump to the caret or unexpectedly expose the keyboard.
+- [ ] Repeat in READ and EDIT modes, with multiple open tabs. Each tab must retain its own horizontal and vertical viewport.
+- [ ] With Gboard set to Vietnamese, type tone-marked text, background MemoVault, return, and continue typing without changing keyboard language. Repeat after switching apps several times and after Gboard itself is temporarily backgrounded.
+- [ ] Verify that returning to MemoVault does not force the keyboard to appear when it was hidden before leaving, and does not discard or duplicate an in-progress Vietnamese composition.
+- [ ] Repeat with Laban Key as a comparison, without treating keyboard-specific cursor behavior as an app regression unless it also reproduces with Gboard.
+
+## ED-26 — Photo theme viewport stability across window and IME changes
+
+- [ ] Use a photo theme with zoom 1.0, then with non-default zoom and pan. Background and foreground the app repeatedly with the keyboard hidden and visible.
+- [ ] Verify the photo retains its full content-area coverage and the same crop; it must not shrink, letterbox, or change scale after returning.
+- [ ] Show and hide the keyboard repeatedly. The image must retain the full-height viewport while the IME resizes the editor, then refresh to the actual content viewport when the IME is hidden.
+- [ ] Reopen the same document and switch tabs; verify each photo theme's image, crop, pan, zoom, brightness, and blur remain unchanged.

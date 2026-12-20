@@ -259,9 +259,25 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
+    private var windowHadFocus = false
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        val regainedWindowFocus = hasWindowFocus && !windowHadFocus
+        windowHadFocus = hasWindowFocus
+        if (regainedWindowFocus && hasFocus() && isEditable) {
+            // Rebind the IME to the existing editor after returning from another app.
+            // Restarting the connection does not request that the keyboard be shown.
+            post {
+                if (isAttachedToWindow && this.hasWindowFocus() && hasFocus() && isEditable) {
+                    restartInput()
+                }
+            }
+        }
     }
 
     fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }

@@ -3524,7 +3524,6 @@ private fun MemoVaultApp(
             }
         }
     }
-    }
 
     if (showAllFilesPermissionDialog) {
         AlertDialog(

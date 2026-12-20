@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.AnnotatedString
@@ -892,12 +891,8 @@ private fun PhotoThemeImage(
     panY: Float,
     blurRadius: Float,
     modifier: Modifier = Modifier,
-    onPanChange: ((Float, Float) -> Unit)? = null,
-    fixedViewport: androidx.compose.ui.unit.DpSize? = null
+    onPanChange: ((Float, Float) -> Unit)? = null
 ) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val fixedWidthPx = fixedViewport?.let { with(density) { it.width.toPx() } }
-    val fixedHeightPx = fixedViewport?.let { with(density) { it.height.toPx() } }
     val safeZoom = zoom.coerceIn(1f, 2.5f)
     val safeX = panX.coerceIn(-1f, 1f)
     val safeY = panY.coerceIn(-1f, 1f)
@@ -905,8 +900,8 @@ private fun PhotoThemeImage(
         Modifier.pointerInput(bitmap, safeZoom, safeX, safeY) {
             detectDragGestures { change, dragAmount ->
                 change.consume()
-                val width = (fixedWidthPx ?: size.width.toFloat()).coerceAtLeast(1f)
-                val height = (fixedHeightPx ?: size.height.toFloat()).coerceAtLeast(1f)
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                val height = size.height.toFloat().coerceAtLeast(1f)
                 val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
                 val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
                 val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
@@ -918,10 +913,10 @@ private fun PhotoThemeImage(
     } else Modifier
     val blurModifier = if (android.os.Build.VERSION.SDK_INT >= 31 && blurRadius > 0f) Modifier.blur(blurRadius.dp) else Modifier
     Canvas(modifier = modifier.then(blurModifier).then(dragModifier)) {
-        // When the IME resizes the editor, draw against the original viewport
-        // dimensions and let the smaller Canvas clip the lower part naturally.
-        val width = (fixedWidthPx ?: size.width).coerceAtLeast(1f)
-        val height = (fixedHeightPx ?: size.height).coerceAtLeast(1f)
+        // The photo canvas is not resized for the IME. Only the editor layer
+        // applies IME insets, so image scale and crop remain based on this full canvas.
+        val width = size.width.coerceAtLeast(1f)
+        val height = size.height.coerceAtLeast(1f)
         val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
         val renderedWidth = bitmap.width * baseScale * safeZoom
         val renderedHeight = bitmap.height * baseScale * safeZoom
@@ -1127,6 +1122,18 @@ private fun MemoVaultApp(
         if (window != null) {
             window.statusBarColor = statusBarColor.toArgb()
             window.navigationBarColor = editorNavigationBarColor.toArgb()
+            val photoThemeActive = selectedDocument?.editorTheme?.value?.substringBefore("|") == "Photo"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val currentMode = window.attributes.softInputMode
+                val adjustMask = android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+                val desiredAdjust = if (photoThemeActive) {
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                } else {
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                }
+                val nextMode = (currentMode and adjustMask.inv()) or desiredAdjust
+                if (nextMode != currentMode) window.setSoftInputMode(nextMode)
+            }
             val luminance = 0.2126f * statusBarColor.red + 0.7152f * statusBarColor.green + 0.0722f * statusBarColor.blue
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = luminance > 0.5f
             val navLuminance = 0.2126f * editorNavigationBarColor.red + 0.7152f * editorNavigationBarColor.green + 0.0722f * editorNavigationBarColor.blue
@@ -2553,30 +2560,12 @@ private fun MemoVaultApp(
                 val editorColors = editorPalette.background to editorPalette.text
                 val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
                 Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        // Capture this document's original photo viewport before the IME resizes
-                        // the window. Keep that exact height while the keyboard is visible; the
-                        // window clips the lower part naturally instead of scaling the image.
-                        var photoViewportSize by remember(doc, photoPath) {
-                            mutableStateOf(androidx.compose.ui.unit.DpSize(maxWidth, maxHeight))
-                        }
-                        androidx.compose.runtime.LaunchedEffect(doc, photoPath, maxWidth, maxHeight) {
-                            // adjustResize can report the keyboard-reduced height before IME
-                            // insets are observable. Never replace the full photo viewport with
-                            // that transient smaller measurement; accept growth when the keyboard
-                            // closes or the app's usable viewport genuinely becomes taller.
-                            val current = photoViewportSize
-                            val next = androidx.compose.ui.unit.DpSize(
-                                width = maxWidth,
-                                height = if (maxWidth != current.width) maxHeight else maxOf(current.height, maxHeight)
-                            )
-                            if (next != current) photoViewportSize = next
-                        }
+                    Box(Modifier.fillMaxSize()) {
                         if (photoBitmap != null) {
                             Box(Modifier.fillMaxSize()) {
                                 PhotoThemeImage(
                                     photoBitmap, photoScale, photoPanX, photoPanY, photoBlur,
-                                    Modifier.fillMaxSize(), fixedViewport = photoViewportSize
+                                    Modifier.fillMaxSize()
                                 )
                                 if (photoBrightness < 0f) {
                                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))

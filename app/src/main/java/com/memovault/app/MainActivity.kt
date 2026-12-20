@@ -879,8 +879,12 @@ private fun PhotoThemeImage(
     panY: Float,
     blurRadius: Float,
     modifier: Modifier = Modifier,
-    onPanChange: ((Float, Float) -> Unit)? = null
+    onPanChange: ((Float, Float) -> Unit)? = null,
+    fixedViewport: androidx.compose.ui.unit.DpSize? = null
 ) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val fixedWidthPx = fixedViewport?.let { with(density) { it.width.toPx() } }
+    val fixedHeightPx = fixedViewport?.let { with(density) { it.height.toPx() } }
     val safeZoom = zoom.coerceIn(1f, 2.5f)
     val safeX = panX.coerceIn(-1f, 1f)
     val safeY = panY.coerceIn(-1f, 1f)
@@ -888,8 +892,8 @@ private fun PhotoThemeImage(
         Modifier.pointerInput(bitmap, safeZoom, safeX, safeY) {
             detectDragGestures { change, dragAmount ->
                 change.consume()
-                val width = size.width.toFloat().coerceAtLeast(1f)
-                val height = size.height.toFloat().coerceAtLeast(1f)
+                val width = (fixedWidthPx ?: size.width.toFloat()).coerceAtLeast(1f)
+                val height = (fixedHeightPx ?: size.height.toFloat()).coerceAtLeast(1f)
                 val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
                 val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
                 val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
@@ -901,10 +905,10 @@ private fun PhotoThemeImage(
     } else Modifier
     val blurModifier = if (android.os.Build.VERSION.SDK_INT >= 31 && blurRadius > 0f) Modifier.blur(blurRadius.dp) else Modifier
     Canvas(modifier = modifier.then(blurModifier).then(dragModifier)) {
-        // The photo canvas is not resized for the IME. Only the editor layer
-        // applies IME insets, so image scale and crop remain based on this full canvas.
-        val width = size.width.coerceAtLeast(1f)
-        val height = size.height.coerceAtLeast(1f)
+        // When the IME resizes the editor, draw against the original viewport
+        // dimensions and let the smaller Canvas clip the lower part naturally.
+        val width = (fixedWidthPx ?: size.width).coerceAtLeast(1f)
+        val height = (fixedHeightPx ?: size.height).coerceAtLeast(1f)
         val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
         val renderedWidth = bitmap.width * baseScale * safeZoom
         val renderedHeight = bitmap.height * baseScale * safeZoom
@@ -1110,16 +1114,11 @@ private fun MemoVaultApp(
         if (window != null) {
             window.statusBarColor = statusBarColor.toArgb()
             window.navigationBarColor = editorNavigationBarColor.toArgb()
-            val photoThemeActive = selectedDocument?.editorTheme?.value?.substringBefore("|") == "Photo"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val currentMode = window.attributes.softInputMode
                 val adjustMask = android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
-                val desiredAdjust = if (photoThemeActive) {
-                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                } else {
+                val nextMode = (currentMode and adjustMask.inv()) or
                     android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                }
-                val nextMode = (currentMode and adjustMask.inv()) or desiredAdjust
                 if (nextMode != currentMode) window.setSoftInputMode(nextMode)
             }
             val luminance = 0.2126f * statusBarColor.red + 0.7152f * statusBarColor.green + 0.0722f * statusBarColor.blue
@@ -2171,20 +2170,6 @@ private fun MemoVaultApp(
     val photoBackgroundBitmap = remember(photoBackgroundPath) {
         photoBackgroundPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
     }
-    Box(Modifier.fillMaxSize()) {
-        if (photoBackgroundActive && photoBackgroundBitmap != null) {
-            Box(Modifier.fillMaxSize()) {
-                PhotoThemeImage(
-                    photoBackgroundBitmap, photoBackgroundScale, photoBackgroundPanX,
-                    photoBackgroundPanY, photoBackgroundBlur, Modifier.fillMaxSize()
-                )
-                if (photoBackgroundBrightness < 0f) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBackgroundBrightness)))
-                } else if (photoBackgroundBrightness > 0f) {
-                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBackgroundBrightness)))
-                }
-            }
-        }
     Scaffold(
         containerColor = if (photoBackgroundActive) Color.Transparent else appSurfaceColor,
         floatingActionButton = {
@@ -2570,6 +2555,27 @@ private fun MemoVaultApp(
                     color = if (photoBackgroundActive && photoBackgroundBitmap != null) Color.Transparent else editorColors.first
                 ) {
                     Box(Modifier.fillMaxSize()) {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            // Keep the original full editor viewport for photo scaling while
+                            // adjustResize and imePadding move only the editor content.
+                            val photoViewportSize = remember(doc, photoBackgroundPath) {
+                                androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
+                            }
+                            if (photoBackgroundActive && photoBackgroundBitmap != null) {
+                                Box(Modifier.fillMaxSize()) {
+                                    PhotoThemeImage(
+                                        photoBackgroundBitmap, photoBackgroundScale, photoBackgroundPanX,
+                                        photoBackgroundPanY, photoBackgroundBlur, Modifier.fillMaxSize(),
+                                        fixedViewport = photoViewportSize
+                                    )
+                                    if (photoBackgroundBrightness < 0f) {
+                                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBackgroundBrightness)))
+                                    } else if (photoBackgroundBrightness > 0f) {
+                                        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBackgroundBrightness)))
+                                    }
+                                }
+                            }
+                        }
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }

@@ -2569,7 +2569,9 @@ private fun MemoVaultApp(
                     modifier = Modifier.fillMaxSize(),
                     color = if (photoBackgroundActive && photoBackgroundBitmap != null) Color.Transparent else editorColors.first
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                    // Apply IME insets to the complete editor layer so its bottom UTF toolbar
+                    // and the editor/cursor move together; the photo background is a sibling.
+                    Box(Modifier.fillMaxSize().imePadding()) {
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }
@@ -2609,7 +2611,7 @@ private fun MemoVaultApp(
                         }
                         key(doc) {
                             AndroidView(
-                                modifier = Modifier.fillMaxSize().imePadding().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 40.dp),
+                                modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 40.dp),
                                 factory = { viewContext ->
                                     MemoVaultCodeEditor(viewContext).apply {
                                         val retainedContent = doc.content ?: Content(doc.textState.value)

@@ -2157,8 +2157,36 @@ private fun MemoVaultApp(
         }
     }
 
+    val photoBackgroundDoc = selectedDocument
+    val photoBackgroundParts = photoBackgroundDoc?.editorTheme?.value?.split("|").orEmpty()
+    val photoBackgroundActive = photoBackgroundParts.firstOrNull() == "Photo"
+    val photoBackgroundPath = if (photoBackgroundActive) photoBackgroundParts.getOrNull(1) else null
+    val photoBackgroundScale = photoBackgroundParts.getOrNull(3)?.toFloatOrNull()?.coerceIn(1f, 2.5f) ?: 1f
+    val photoBackgroundPanX = photoBackgroundParts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+    val photoBackgroundPanY = photoBackgroundParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+    val photoBackgroundBrightness = photoBackgroundParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f)
+        ?: -(photoBackgroundParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f)
+    val photoBackgroundBlur = if (photoBackgroundParts.getOrNull(11) == "blur-v1")
+        photoBackgroundParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
+    val photoBackgroundBitmap = remember(photoBackgroundPath) {
+        photoBackgroundPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (photoBackgroundActive && photoBackgroundBitmap != null) {
+            Box(Modifier.fillMaxSize()) {
+                PhotoThemeImage(
+                    photoBackgroundBitmap, photoBackgroundScale, photoBackgroundPanX,
+                    photoBackgroundPanY, photoBackgroundBlur, Modifier.fillMaxSize()
+                )
+                if (photoBackgroundBrightness < 0f) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBackgroundBrightness)))
+                } else if (photoBackgroundBrightness > 0f) {
+                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBackgroundBrightness)))
+                }
+            }
+        }
     Scaffold(
-        containerColor = appSurfaceColor,
+        containerColor = if (photoBackgroundActive) Color.Transparent else appSurfaceColor,
         floatingActionButton = {
             if (selectedDocument == null && (!showExternal || (externalFolder != null && externalFolder?.uri != externalRoot?.uri))) {
                 FloatingActionButton(
@@ -2532,36 +2560,16 @@ private fun MemoVaultApp(
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().background(appSurfaceColor).padding(padding)) {
+        Column(Modifier.fillMaxSize().background(if (photoBackgroundActive) Color.Transparent else appSurfaceColor).padding(padding)) {
             val doc = selectedDocument
             if (doc != null) {
-                val themeId = doc.editorTheme.value.substringBefore("|")
-                val photoParts = doc.editorTheme.value.split("|")
-                val photoPath = if (themeId == "Photo") photoParts.getOrNull(1) else null
-                val photoScale = photoParts.getOrNull(3)?.toFloatOrNull()?.coerceIn(1f, 2.5f) ?: 1f
-                val photoPanX = photoParts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
-                val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
-                val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f
-                val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
-                val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
                 val editorPalette = fileThemePalette(doc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background, appThemeAccent)
                 val editorColors = editorPalette.background to editorPalette.text
-                val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
-                Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = if (photoBackgroundActive && photoBackgroundBitmap != null) Color.Transparent else editorColors.first
+                ) {
                     Box(Modifier.fillMaxSize()) {
-                        if (photoBitmap != null) {
-                            Box(Modifier.fillMaxSize()) {
-                                PhotoThemeImage(
-                                    photoBitmap, photoScale, photoPanX, photoPanY, photoBlur,
-                                    Modifier.fillMaxSize()
-                                )
-                                if (photoBrightness < 0f) {
-                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
-                                } else if (photoBrightness > 0f) {
-                                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBrightness)))
-                                }
-                            }
-                        }
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }
@@ -3509,6 +3517,7 @@ private fun MemoVaultApp(
                 }
             }
         }
+    }
     }
 
     if (showAllFilesPermissionDialog) {

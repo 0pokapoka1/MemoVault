@@ -318,22 +318,10 @@ internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
 
 private fun captureDocumentEditorState(doc: OpenDocument) {
     val editor = doc.editor ?: return
+    // Selection is already kept current by SelectionChangeEvent; lifecycle capture
+    // only needs to preserve the final viewport offsets before the activity pauses.
     doc.scrollX = editor.offsetX.toInt().coerceAtLeast(0)
     doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
-    if (editor is MemoVaultCodeEditor) {
-        val cursor = editor.cursor
-        val left = cursor.left()
-        val right = cursor.right()
-        val snapshot = createEditorSelectionSnapshot(
-            left.line, left.column, right.line, right.column, editor.captureSelectionAnchor()
-        )
-        doc.selectionLeftLine = snapshot.leftLine
-        doc.selectionLeftColumn = snapshot.leftColumn
-        doc.selectionRightLine = snapshot.rightLine
-        doc.selectionRightColumn = snapshot.rightColumn
-        doc.selectionAnchorLine = snapshot.anchorLine
-        doc.selectionAnchorColumn = snapshot.anchorColumn
-    }
 }
 
 private fun restoreEditorViewport(editor: CodeEditor, scrollX: Int, scrollY: Int) {

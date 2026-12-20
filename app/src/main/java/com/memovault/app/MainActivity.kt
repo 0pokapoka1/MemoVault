@@ -2560,14 +2560,17 @@ private fun MemoVaultApp(
                         var photoViewportSize by remember(doc, photoPath) {
                             mutableStateOf(androidx.compose.ui.unit.DpSize(maxWidth, maxHeight))
                         }
-                        val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime
-                            .getBottom(LocalDensity.current) > 0
-                        androidx.compose.runtime.LaunchedEffect(doc, photoPath, maxWidth, maxHeight, imeVisible) {
-                            // Keep the last full-height viewport while the IME resizes the window,
-                            // but refresh it after returning to the app or any genuine window-size change.
-                            if (!imeVisible) {
-                                photoViewportSize = androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
-                            }
+                        androidx.compose.runtime.LaunchedEffect(doc, photoPath, maxWidth, maxHeight) {
+                            // adjustResize can report the keyboard-reduced height before IME
+                            // insets are observable. Never replace the full photo viewport with
+                            // that transient smaller measurement; accept growth when the keyboard
+                            // closes or the app's usable viewport genuinely becomes taller.
+                            val current = photoViewportSize
+                            val next = androidx.compose.ui.unit.DpSize(
+                                width = maxWidth,
+                                height = if (maxWidth != current.width) maxHeight else maxOf(current.height, maxHeight)
+                            )
+                            if (next != current) photoViewportSize = next
                         }
                         if (photoBitmap != null) {
                             Box(Modifier.fillMaxSize()) {

@@ -42,5 +42,8 @@ internal fun pasteClipboardText(editor: CodeEditor, clipboardManager: ClipboardM
     val text = ClipDataUtils.clipDataToString(clip)
     if (text.isEmpty()) return false
     editor.commitText(text, false, false)
+    // The insertion happened outside the IME InputConnection. Synchronize the
+    // new selection/extracted text so the IME does not keep a stale cursor range.
+    editor.notifyIMEExternalCursorChange()
     return true
 }

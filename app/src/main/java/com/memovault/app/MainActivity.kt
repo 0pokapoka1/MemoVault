@@ -259,9 +259,7 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
-    private var shouldReconnectImeAfterWindowFocus = false
-    private var imeReconnectScheduled = false
-    private var windowFocusGeneration = 0
+    private var editorHadFocusBeforeWindowLoss = false
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
@@ -269,42 +267,17 @@ internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
-        windowFocusGeneration++
         if (!hasWindowFocus) {
-            // Remember the editor's focus before Android temporarily transfers the
-            // window to another app. The child may report focus loss later.
-            shouldReconnectImeAfterWindowFocus = isEditable && hasFocus()
-            imeReconnectScheduled = false
+            editorHadFocusBeforeWindowLoss = isEditable && hasFocus()
             return
         }
-        if (shouldReconnectImeAfterWindowFocus) {
-            scheduleImeReconnect(windowFocusGeneration, 0)
-        }
-    }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (shouldReconnectImeAfterWindowFocus && hasWindowFocus()) {
-            scheduleImeReconnect(windowFocusGeneration, 0)
-        }
-    }
-
-    private fun scheduleImeReconnect(generation: Int, attempt: Int) {
-        if (imeReconnectScheduled || !shouldReconnectImeAfterWindowFocus) return
-        imeReconnectScheduled = true
-        postOnAnimation {
-            imeReconnectScheduled = false
-            if (generation != windowFocusGeneration || !shouldReconnectImeAfterWindowFocus) return@postOnAnimation
-            if (!isAttachedToWindow || !hasWindowFocus() || !isEditable) return@postOnAnimation
-
-            // Focus restoration can lag behind the window-focus callback. Restore
-            // only the focus this editor had before leaving; never show the IME here.
-            if (!hasFocus()) requestFocus()
-            if (hasFocus()) {
-                restartInput()
-                shouldReconnectImeAfterWindowFocus = false
-            } else if (attempt < 6) {
-                scheduleImeReconnect(generation, attempt + 1)
+        if (editorHadFocusBeforeWindowLoss) {
+            postOnAnimation {
+                if (isAttachedToWindow && hasWindowFocus() && isEditable) {
+                    if (!hasFocus()) requestFocus()
+                    if (hasFocus()) restartInput()
+                }
+                editorHadFocusBeforeWindowLoss = false
             }
         }
     }

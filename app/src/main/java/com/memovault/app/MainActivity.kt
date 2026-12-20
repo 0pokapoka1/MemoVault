@@ -2595,8 +2595,12 @@ private fun MemoVaultApp(
                                                 searchResultIndex = runCatching { searcher.currentMatchedPositionIndex + 1 }.getOrDefault(0)
                                             }
                                         }
-                                        subscribeEvent(ScrollEvent::class.java) { _, _ ->
-                                            doc.scrollY = offsetY.toInt().coerceAtLeast(0)
+                                        subscribeEvent(ScrollEvent::class.java) { event, _ ->
+                                            // Keep the reading viewport independent from Sora's automatic
+                                            // caret visibility scroll when the IME resizes the editor.
+                                            if (event.cause != ScrollEvent.CAUSE_MAKE_POSITION_VISIBLE) {
+                                                doc.scrollY = event.endY.coerceAtLeast(0)
+                                            }
                                         }
                                         doc.editorRevision.value++
                                         if (editableNow) activateEditorInputIfRequested(this)
@@ -2647,7 +2651,9 @@ private fun MemoVaultApp(
                                     runCatching { editor.searcher.stopSearch() }
                                     val content = editor.text
                                     doc.scrollX = editor.offsetX.toInt().coerceAtLeast(0)
-                                    doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
+                                    // doc.scrollY is updated only by user-driven viewport scrolling.
+                                    // Do not overwrite it here: the live editor offset may include
+                                    // automatic caret scrolling caused by the keyboard.
                                     if (editor is MemoVaultCodeEditor) {
                                         editor.prepareForDetach()
                                         val cursor = editor.cursor

@@ -45,6 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
+import androidx.core.view.doOnLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
@@ -259,9 +260,29 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
+    private var reconnectInputAfterWindowFocus = false
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        if (!hasWindowFocus) {
+            reconnectInputAfterWindowFocus = isEditable && hasFocus()
+        }
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && reconnectInputAfterWindowFocus) {
+            reconnectInputAfterWindowFocus = false
+            // The window may regain focus before the IME is ready; post the refresh so
+            // Android can reconnect the current editor without explicitly showing the keyboard.
+            post {
+                if (isAttachedToWindow && this.hasWindowFocus() && isEditable) {
+                    if (!hasFocus()) requestFocus()
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.restartInput(this)
+                }
+            }
+        }
     }
 
     fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }
@@ -293,6 +314,14 @@ internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
             windowToken?.let { token -> inputMethodManager?.hideSoftInputFromWindow(token, 0) }
         }
     }
+}
+
+private fun captureDocumentEditorState(doc: OpenDocument) {
+    val editor = doc.editor ?: return
+    // Selection is already kept current by SelectionChangeEvent; lifecycle capture
+    // only needs to preserve the final viewport offsets before the activity pauses.
+    doc.scrollX = editor.offsetX.toInt().coerceAtLeast(0)
+    doc.scrollY = editor.offsetY.toInt().coerceAtLeast(0)
 }
 
 private fun restoreEditorViewport(editor: CodeEditor, scrollX: Int, scrollY: Int) {
@@ -850,12 +879,8 @@ private fun PhotoThemeImage(
     panY: Float,
     blurRadius: Float,
     modifier: Modifier = Modifier,
-    onPanChange: ((Float, Float) -> Unit)? = null,
-    fixedViewport: androidx.compose.ui.unit.DpSize? = null
+    onPanChange: ((Float, Float) -> Unit)? = null
 ) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val fixedWidthPx = fixedViewport?.let { with(density) { it.width.toPx() } }
-    val fixedHeightPx = fixedViewport?.let { with(density) { it.height.toPx() } }
     val safeZoom = zoom.coerceIn(1f, 2.5f)
     val safeX = panX.coerceIn(-1f, 1f)
     val safeY = panY.coerceIn(-1f, 1f)
@@ -863,8 +888,8 @@ private fun PhotoThemeImage(
         Modifier.pointerInput(bitmap, safeZoom, safeX, safeY) {
             detectDragGestures { change, dragAmount ->
                 change.consume()
-                val width = (fixedWidthPx ?: size.width.toFloat()).coerceAtLeast(1f)
-                val height = (fixedHeightPx ?: size.height.toFloat()).coerceAtLeast(1f)
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                val height = size.height.toFloat().coerceAtLeast(1f)
                 val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
                 val maxPanX = ((bitmap.width * baseScale * safeZoom - width) / 2f).coerceAtLeast(0f)
                 val maxPanY = ((bitmap.height * baseScale * safeZoom - height) / 2f).coerceAtLeast(0f)
@@ -876,10 +901,10 @@ private fun PhotoThemeImage(
     } else Modifier
     val blurModifier = if (android.os.Build.VERSION.SDK_INT >= 31 && blurRadius > 0f) Modifier.blur(blurRadius.dp) else Modifier
     Canvas(modifier = modifier.then(blurModifier).then(dragModifier)) {
-        // When the IME resizes the editor, draw against the original viewport
-        // dimensions and let the smaller Canvas clip the lower part naturally.
-        val width = (fixedWidthPx ?: size.width).coerceAtLeast(1f)
-        val height = (fixedHeightPx ?: size.height).coerceAtLeast(1f)
+        // The photo canvas is not resized for the IME. Only the editor layer
+        // applies IME insets, so image scale and crop remain based on this full canvas.
+        val width = size.width.coerceAtLeast(1f)
+        val height = size.height.coerceAtLeast(1f)
         val baseScale = maxOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
         val renderedWidth = bitmap.width * baseScale * safeZoom
         val renderedHeight = bitmap.height * baseScale * safeZoom
@@ -947,6 +972,32 @@ private fun MemoVaultApp(
     var showUnsavedDialog by remember { mutableStateOf(false) }
     var documentToClose by remember { mutableStateOf<OpenDocument?>(null) }
     val tabs = remember { mutableStateListOf<OpenDocument>() }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, tabs) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
+                    // Capture every open tab before Android backgrounds or may reclaim the activity.
+                    tabs.toList().forEach(::captureDocumentEditorState)
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    // Wait for the resumed editor to complete layout before restoring its viewport.
+                    tabs.toList().forEach { doc ->
+                        val editor = doc.editor ?: return@forEach
+                        editor.doOnLayout {
+                            if (!editor.isAttachedToWindow) return@doOnLayout
+                            restoreEditorViewport(editor, doc.scrollX, doc.scrollY)
+                            // IME reconnection is handled by the editor's window-focus callback
+                            // after Android has actually restored focus to this window.
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var refreshKey by remember { mutableStateOf(0) }
     var actionFile by remember { mutableStateOf<File?>(null) }
     var fileAction by remember { mutableStateOf<FileAction?>(null) }
@@ -1059,6 +1110,18 @@ private fun MemoVaultApp(
         if (window != null) {
             window.statusBarColor = statusBarColor.toArgb()
             window.navigationBarColor = editorNavigationBarColor.toArgb()
+            val photoThemeActive = selectedDocument?.editorTheme?.value?.substringBefore("|") == "Photo"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val currentMode = window.attributes.softInputMode
+                val adjustMask = android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+                val desiredAdjust = if (photoThemeActive) {
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                } else {
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                }
+                val nextMode = (currentMode and adjustMask.inv()) or desiredAdjust
+                if (nextMode != currentMode) window.setSoftInputMode(nextMode)
+            }
             val luminance = 0.2126f * statusBarColor.red + 0.7152f * statusBarColor.green + 0.0722f * statusBarColor.blue
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = luminance > 0.5f
             val navLuminance = 0.2126f * editorNavigationBarColor.red + 0.7152f * editorNavigationBarColor.green + 0.0722f * editorNavigationBarColor.blue
@@ -2094,8 +2157,36 @@ private fun MemoVaultApp(
         }
     }
 
+    val photoBackgroundDoc = selectedDocument
+    val photoBackgroundParts = photoBackgroundDoc?.editorTheme?.value?.split("|").orEmpty()
+    val photoBackgroundActive = photoBackgroundParts.firstOrNull() == "Photo"
+    val photoBackgroundPath = if (photoBackgroundActive) photoBackgroundParts.getOrNull(1) else null
+    val photoBackgroundScale = photoBackgroundParts.getOrNull(3)?.toFloatOrNull()?.coerceIn(1f, 2.5f) ?: 1f
+    val photoBackgroundPanX = photoBackgroundParts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+    val photoBackgroundPanY = photoBackgroundParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
+    val photoBackgroundBrightness = photoBackgroundParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f)
+        ?: -(photoBackgroundParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f)
+    val photoBackgroundBlur = if (photoBackgroundParts.getOrNull(11) == "blur-v1")
+        photoBackgroundParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
+    val photoBackgroundBitmap = remember(photoBackgroundPath) {
+        photoBackgroundPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (photoBackgroundActive && photoBackgroundBitmap != null) {
+            Box(Modifier.fillMaxSize()) {
+                PhotoThemeImage(
+                    photoBackgroundBitmap, photoBackgroundScale, photoBackgroundPanX,
+                    photoBackgroundPanY, photoBackgroundBlur, Modifier.fillMaxSize()
+                )
+                if (photoBackgroundBrightness < 0f) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBackgroundBrightness)))
+                } else if (photoBackgroundBrightness > 0f) {
+                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBackgroundBrightness)))
+                }
+            }
+        }
     Scaffold(
-        containerColor = appSurfaceColor,
+        containerColor = if (photoBackgroundActive) Color.Transparent else appSurfaceColor,
         floatingActionButton = {
             if (selectedDocument == null && (!showExternal || (externalFolder != null && externalFolder?.uri != externalRoot?.uri))) {
                 FloatingActionButton(
@@ -2469,42 +2560,16 @@ private fun MemoVaultApp(
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().background(appSurfaceColor).padding(padding)) {
+        Column(Modifier.fillMaxSize().background(if (photoBackgroundActive) Color.Transparent else appSurfaceColor).padding(padding)) {
             val doc = selectedDocument
             if (doc != null) {
-                val themeId = doc.editorTheme.value.substringBefore("|")
-                val photoParts = doc.editorTheme.value.split("|")
-                val photoPath = if (themeId == "Photo") photoParts.getOrNull(1) else null
-                val photoScale = photoParts.getOrNull(3)?.toFloatOrNull()?.coerceIn(1f, 2.5f) ?: 1f
-                val photoPanX = photoParts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
-                val photoPanY = photoParts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f
-                val photoDim = photoParts.getOrNull(6)?.toFloatOrNull()?.coerceIn(0f, 0.65f) ?: 0.18f
-                val photoBrightness = photoParts.getOrNull(10)?.toFloatOrNull()?.coerceIn(-0.90f, 0.90f) ?: -photoDim
-                val photoBlur = if (photoParts.getOrNull(11) == "blur-v1") photoParts.getOrNull(9)?.toFloatOrNull()?.coerceIn(0f, 24f) ?: 0f else 0f
                 val editorPalette = fileThemePalette(doc.editorTheme.value, darkTheme, MaterialTheme.colorScheme.background, appThemeAccent)
                 val editorColors = editorPalette.background to editorPalette.text
-                val photoBitmap = remember(photoPath) { photoPath?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
-                Surface(modifier = Modifier.fillMaxSize(), color = editorColors.first) {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        // Capture this document's original photo viewport before the IME resizes
-                        // the window. Keep that exact height while the keyboard is visible; the
-                        // window clips the lower part naturally instead of scaling the image.
-                        val photoViewportSize = remember(doc, photoPath) {
-                            androidx.compose.ui.unit.DpSize(maxWidth, maxHeight)
-                        }
-                        if (photoBitmap != null) {
-                            Box(Modifier.fillMaxSize()) {
-                                PhotoThemeImage(
-                                    photoBitmap, photoScale, photoPanX, photoPanY, photoBlur,
-                                    Modifier.fillMaxSize(), fixedViewport = photoViewportSize
-                                )
-                                if (photoBrightness < 0f) {
-                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = -photoBrightness)))
-                                } else if (photoBrightness > 0f) {
-                                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = photoBrightness)))
-                                }
-                            }
-                        }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = if (photoBackgroundActive && photoBackgroundBitmap != null) Color.Transparent else editorColors.first
+                ) {
+                    Box(Modifier.fillMaxSize()) {
                         val soraColorScheme = remember(doc, doc.editorTheme.value, editorColors.first, editorColors.second) {
                             memoVaultEditorColorScheme(editorColors.second, themeAccent(doc.editorTheme.value, appThemeAccent))
                         }
@@ -2615,6 +2680,7 @@ private fun MemoVaultApp(
                                             }
                                         }
                                         subscribeEvent(ScrollEvent::class.java) { _, _ ->
+                                            doc.scrollX = offsetX.toInt().coerceAtLeast(0)
                                             doc.scrollY = offsetY.toInt().coerceAtLeast(0)
                                         }
                                         doc.editorRevision.value++
@@ -3451,6 +3517,7 @@ private fun MemoVaultApp(
                 }
             }
         }
+    }
     }
 
     if (showAllFilesPermissionDialog) {

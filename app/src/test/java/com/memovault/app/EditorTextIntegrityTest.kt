@@ -78,6 +78,26 @@ class EditorTextIntegrityTest {
     }
 
     @Test
+    fun toolbarPasteKeepsAnAlreadyActiveImeConnectionAtTheNewCursor() {
+        val (activity, editor) = createEditor()
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("paste", "P🙂"))
+        editor.setSelection(1, 6)
+        val connection = editor.onCreateInputConnection(EditorInfo())
+        assertTrue(connection != null)
+
+        assertTrue(pasteClipboardText(editor, clipboard))
+        assertEquals("HEADER\\nalpha P🙂beta gamma\\nFOOTER", editor.text.toString())
+
+        assertTrue(connection!!.commitText("Q", 1))
+        assertEquals("HEADER\\nalpha P🙂Qbeta gamma\\nFOOTER", editor.text.toString())
+
+        editor.prepareForDetach()
+        editor.release()
+        activity.finish()
+    }
+
+    @Test
     fun imeCompositionUpdatesReplaceTheComposingRangeInsteadOfAppendingDuplicates() {
         val (activity, editor) = createEditor()
         editor.setSelection(1, 6)

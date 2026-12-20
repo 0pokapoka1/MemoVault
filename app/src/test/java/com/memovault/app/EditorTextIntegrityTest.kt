@@ -87,10 +87,10 @@ class EditorTextIntegrityTest {
         assertTrue(connection != null)
 
         assertTrue(pasteClipboardText(editor, clipboard))
-        assertEquals("HEADER\\nalpha P🙂beta gamma\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha P🙂beta gamma\nFOOTER", editor.text.toString())
 
         assertTrue(connection!!.commitText("Q", 1))
-        assertEquals("HEADER\\nalpha P🙂Qbeta gamma\\nFOOTER", editor.text.toString())
+        assertEquals("HEADER\nalpha P🙂Qbeta gamma\nFOOTER", editor.text.toString())
 
         editor.prepareForDetach()
         editor.release()

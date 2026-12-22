@@ -259,29 +259,6 @@ private data class OpenDocument(
 
 internal class MemoVaultCodeEditor(context: Context) : CodeEditor(context) {
     private val activeInputConnections = mutableSetOf<InputConnection>()
-    private var editorHadFocusBeforeWindowLoss = false
-
-    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
-        return super.onCreateInputConnection(outAttrs)?.also(activeInputConnections::add)
-    }
-
-    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-        super.onWindowFocusChanged(hasWindowFocus)
-        if (!hasWindowFocus) {
-            editorHadFocusBeforeWindowLoss = isEditable && hasFocus()
-            return
-        }
-        if (editorHadFocusBeforeWindowLoss) {
-            postOnAnimation {
-                if (isAttachedToWindow && hasWindowFocus() && isEditable) {
-                    if (!hasFocus()) requestFocus()
-                    if (hasFocus()) restartInput()
-                }
-                editorHadFocusBeforeWindowLoss = false
-            }
-        }
-    }
-
     fun captureSelectionAnchor(): Pair<Int, Int>? = selectionAnchor?.let { it.line to it.column }
 
     fun restoreSelectionAnchor(line: Int, column: Int) {

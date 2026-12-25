@@ -131,6 +131,65 @@ class MemoIconCategoryTest {
     }
 
     @Test
+    fun secondarySemanticGroupsAreNotCapturedByBroadUnicodeRanges() {
+        val expected = mapOf(
+            "💦" to "Thiên nhiên và thời tiết",
+            "💧" to "Thiên nhiên và thời tiết",
+            "🪨" to "Thiên nhiên và thời tiết",
+            "🪴" to "Thiên nhiên và thời tiết",
+            "🫧" to "Thiên nhiên và thời tiết",
+            "🪸" to "Động vật",
+            "🪼" to "Động vật",
+            "🕸️" to "Động vật",
+            "✉️" to "Sách, tài liệu và văn phòng",
+            "✂️" to "Sách, tài liệu và văn phòng",
+            "🖼️" to "Nghệ thuật và âm nhạc",
+            "🪇" to "Nghệ thuật và âm nhạc",
+            "🪈" to "Nghệ thuật và âm nhạc",
+            "🪩" to "Nghệ thuật và âm nhạc",
+            "🪁" to "Thể thao và trò chơi",
+            "🪀" to "Thể thao và trò chơi",
+            "🎴" to "Thể thao và trò chơi",
+            "⏰" to "Đồ vật và công nghệ",
+            "⏱️" to "Đồ vật và công nghệ",
+            "⌛" to "Đồ vật và công nghệ",
+            "⏳" to "Đồ vật và công nghệ",
+            "💈" to "Đồ vật và công nghệ",
+            "🛎️" to "Đồ vật và công nghệ",
+            "🔮" to "Đồ vật và công nghệ",
+            "🔍" to "Đồ vật và công nghệ",
+            "🔎" to "Đồ vật và công nghệ",
+            "🔑" to "Đồ vật và công nghệ",
+            "🔒" to "Đồ vật và công nghệ",
+            "🛡️" to "Đồ vật và công nghệ",
+            "⚔️" to "Đồ vật và công nghệ",
+            "🪄" to "Đồ vật và công nghệ",
+            "🧸" to "Đồ vật và công nghệ",
+            "🪆" to "Đồ vật và công nghệ",
+            "🧮" to "Đồ vật và công nghệ",
+            "🦯" to "Đồ vật và công nghệ",
+            "🦽" to "Đồ vật và công nghệ",
+            "🦼" to "Đồ vật và công nghệ",
+            "🪝" to "Đồ vật và công nghệ",
+            "🪪" to "Đồ vật và công nghệ",
+            "♥️" to "Trái tim và tình cảm",
+            "♠️" to "Biểu tượng và ký hiệu",
+            "♦️" to "Biểu tượng và ký hiệu",
+            "♣️" to "Biểu tượng và ký hiệu",
+            "🔱" to "Biểu tượng và ký hiệu",
+            "❇️" to "Biểu tượng và ký hiệu",
+            "✳️" to "Biểu tượng và ký hiệu",
+            "✴️" to "Biểu tượng và ký hiệu",
+            "〽️" to "Biểu tượng và ký hiệu",
+            "💥" to "Biểu tượng và ký hiệu",
+            "✨" to "Biểu tượng và ký hiệu"
+        )
+        expected.forEach { (glyph, category) ->
+            assertEquals("Wrong secondary category for $glyph", category, memoIconCategory(glyph))
+        }
+    }
+
+    @Test
     fun excludedBodyPartsGesturesAndSquareLabelsDoNotReturnToPicker() {
         val excluded = setOf(
             "👋", "👍", "🙏", "🦵", "🦶", "👂", "👃", "🧠", "🫀",

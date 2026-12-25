@@ -4777,7 +4777,7 @@ internal fun memoIconCategory(glyph: String): String {
     }
 }
 
-private val memoIconCategories: List<Pair<String, List<String>>>
+internal val memoIconCategories: List<Pair<String, List<String>>>
     get() = memoIconCategoryNames.map { name -> name to memoIconOptions.filter { memoIconCategory(it) == name } }
 
 

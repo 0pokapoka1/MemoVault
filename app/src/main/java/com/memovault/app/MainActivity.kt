@@ -4751,7 +4751,8 @@ internal fun memoIconCategory(glyph: String): String {
         // range also contains art, instruments, buildings and landscapes.
         cp in 0x1F3A0..0x1F3A3 || cp in 0x1F3AE..0x1F3B4 ||
             cp in 0x1F3BD..0x1F3D3 || cp in 0x1F947..0x1F94F ||
-            cp in setOf(0x26BD, 0x26BE, 0x26F3, 0x26F8) -> memoIconCategoryNames[5]
+            cp in setOf(0x26BD, 0x26BE, 0x26F3, 0x26F8) ||
+            glyph in setOf("🃏", "🧩", "🀄") -> memoIconCategoryNames[5]
         // Arts, photography, performance and musical instruments.
         cp in 0x1F3A4..0x1F3B9 || cp == 0x1F3BC ||
             glyph in setOf("🎬", "🎥", "📷", "📸", "📹", "📼", "🎨", "🎭") -> memoIconCategoryNames[6]
@@ -4763,6 +4764,9 @@ internal fun memoIconCategory(glyph: String): String {
             glyph in setOf("📖", "📄", "📚", "📃", "📜", "📑", "📓", "📔", "📒", "📕", "📗", "📘", "📝", "🧾", "📋", "📇", "🗂️", "🗃️", "🗄️", "📁", "📂") -> memoIconCategoryNames[9]
         // Money, gifts and accessories.
         cp in 0x1F4B0..0x1F4BF || cp in 0x1F380..0x1F39F || cp in 0x1F451..0x1F487 -> memoIconCategoryNames[10]
+        // Common warning, control, recycling and directional marks are symbols,
+        // not nature, even though Unicode places them in the Miscellaneous Symbols block.
+        glyph in setOf("⚠️", "☢️", "☣️", "♻️", "✅", "❌", "❎", "❓", "❔", "❕", "❗", "‼️", "⁉️", "➕", "➖", "➗", "✖️", "♾️", "🚫", "⛔", "🔞", "🛑", "⬆️", "⬇️", "⬅️", "➡️", "↗️", "↘️", "↙️", "↖️", "↔️", "↕️", "⤴️", "⤵️", "↩️", "↪️", "🔁", "🔂", "🔃", "🔄", "▶️", "◀️", "⏩", "⏪", "⏭️", "⏮️", "⏯️", "⏸️", "⏹️", "⏺️", "⏏️", "🔀", "🔝", "🔚", "🔙", "🔛", "🔜", "🔢", "🔣", "🔠", "🔡", "🔤") -> memoIconCategoryNames[11]
         // Nature, plants, weather and scenery. Sports symbols are handled above.
         cp in 0x1F300..0x1F32F || cp in 0x2600..0x26FF ||
             cp in 0x1F330..0x1F343 || cp in 0x1F3D4..0x1F3DF -> memoIconCategoryNames[3]

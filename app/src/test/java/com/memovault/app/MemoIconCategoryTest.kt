@@ -24,7 +24,9 @@ class MemoIconCategoryTest {
             "📚" to "Sách, tài liệu và văn phòng",
             "💵" to "Tiền bạc, quà tặng và phụ kiện",
             "🎁" to "Tiền bạc, quà tặng và phụ kiện",
-            "⚠️" to "Biểu tượng và ký hiệu"
+            "⚠️" to "Biểu tượng và ký hiệu",
+            "🃏" to "Thể thao và trò chơi",
+            "🧩" to "Thể thao và trò chơi"
         )
         expected.forEach { (glyph, category) ->
             assertEquals("Wrong category for $glyph", category, memoIconCategory(glyph))

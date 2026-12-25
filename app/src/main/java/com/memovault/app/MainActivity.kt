@@ -2528,8 +2528,6 @@ private fun MemoVaultApp(
                             editor.post {
                                 if (editor.isAttachedToWindow && editor.isEditable) {
                                     editor.requestFocusFromTouch()
-                                    (editor.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
-                                        ?.restartInput(editor)
                                     editor.showSoftInput()
                                 }
                             }

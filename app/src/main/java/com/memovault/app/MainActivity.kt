@@ -4785,7 +4785,7 @@ internal fun memoIconCategory(glyph: String): String {
         "👑", "💄", "📿", "🪭", "🪮" -> memoIconCategoryNames[10]
 
         // Natural phenomena and plant/stone/air details that sit in object blocks.
-        "💦", "💧", "🪨", "🪴", "🫧" -> memoIconCategoryNames[3]
+        "💦", "💧", "🪨", "🪴", "🫧", "🪐" -> memoIconCategoryNames[3]
 
         // Sea life and natural webs are animals, not generic objects.
         "🪸", "🪼", "🕸️" -> memoIconCategoryNames[2]

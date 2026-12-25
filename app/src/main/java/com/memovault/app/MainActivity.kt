@@ -4754,11 +4754,12 @@ internal fun memoIconCategory(glyph: String): String {
             cp in setOf(0x26BD, 0x26BE, 0x26F3, 0x26F8) ||
             glyph in setOf("🃏", "🧩", "🀄") -> memoIconCategoryNames[5]
         // Arts, photography, performance and musical instruments.
-        cp in 0x1F3A4..0x1F3B9 || cp == 0x1F3BC ||
+        cp in 0x1F3A4..0x1F3BB || cp == 0x1F3BC ||
             glyph in setOf("🎬", "🎥", "📷", "📸", "📹", "📼", "🎨", "🎭") -> memoIconCategoryNames[6]
         // Places, buildings, maps and transport. Checked before sports so
         // houses and transport-related glyphs cannot be swallowed by a broad block.
-        cp in 0x1F680..0x1F6FF || cp in 0x1F3E0..0x1F3F0 || cp in 0x1F5FA..0x1F5FF -> memoIconCategoryNames[7]
+        cp in 0x1F680..0x1F6FF || cp in 0x1F3E0..0x1F3F0 || cp in 0x1F5FA..0x1F5FF ||
+            glyph in setOf("🏗️", "🏘️", "🏚️", "🏛️", "🏟️", "⛪", "⛩️", "🕌", "🕍", "🛕", "🕋", "🗽", "🗼", "🗿", "⛵", "⚓", "⛴️", "🛥️", "🚤", "🚢", "🛶", "⛽", "🚧", "🚦", "🚥", "🚏") -> memoIconCategoryNames[7]
         // Books, documents, filing and office supplies.
         cp in 0x1F4C0..0x1F4CF || cp in 0x1F4D0..0x1F4EF ||
             glyph in setOf("📖", "📄", "📚", "📃", "📜", "📑", "📓", "📔", "📒", "📕", "📗", "📘", "📝", "🧾", "📋", "📇", "🗂️", "🗃️", "🗄️", "📁", "📂") -> memoIconCategoryNames[9]

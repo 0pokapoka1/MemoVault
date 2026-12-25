@@ -4744,12 +4744,12 @@ private fun memoIconCategory(glyph: String): String {
         cp in 0x1F400..0x1F43F || cp in 0x1F980..0x1F9AE || cp in 0x1F990..0x1F9A9 -> memoIconCategoryNames[2]
         cp in 0x1F300..0x1F32F || cp in 0x2600..0x26FF || cp in 0x1F330..0x1F343 || cp in 0x1F3D4..0x1F3DF -> memoIconCategoryNames[3]
         cp in 0x1F345..0x1F37F || cp in 0x1F950..0x1F96F || cp in 0x1F9C0..0x1F9CB -> memoIconCategoryNames[4]
+        cp in 0x1F3A4..0x1F3B9 || cp in 0x1F3BC..0x1F3D3 || glyph in setOf("🎬", "🎥", "📷", "📸", "📹", "📼", "🎨", "🎭", "🃏") -> memoIconCategoryNames[6]
         cp in 0x1F3A0..0x1F3FF -> memoIconCategoryNames[5]
-        cp in 0x1F3A4..0x1F3FA -> memoIconCategoryNames[6]
         cp in 0x1F680..0x1F6FF || cp in 0x1F3E0..0x1F3F0 || cp in 0x1F5FA..0x1F5FF -> memoIconCategoryNames[7]
-        cp in 0x1F4A0..0x1F4FF || cp in 0x1F5A5..0x1F5FF -> memoIconCategoryNames[8]
-        glyph.contains("📖") || glyph.contains("📄") || glyph.contains("📚") || cp in 0x1F4C0..0x1F4CF || cp in 0x1F5C0..0x1F5D0 -> memoIconCategoryNames[9]
+        cp in 0x1F4C0..0x1F4CF || cp in 0x1F4D0..0x1F4EF || glyph in setOf("📖", "📄", "📚", "📃", "📜", "📑", "📓", "📔", "📒", "📕", "📗", "📘", "📝", "🧾", "📋", "📇", "🗂️", "🗃️", "🗄️", "📁", "📂") -> memoIconCategoryNames[9]
         cp in 0x1F4B0..0x1F4BF || cp in 0x1F380..0x1F39F || cp in 0x1F451..0x1F487 -> memoIconCategoryNames[10]
+        cp in 0x1F4A0..0x1F4FF || cp in 0x1F5A5..0x1F5FF -> memoIconCategoryNames[8]
         else -> memoIconCategoryNames[11]
     }
 }

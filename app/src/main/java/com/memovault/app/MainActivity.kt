@@ -4767,6 +4767,8 @@ internal fun memoIconCategory(glyph: String): String {
         // Books, documents, filing and office supplies.
         cp in 0x1F4C0..0x1F4CF || cp in 0x1F4D0..0x1F4EF ||
             glyph in setOf("📖", "📄", "📚", "📃", "📜", "📑", "📓", "📔", "📒", "📕", "📗", "📘", "📝", "🧾", "📋", "📇", "🗂️", "🗃️", "🗄️", "📁", "📂") -> memoIconCategoryNames[9]
+        // Christmas tree is nature, despite sharing the gifts-and-celebration block.
+        glyph == "🎄" -> memoIconCategoryNames[3]
         // Money, gifts and accessories.
         cp in 0x1F4B0..0x1F4BF || cp in 0x1F380..0x1F39F || cp in 0x1F451..0x1F487 -> memoIconCategoryNames[10]
         // Common warning, control, recycling and directional marks are symbols,

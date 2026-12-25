@@ -4784,6 +4784,31 @@ internal fun memoIconCategory(glyph: String): String {
         "🩴", "👞", "👟", "🥾", "🥿", "👠", "👡", "🩰", "👢",
         "👑", "💄", "📿", "🪭", "🪮" -> memoIconCategoryNames[10]
 
+        // Natural phenomena and plant/stone/air details that sit in object blocks.
+        "💦", "💧", "🪨", "🪴", "🫧" -> memoIconCategoryNames[3]
+
+        // Sea life and natural webs are animals, not generic objects.
+        "🪸", "🪼", "🕸️" -> memoIconCategoryNames[2]
+
+        // Office tools and correspondence.
+        "✉️", "✂️" -> memoIconCategoryNames[9]
+
+        // Art, image-making and musical instruments outside the legacy art ranges.
+        "🖼️", "🪇", "🪈", "🪩" -> memoIconCategoryNames[6]
+
+        // Toys and card games.
+        "🪁", "🪀", "🎴" -> memoIconCategoryNames[5]
+
+        // Timekeeping, keys, lighting, search, medical and household equipment.
+        "⏰", "⏱️", "⌛", "⏳", "💈", "🛎️", "🔮", "🔍", "🔎",
+        "🔑", "🔒", "🔓", "🔏", "🔐", "🛡️", "⚔️", "🪄",
+        "🧸", "🪆", "🧮", "🦯", "🦽", "🦼", "🪝", "🪪" -> memoIconCategoryNames[8]
+
+        // Hearts and card-suit symbols need semantic treatment before the broad
+        // Miscellaneous Symbols scenery range.
+        "♥️" -> memoIconCategoryNames[1]
+        "♠️", "♦️", "♣️", "🔱", "❇️", "✳️", "✴️", "〽️", "💥", "✨" -> memoIconCategoryNames[11]
+
         // Miscellaneous marks that otherwise fall through the scenery range.
         "⚜️", "💠" -> memoIconCategoryNames[11]
         else -> null

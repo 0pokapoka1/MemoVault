@@ -4743,7 +4743,7 @@ internal fun memoIconCategory(glyph: String): String {
     // blocks interleave unrelated subjects (for example sports, food and tools).
     val explicitCategory = when (glyph) {
         // Faces, fantasy creatures and facial expressions.
-        "☹️", "👿", "💀", "☠️", "💩", "🤡", "👻", "👽", "👾", "🤖",
+        "☹️", "👿", "💀", "☠️", "💩", "🤡", "👻", "👽", "👾", "🤖", "🫢", "🫣", "🫡", "🫥", "🫤",
         "🎃", "😺", "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾" -> memoIconCategoryNames[0]
 
         // Affectionate colored hearts.

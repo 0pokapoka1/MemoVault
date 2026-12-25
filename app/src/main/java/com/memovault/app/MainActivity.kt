@@ -4738,46 +4738,82 @@ private val memoIconCategoryNames = listOf(
 
 internal fun memoIconCategory(glyph: String): String {
     val cp = glyph.codePointAt(0)
+
+    // Resolve semantic exceptions before broad Unicode ranges. Several emoji
+    // blocks interleave unrelated subjects (for example sports, food and tools).
+    val explicitCategory = when (glyph) {
+        // Faces, fantasy creatures and facial expressions.
+        "☹️", "👿", "💀", "☠️", "💩", "🤡", "👻", "👽", "👾", "🤖",
+        "🎃", "😺", "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾" -> memoIconCategoryNames[0]
+
+        // Affectionate colored hearts.
+        "🩷", "🩵", "🩶", "🤎" -> memoIconCategoryNames[1]
+
+        // Animals and animal-related natural life.
+        "🪱", "🪰", "🪲", "🪳", "🕷️", "🪿", "🪽", "🪶" -> memoIconCategoryNames[2]
+
+        // Food and kitchenware, including food placed in the scenery block.
+        "🌭", "🌮", "🌯", "🫔", "🥙", "🧆", "🫕", "🥣", "🥗", "🍿",
+        "🧈", "🧂", "🥫", "🍱", "🍘", "🍙", "🍚", "🍛", "🍜", "🍝",
+        "🍣", "🍤", "🥟", "🥠", "🥡", "🦪", "🍦", "🍨", "🍩", "🍫",
+        "🍮", "🍯", "🍼", "🥛", "☕", "🫖", "🍵", "🧃", "🥤", "🧋",
+        "🧉", "🍶", "🥂", "🥃", "🫗", "🍾", "🍷", "🍸", "🍽️", "🍴",
+        "🥄", "🔪", "🫙", "🫘", "🫓" -> memoIconCategoryNames[4]
+
+        // Sports equipment and activities scattered outside the main sports block.
+        "🏸", "🪃", "🥅", "🤿", "🛷", "🛹", "🛼", "🛝", "⛷️", "🏂",
+        "🏋️", "🤼", "🤸", "⛹️", "🤺", "🤾", "🏌️", "🏇", "🧘",
+        "🏄", "🏊", "🚴", "🚵", "🧗", "🎖️" -> memoIconCategoryNames[5]
+
+        // Event and performance objects; tickets and circus belong with arts/events.
+        "🎫", "🎟️", "🎪", "🤹" -> memoIconCategoryNames[6]
+
+        // Fountains, tents and other places are not nature.
+        "⛲", "⛺" -> memoIconCategoryNames[7]
+
+        // Computing and office equipment embedded in the money/objects blocks.
+        "💻", "💽", "💾", "💿", "📀", "🎛️", "🎚️", "📡" -> memoIconCategoryNames[8]
+
+        // Periodicals and desk calendars are office/document items.
+        "🗒️", "🗓️", "🗞️", "📰" -> memoIconCategoryNames[9]
+
+        // Wearables and personal accessories.
+        "🎩", "🧢", "🪖", "⛑️", "👓", "🕶️", "🥽", "🥼", "🦺",
+        "👔", "👕", "👖", "🧣", "🧤", "🧥", "🧦", "👗", "🥻",
+        "🩱", "🩲", "🩳", "👙", "👚", "👛", "👜", "👝", "🎒",
+        "🩴", "👞", "👟", "🥾", "🥿", "👠", "👡", "🩰", "👢",
+        "👑", "💄", "📿", "🪭", "🪮" -> memoIconCategoryNames[10]
+
+        // Miscellaneous marks that otherwise fall through the scenery range.
+        "⚜️", "💠" -> memoIconCategoryNames[11]
+        else -> null
+    }
+    if (explicitCategory != null) return explicitCategory
+
     return when {
         // Faces and emotional expressions.
         cp in 0x1F600..0x1F64F || cp in 0x1F910..0x1F92F || cp in 0x1F970..0x1F97A || cp in 0x1F9D0..0x1F9E6 -> memoIconCategoryNames[0]
-        // Floral arrangements and accessories have dedicated non-love groups.
-        glyph == "💐" -> memoIconCategoryNames[3]
+        "💐" == glyph -> memoIconCategoryNames[3]
         glyph in setOf("💎", "💍") -> memoIconCategoryNames[10]
-        // Hearts, affection and romantic symbols.
         glyph.contains("❤") || cp in 0x1F490..0x1F49F || cp in 0x1F48B..0x1F48F || cp in 0x1F495..0x1F49B -> memoIconCategoryNames[1]
-        // Animals.
         cp in 0x1F400..0x1F43F || cp in 0x1F980..0x1F9AE || cp in 0x1F990..0x1F9A9 -> memoIconCategoryNames[2]
-        // Food exceptions that sit outside the main food Unicode ranges.
         glyph in setOf("🌽", "🌶️", "🍄", "🎂", "🌰", "🫐") ||
             cp in 0x1F345..0x1F37F || cp in 0x1F950..0x1F96F || cp in 0x1F9C0..0x1F9CB -> memoIconCategoryNames[4]
-        // Sports and games are deliberately narrow; the broad 1F3A0..1F3FF
-        // range also contains art, instruments, buildings and landscapes.
         cp in 0x1F3A0..0x1F3A3 || cp in 0x1F3AE..0x1F3B4 ||
             cp in 0x1F3BD..0x1F3D3 || cp in 0x1F947..0x1F94F ||
             cp in setOf(0x26BD, 0x26BE, 0x26F3, 0x26F8) ||
             glyph in setOf("🃏", "🧩", "🀄") -> memoIconCategoryNames[5]
-        // Arts, photography, performance and musical instruments.
         cp in 0x1F3A4..0x1F3BB || cp == 0x1F3BC ||
             glyph in setOf("🎬", "🎥", "📷", "📸", "📹", "📼", "🎨", "🎭") -> memoIconCategoryNames[6]
-        // Places, buildings, maps and transport. Checked before nature so city
-        // skylines and travel equipment do not fall into broad scenery ranges.
         cp in 0x1F680..0x1F6FF || cp in 0x1F3E0..0x1F3F0 || cp in 0x1F5FA..0x1F5FF ||
             glyph in setOf("🏗️", "🏘️", "🏚️", "🏛️", "🏟️", "🏙️", "⛪", "⛩️", "🕌", "🕍", "🛕", "🕋", "🗽", "🗼", "🗿", "⛵", "⚓", "⛴️", "🛥️", "🚤", "🚢", "🛶", "⛽", "🚧", "🚦", "🚥", "🚏", "🧭", "🧳") -> memoIconCategoryNames[7]
-        // Books, documents, filing and office supplies.
         cp in 0x1F4C0..0x1F4CF || cp in 0x1F4D0..0x1F4EF ||
             glyph in setOf("📖", "📄", "📚", "📃", "📜", "📑", "📓", "📔", "📒", "📕", "📗", "📘", "📝", "🧾", "📋", "📇", "🗂️", "🗃️", "🗄️", "📁", "📂") -> memoIconCategoryNames[9]
-        // Christmas tree is nature, despite sharing the gifts-and-celebration block.
         glyph == "🎄" -> memoIconCategoryNames[3]
-        // Money, gifts and accessories.
         cp in 0x1F4B0..0x1F4BF || cp in 0x1F380..0x1F39F || cp in 0x1F451..0x1F487 -> memoIconCategoryNames[10]
-        // Common warning, control, recycling and directional marks are symbols,
-        // not nature, even though Unicode places them in the Miscellaneous Symbols block.
         glyph in setOf("⚠️", "☢️", "☣️", "♻️", "✅", "❌", "❎", "❓", "❔", "❕", "❗", "‼️", "⁉️", "➕", "➖", "➗", "✖️", "♾️", "🚫", "⛔", "🔞", "🛑", "⬆️", "⬇️", "⬅️", "➡️", "↗️", "↘️", "↙️", "↖️", "↔️", "↕️", "⤴️", "⤵️", "↩️", "↪️", "🔁", "🔂", "🔃", "🔄", "▶️", "◀️", "⏩", "⏪", "⏭️", "⏮️", "⏯️", "⏸️", "⏹️", "⏺️", "⏏️", "🔀", "🔝", "🔚", "🔙", "🔛", "🔜", "🔢", "🔣", "🔠", "🔡", "🔤") -> memoIconCategoryNames[11]
-        // Nature, plants, weather and scenery. Sports symbols are handled above.
-        glyph in setOf("🎄", "🪐") || cp in 0x1F300..0x1F32F || cp in 0x2600..0x26FF ||
+        cp in 0x1F300..0x1F32F || cp in 0x2600..0x26FF ||
             cp in 0x1F330..0x1F343 || cp in 0x1F3D4..0x1F3DF -> memoIconCategoryNames[3]
-        // General objects and technology.
         cp in 0x1F4A0..0x1F4FF || cp in 0x1F5A5..0x1F5FF -> memoIconCategoryNames[8]
         else -> memoIconCategoryNames[11]
     }
